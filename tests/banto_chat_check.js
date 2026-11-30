@@ -35,5 +35,5 @@ assert.ok(idx.includes('banto.js?v=202611301500'));
 assert.ok(idx.includes('bnQuickHtml()'));
 assert.ok(idx.includes('bnQuickBind()'));
 assert.ok(idx.includes('bnStaffBadge()'));
-assert.ok(idx.includes("typeof bnQuickHtml === 'function' && !isLeoDirectStaff() ? bnQuickHtml()"));
+assert.ok(idx.includes("typeof bnQuickHtml === 'function' && !hideBantoQuick() ? bnQuickHtml()"));
 console.log('banto_chat_check ok');

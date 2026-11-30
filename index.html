@@ -370,7 +370,7 @@ html body.ui-app .jd table.jd-days tr.jd-abs td.jd-hot{color:#c0392b;font-weight
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261130nobanto';
+  var BUILD = '20261130nobanto2';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -477,6 +477,12 @@ function isLeoDirectStaff() {
   return LEO_DIRECT_STAFF.includes(me);
 }
 // 対象職員の「事業所えらびへ」は #top（空ハッシュだとまたレオへ直行してしまうため）
+// 番頭さんとひとこと欄を出さない職員（スペースを除いた full_name）。戻すときは [] にする。
+const BANTO_QUICK_HIDE_STAFF = ['中村友香', '中村文'];
+function hideBantoQuick() {
+  const me = String(typeof MY_FULL_NAME !== 'undefined' ? MY_FULL_NAME : '').replace(/[\s　]/g, '');
+  return BANTO_QUICK_HIDE_STAFF.includes(me);
+}
 function portalTopHash() { return isLeoDirectStaff() ? 'top' : ''; }
 // ログイン後・ポータルを開いたときの空ハッシュだけ #leo へ。#leo/plan や #top などの指定ハッシュはそのまま。
 function maybeOpenLeoHome() {
@@ -512,7 +518,7 @@ function officeHeadHtml(o) {
   const back = '<button class="back" onclick="location.hash=portalTopHash()">← 事業所えらびへ</button>';
   const title = `<h3 style="color:${o.color}">${o.name}${o.kind ? '（' + o.kind + '）' : ''}</h3>`;
   const punch = (o && o.id === 'leo') ? leoHomePunchHtml() : '';
-  const quick = (o && o.id === 'leo' && typeof bnQuickHtml === 'function' && !isLeoDirectStaff()) ? bnQuickHtml() : '';
+  const quick = (o && o.id === 'leo' && typeof bnQuickHtml === 'function' && !hideBantoQuick()) ? bnQuickHtml() : '';
   if (!punch) return back + title + quick;
   return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}${leoHomeNoticeBtnHtml()}</div>${leoHomeNoticePanelHtml()}</div>${quick}`;
 }
@@ -683,7 +689,7 @@ async function render() {
     <p id="ht_jump" class="ht-jump" hidden><a href="#home_offices">事業所・共通メニューへ ↓</a></p>
     <div class="pl-hero">${plPunchHtml()}
     <div id="daily_sky" class="daily-sky" hidden></div></div>
-    ${typeof bnQuickHtml === 'function' && !isLeoDirectStaff() ? bnQuickHtml() : ''}
+    ${typeof bnQuickHtml === 'function' && !hideBantoQuick() ? bnQuickHtml() : ''}
     <h3 id="home_offices">障害福祉事業</h3>
     <div class="grid pl-offices">${activeOff.map(x => officeTile(x)).join('')}</div>
     ${pausedOff.length ? `<h3>休止・閉鎖予定 <small>普段は使わない</small></h3><div class="grid pl-paused">${pausedOff.map(x => officeTile(x)).join('')}</div>` : ''}
