@@ -356,7 +356,7 @@ html body.ui-app .jd table.jd-days tr.jd-abs td.jd-hot{color:#c0392b;font-weight
 <script src="staff.js?v=20261106staff"></script>
 <script src="me.js?v=20261120mn"></script>
 <script src="taxcal.js?v=20261127fuyou"></script>
-<script src="banto.js?v=202610211550"></script>
+<script src="banto.js?v=202611301500"></script>
 <script src="sns.js?v=202610271650"></script>
 <script src="leaderboard.js?v=20261026hold"></script>
 <script src="jukyusha_lib.js?v=202610281700"></script>
@@ -512,8 +512,9 @@ function officeHeadHtml(o) {
   const back = '<button class="back" onclick="location.hash=portalTopHash()">← 事業所えらびへ</button>';
   const title = `<h3 style="color:${o.color}">${o.name}${o.kind ? '（' + o.kind + '）' : ''}</h3>`;
   const punch = (o && o.id === 'leo') ? leoHomePunchHtml() : '';
-  if (!punch) return back + title;
-  return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}${leoHomeNoticeBtnHtml()}</div>${leoHomeNoticePanelHtml()}</div>`;
+  const quick = (o && o.id === 'leo' && typeof bnQuickHtml === 'function') ? bnQuickHtml() : '';
+  if (!punch) return back + title + quick;
+  return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}${leoHomeNoticeBtnHtml()}</div>${leoHomeNoticePanelHtml()}</div>${quick}`;
 }
 function leoHomeBody(o) {
   const vis = visTiles(o), col = o.color;
@@ -664,6 +665,8 @@ async function render() {
     if (typeof HY_OFFICES !== 'undefined' && HY_OFFICES[o.id]) hiyariUnread(o.id).then(n => { const a = document.querySelector(`a[href="#${o.id}/hiyari"]`); if (a && n) a.insertAdjacentHTML('afterbegin', `<span class="badge">未読 ${n}</span>`); });
     if (typeof chairMsgShow === 'function') chairMsgShow();
     if (typeof plClock === 'function') plClock();
+    if (typeof bnQuickBind === 'function') bnQuickBind();
+    if (typeof bnStaffBadge === 'function') bnStaffBadge();
     return;
   }
   // 評定所タイルは HYOJOSHO_HOLD（leaderboard.js）が true のあいだ出さない。戻すときはそのフラグを false に。
@@ -680,6 +683,7 @@ async function render() {
     <p id="ht_jump" class="ht-jump" hidden><a href="#home_offices">事業所・共通メニューへ ↓</a></p>
     <div class="pl-hero">${plPunchHtml()}
     <div id="daily_sky" class="daily-sky" hidden></div></div>
+    ${typeof bnQuickHtml === 'function' ? bnQuickHtml() : ''}
     <h3 id="home_offices">障害福祉事業</h3>
     <div class="grid pl-offices">${activeOff.map(x => officeTile(x)).join('')}</div>
     ${pausedOff.length ? `<h3>休止・閉鎖予定 <small>普段は使わない</small></h3><div class="grid pl-paused">${pausedOff.map(x => officeTile(x)).join('')}</div>` : ''}
@@ -696,6 +700,8 @@ async function render() {
   if (typeof todoBadge === 'function') todoBadge();
   chairTile().then(() => typeof bnBadge === 'function' && bnBadge()); chairMsgShow(); accTile();
   loadDailySky(); if (typeof homeTodo === 'function') homeTodo();
+  if (typeof bnQuickBind === 'function') bnQuickBind();
+  if (typeof bnStaffBadge === 'function') bnStaffBadge();
 }
 // トップの打刻カードの時計（日本時間・表示だけ）
 function plClock() {

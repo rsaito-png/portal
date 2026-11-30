@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.jp-holidays]
 verify_jwt = false
+
+[functions.banto]
+verify_jwt = false
