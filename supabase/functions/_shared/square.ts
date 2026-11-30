@@ -39,6 +39,8 @@ type PayDecision = {
   paymentId: string | null;
   orderId: string | null;
   squarePaymentId: string | null;
+  paymentNote: string | null;
+  paidAt: string | null;
   amount?: number;
   total?: number;
   currency: string | null;
@@ -54,11 +56,15 @@ export function squareDecision(event: { type?: string; data?: { object?: Record<
   const money = (payment.amount_money || {}) as { amount?: number; currency?: string };
   const total = (payment.total_money || null) as { amount?: number } | null;
   const note = typeof payment.note === "string" ? payment.note.trim() : "";
+  const when = typeof payment.updated_at === "string" ? payment.updated_at
+    : typeof payment.created_at === "string" ? payment.created_at : null;
   const base: PayDecision = {
     action: "ignore",
     paymentId: UUID.test(note) ? note : null,
     orderId: typeof payment.order_id === "string" ? payment.order_id : null,
     squarePaymentId: typeof payment.id === "string" ? payment.id : null,
+    paymentNote: note || null,
+    paidAt: when,
     amount: money.amount,
     total: total ? total.amount : undefined,
     currency: money.currency || null,

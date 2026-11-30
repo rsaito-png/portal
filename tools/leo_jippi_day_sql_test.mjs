@@ -47,7 +47,7 @@ insert into leo_jippi_day (day, child, ym, lunch, snack) values
   ('2026-10-01', '見本B', '2026-10', 0, 646);
 `);
 const a = await get(A);
-ok(Object.keys(a.jippi).sort().join() === 'burden,days,found,lunch,pay_link,snack,total', 'jippi のキー（days を足しただけ）', Object.keys(a.jippi));
+ok(Object.keys(a.jippi).sort().join() === 'adjust_yen,burden,days,found,lunch,pay_link,snack,total', 'jippi のキー（days と調整）', Object.keys(a.jippi));
 ok(a.jippi.total === 5365 && a.jippi.burden === 4600 && a.jippi.pay_link === 'https://square.link/u/new', '既存の値は変わらない', JSON.stringify(a.jippi));
 ok(Array.isArray(a.jippi.days) && a.jippi.days.length === 2 && a.jippi.days[0].day === '2026-10-01' && a.jippi.days[1].snack === 620, '合計が合えば0円の日を除いて日付順', JSON.stringify(a.jippi.days));
 ok(!JSON.stringify(a.jippi.days).includes('見本'), '明細に児童名は入れない');
@@ -55,6 +55,10 @@ const b = await get(B);
 ok(b.jippi.days === null, '日別の合計（646）が月のおやつ代（765）と違えば出さない', JSON.stringify(b.jippi.days));
 const z = await get(Z);
 ok(z.jippi.days === null, 'お昼・おやつが0円なら明細なし（利用料は日別にしない）', JSON.stringify(z.jippi.days));
+await db.exec(`update leo_jippi set adjust_yen = -300, pay_link_amount = 5300 where child = '見本A'`);
+const adj = await get(A);
+ok(adj.jippi.adjust_yen === -300 && adj.jippi.total === 5065 && adj.jippi.pay_link === null && Array.isArray(adj.jippi.days), '調整しても日別は残り、旧額のリンクは出ない', JSON.stringify(adj.jippi));
+await db.exec(`update leo_jippi set adjust_yen = 0, pay_link_amount = 5365 where child = '見本A'`);
 await db.exec('set role anon');
 let denied = false; try { await db.query('select * from leo_jippi_day'); } catch { denied = true; }
 await db.exec('reset role');

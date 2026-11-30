@@ -1,7 +1,7 @@
 -- 今日の日誌（leo_meal_record）の食事・おやつを、実費の日別（leo_jippi_day）と月合計（leo_jippi のお昼代・おやつ代）に反映する。2026-11-03
 -- 昼食代は 1回 300円（下の leo_jippi_lunch_unit だけを変える）。おやつ代は snack が「あり」のときの snack_yen。
 -- 変える列は leo_jippi_day の lunch/snack と、leo_jippi の lunch/snack だけ。
---   触らない：burden（利用料）、pay_link、pay_link_amount、sent、sent_at、sent_by、guardian、note。
+--   触らない：burden（利用料）、adjust_yen、adjust_note、pay_link、pay_link_amount、sent、sent_at、sent_by、guardian、note、paid_at、paid_note、square_payment_link_id、square_order_id、square_payment_id。
 -- 同じ日・同じ児童は上書き（行は増えない）。両方 0円ならその日の明細は消す。月の行は残し、合計だけ 0 にする。
 -- 前提：leo_jippi.sql、leo_jippi_day.sql、leo_meal_snack_yen.sql（snack_yen 列）。再実行できる。
 -- 権限（RLS）は変えない。日誌はレオの職員が書けるが、実費の表は児発管だけなので、反映は SECURITY DEFINER の関数だけが書く。
@@ -93,7 +93,7 @@ comment on column public.leo_meal_record.snack_yen is 'おやつ提供が「あ�
 -- ===== 任意：今月の日誌から日別と月合計を入れ直す =====
 -- 必要なときだけ、下のコメントを外して、このファイルの関数を作ったあとに実行する。
 -- 今月は日本時間。leo_meal_record にある日だけ上書きする。日誌に無い日（以前シートから入れた日）は残る。
--- 月の lunch/snack は、残った日別の合計になる。burden・支払いリンク・送信済み・保護者名・メモは変えない。
+-- 月の lunch/snack は、残った日別の合計になる。burden・調整・支払いリンク・送信済み・保護者名・メモ・入金は変えない。
 --
 -- do $$
 -- declare r record;

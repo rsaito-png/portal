@@ -7,10 +7,19 @@ let JI_BUSY = false;
 let JI_DEMO = null;
 const jiMk = d => { const [y, m] = JI_MONTH.split('-').map(Number), n = new Date(y, m - 1 + d, 1); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`; };
 const jiYen = n => Number(n).toLocaleString('ja-JP') + '円';
-const jiAmt = r => Number(r.lunch) + Number(r.snack) + Number(r.burden || 0);
+const jiAmt = r => Number(r.lunch) + Number(r.snack) + Number(r.burden || 0) + Number(r.adjust_yen || 0);
 // 保存済みリンクが今の合計で作られたものか。違えば古い金額のリンク（Square の支払いリンクは金額固定なので作り直すしかない）
 const jiStale = r => !!r.pay_link && Number(r.pay_link_amount) !== jiAmt(r);
 const jiLinkOk = r => !!r.pay_link && !jiStale(r);
+function jiPayHtml(r) {
+  if (jiAmt(r) <= 0 && !r.paid_at) return '—';
+  if (r.paid_at) {
+    const when = new Date(r.paid_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return `支払済み<br><small>${esc(when)}</small>`;
+  }
+  return '未払い';
+}
+
 const jiSay = t => { JI_MSG = t; const m = $('jmsg'); if (m) m.textContent = t; };
 const jiSummary = r => {
   const p = [];
@@ -53,7 +62,9 @@ function jiDemoRows() {
 function jiText(r) {
   const m = +JI_MONTH.slice(5), name = String(r.child).replace(/\s/g, '');
   const link = jiLinkOk(r) ? r.pay_link : '（支払いリンク未作成）';
-  return `${r.guardian ? r.guardian + '様\n' : ''}レオ（${gl('name:leo_contact','担当')}）です。${m}月分の実費のご案内です。\n\n${name}さん\n・利用料 ${jiYen(r.burden || 0)}\n・お昼代 ${jiYen(r.lunch)}\n・おやつ代 ${jiYen(r.snack)}\n・合計 ${jiYen(jiAmt(r))}\n\nお支払いはこちらからお願いします。\n${link}\n\nよろしくお願いします。\nレオ ${gl('name:leo_contact','')}`;
+  const adj = Number(r.adjust_yen || 0);
+  const adjLine = adj ? `・調整 ${jiYen(adj)}${r.adjust_note ? '（' + r.adjust_note + '）' : ''}\n` : '';
+  return `${r.guardian ? r.guardian + '様\n' : ''}レオ（${gl('name:leo_contact','担当')}）です。${m}月分の実費のご案内です。\n\n${name}さん\n・利用料 ${jiYen(r.burden || 0)}\n・お昼代 ${jiYen(r.lunch)}\n・おやつ代 ${jiYen(r.snack)}\n${adjLine}・合計 ${jiYen(jiAmt(r))}\n\nお支払いはこちらからお願いします。\n${link}\n\nよろしくお願いします。\nレオ ${gl('name:leo_contact','')}`;
 }
 LEO_VIEWS.jippi = async function () {
   if (!canManage()) return '<p>この画面は児発管・管理者・事務の方だけが使えます。</p>';
@@ -63,18 +74,21 @@ LEO_VIEWS.jippi = async function () {
   return `<h3>利用料実費請求</h3>${demoNote()}
     <p class="note">利用料（利用者負担額）は手打ちです。お昼代は今日の日誌で食事が「あり」の日が1回300円、おやつ代はその日に入れた金額です。文面をコピーして、公式LINEで保護者に送ってください。ポータルからは送りません。</p>
     <p class="ptabs"><button onclick="JI_MSG='';JI_MONTH=jiMk(-1);renderLeoView('jippi')">← 前の月</button> <b>${y}年${m}月分</b> <button onclick="JI_MSG='';JI_MONTH=jiMk(1);renderLeoView('jippi')">次の月 →</button></p>
-    ${JI_ROWS.length ? `<p>${JI_ROWS.length}人・合計 ${jiYen(sum)}・送信済み ${sent}/${JI_ROWS.length}</p>
+    ${JI_ROWS.length ? `<p>${JI_ROWS.length}人・合計 ${jiYen(sum)}・送信済み ${sent}/${JI_ROWS.length}・支払済み ${JI_ROWS.filter(r => r.paid_at).length}人</p>
     ${stale ? `<p class="err" style="color:#b00">金額が変わって古いままの支払いリンクが ${stale}件あります。「この月のリンクを作成／更新」を押すと、今の合計で作り直します。</p>` : ''}
-    <p><button onclick="jiMake()">この月のリンクを作成／更新</button></p>` : '<p>この月の実費データはまだありません。今日の日誌で食事・おやつを入れると、ここにたまります。</p>'}
-    <table class="tbl" style="width:100%;border-collapse:collapse"><tr><th>児童</th><th>利用料</th><th>お昼代</th><th>おやつ代</th><th>合計</th><th>Squareの支払いリンク</th><th>文面</th><th>送った</th></tr>
+    <p><button onclick="jiMake()">この月のリンクを作成／更新</button> <button onclick="jiSyncPays()">この月の入金を取り込む</button></p>` : '<p>この月の実費データはまだありません。今日の日誌で食事・おやつを入れると、ここにたまります。</p>'}
+    <table class="tbl" style="width:100%;border-collapse:collapse"><tr><th>児童</th><th>利用料</th><th>お昼代</th><th>おやつ代</th><th>調整</th><th>合計</th><th>支払</th><th>Squareの支払いリンク</th><th>文面</th><th>送った</th></tr>
     ${JI_ROWS.map((r, i) => `<tr style="border-top:1px solid #ddd"><td>${esc(r.child)}<br><small>${esc(r.guardian || '')}</small></td>
       <td><input id="jb${i}" inputmode="numeric" autocomplete="off" value="${Number(r.burden) || 0}" style="width:6em" onchange="jiBurden(${i})"></td>
-      <td>${jiYen(r.lunch)}</td><td>${jiYen(r.snack)}</td><td><b>${jiYen(jiAmt(r))}</b></td>
+      <td>${jiYen(r.lunch)}</td><td>${jiYen(r.snack)}</td>
+      <td>${Number(r.adjust_yen || 0) ? `${jiYen(r.adjust_yen)}<br><small>${esc(r.adjust_note || '')}</small>` : '—'}</td>
+      <td><b>${jiYen(jiAmt(r))}</b></td>
+      <td>${jiPayHtml(r)}</td>
       <td><input id="jl${i}" value="${esc(r.pay_link || '')}" placeholder="https://…" style="width:14em" onchange="jiLink(${i})">${jiStale(r) ? `<br><small style="color:#b00">⚠ ${jiYen(r.pay_link_amount || 0)}のときのリンクです。作り直してください</small>` : (jiLinkOk(r) ? `<br><small><a href="${esc(r.pay_link)}" target="_blank" rel="noopener">開いて確認</a>（${jiYen(r.pay_link_amount)}）</small>` : '')}<br><button onclick="jiMake(${i})" ${jiAmt(r) > 0 ? '' : 'disabled title="0円はリンクを作りません"'}>${jiStale(r) ? 'この人のリンクを作り直す' : 'この人のリンク'}</button></td>
       <td><button onclick="jiCopy(${i})" ${jiLinkOk(r) ? '' : (jiStale(r) ? 'disabled title="金額が変わっています。リンクを作り直してからコピーします"' : 'disabled title="支払いリンクを入れてからコピーします"')}>コピー</button></td>
-      <td><label><input type="checkbox" ${r.sent ? 'checked' : ''} onchange="jiSent(${i},this.checked)"> ${r.sent && r.sent_at ? `<small>${esc(r.sent_at.slice(5, 10))}</small>` : '送信済み'}</label></td></tr>${(() => { const h = jiDaysHtml(days[r.child], r.lunch, r.snack); return h ? `<tr><td colspan="8" style="padding:0 0 8px">${h}</td></tr>` : ''; })()}`).join('')}</table>
+      <td><label><input type="checkbox" ${r.sent ? 'checked' : ''} onchange="jiSent(${i},this.checked)"> ${r.sent && r.sent_at ? `<small>${esc(r.sent_at.slice(5, 10))}</small>` : '送信済み'}</label></td></tr>${(() => { const h = jiDaysHtml(days[r.child], r.lunch, r.snack); return h ? `<tr><td colspan="10" style="padding:0 0 8px">${h}</td></tr>` : ''; })()}`).join('')}</table>
     <p id="jmsg" class="note">${esc(JI_MSG)}</p>
-    <p class="note">お昼代・おやつ代は、今日の日誌を直すとここに反映されます。利用料はこの欄に手で入れます（日誌では上書きしません）。金額が変わったあとの支払いリンクは古いままなので、作り直してください。支払いリンクは、この画面から随時作成できます。金額が同じリンクは作り直しません。</p>`;
+    <p class="note">お昼代・おやつ代は、今日の日誌を直すとここに反映されます。利用料はこの欄に手で入れます（日誌では上書きしません）。調整はお昼・おやつ・利用料とは別に差し引き、日誌では上書きしません。金額が変わったあとの支払いリンクは古いままなので、作り直してください。「この月の入金を取り込む」は Square の完了した支払いを、一意に分かるときだけ支払済みにします。支払いリンクは、この画面から随時作成できます。金額が同じリンクは作り直しません。</p>`;
 };
 async function jiPatch(i, body) {
   const r = JI_ROWS[i];
@@ -86,7 +100,7 @@ async function jiBurden(i) {
   const raw = $('jb' + i).value.trim().replace(/[,，円\s]/g, '');
   if (raw !== '' && !/^\d+$/.test(raw)) { jiSay('利用料は0以上の整数（円）で入れてください。'); return; }
   const n = raw === '' ? 0 : Number(raw);
-  const total = Number(JI_ROWS[i].lunch) + Number(JI_ROWS[i].snack) + n;
+  const total = Number(JI_ROWS[i].lunch) + Number(JI_ROWS[i].snack) + n + Number(JI_ROWS[i].adjust_yen || 0);
   if (total > 100000) { jiSay('合計が100000円を超えています。'); return; }
   if (!(await jiPatch(i, { burden: n }))) return;
   // 合計が変わったら、そのままにせず Square のリンクも今の合計で作り直す（0円なら作らない）
@@ -104,21 +118,39 @@ async function jiCopy(i) {
   try { await navigator.clipboard.writeText(jiText(JI_ROWS[i])); jiSay(`${JI_ROWS[i].child} さんの文面をコピーしました。公式LINEに貼って送ってください。`); }
   catch (e) { jiSay('コピーできませんでした。'); }
 }
-async function jiFn(body, retried) {
+async function jiCall(name, body, retried) {
   if (DEMO) throw new Error('見本モードでは呼び出しません');
   let s = JSON.parse(localStorage.getItem('sess') || '{}');
   if (s.exp && s.exp < Date.now() + 30000 && !retried && await refreshSess()) s = JSON.parse(localStorage.getItem('sess') || '{}');
-  const r = await fetch(C.supabaseUrl + '/functions/v1/jippi-checkout', {
+  const r = await fetch(C.supabaseUrl + '/functions/v1/' + name, {
     method: 'POST',
     headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + (s.token || ''), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (r.status === 401 && !retried && await refreshSess()) return jiFn(body, true);
+  if (r.status === 401 && !retried && await refreshSess()) return jiCall(name, body, true);
   const text = await r.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
-  if (!r.ok) throw new Error((data && data.error) || ('作れませんでした（' + r.status + '）'));
+  if (!r.ok) throw new Error((data && data.error) || ('できませんでした（' + r.status + '）'));
   return data || {};
+}
+async function jiFn(body, retried) { return jiCall('jippi-checkout', body, retried); }
+async function jiSyncPays() {
+  if (JI_BUSY) return;
+  if (DEMO) { jiSay('見本モードなので Square にはつなぎません。'); return; }
+  JI_BUSY = true;
+  jiSay('入金を取り込んでいます…');
+  try {
+    const r = await jiCall('jippi-pay-sync', { ym: JI_MONTH });
+    const p = [];
+    if (r.updated) p.push('支払済みに ' + r.updated + '件');
+    if (r.already) p.push('既に反映済み ' + r.already + '件');
+    if (r.unpaid) p.push('未払い（特定できず） ' + r.unpaid + '件');
+    if (r.ambiguous) p.push('特定できない入金 ' + r.ambiguous + '件');
+    jiSay(p.join('、') || '新しく反映できる入金はありませんでした。');
+  } catch (e) { jiSay(e.message); }
+  try { await renderLeoView('jippi'); }
+  finally { JI_BUSY = false; }
 }
 async function jiMake(i, prefix) {
   if (JI_BUSY) return;

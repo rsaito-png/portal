@@ -41,7 +41,7 @@ const fmt = d => {
   return `${get('month')}/${get('day')}（${wk[get('weekday')] || ''}）`;
 };
 const yen = n => Number(n || 0).toLocaleString('ja-JP') + '円';
-const JIPPI_NOTE = '<p class="note">合計は、利用料（利用者負担額）・お昼代・おやつ代を足した金額です。お支払いページ（Square）の金額と同じです。</p>';
+const JIPPI_NOTE = '<p class="note">合計は、利用料（利用者負担額）・お昼代・おやつ代と、あるときは調整を足した金額です。お支払いページ（Square）の金額と同じです。</p>';
 // 日別明細：お昼代・おやつ代だけ（利用料は月額なので日別にしない）。品目は出さず「おやつ」で統一。
 // 日別の合計が月のお昼代・おやつ代と1円でも違えば出さない（矛盾を保護者に見せない）。初期は閉じた状態
 function daysHtml(j, lunch, snack) {
@@ -59,13 +59,14 @@ function daysHtml(j, lunch, snack) {
 function jippiHtml(j) {
   if (!j) return `<div class="card" id="jippi"><b>実費負担（利用料・お昼代・おやつ代）</b><p class="err">実費を表示できませんでした。時間をおいて開き直してください。確認自体は送れます。</p>
     ${JIPPI_NOTE}</div>`;
-  const lunch = Number(j.lunch || 0), snack = Number(j.snack || 0), burden = Number(j.burden || 0);
-  const total = lunch + snack + burden, none = !j.found || total <= 0;
+  const lunch = Number(j.lunch || 0), snack = Number(j.snack || 0), burden = Number(j.burden || 0), adjust = Number(j.adjust_yen || 0);
+  const total = j.total != null && j.total !== '' ? Number(j.total) : lunch + snack + burden + adjust, none = !j.found || total <= 0;
+  const adjRow = adjust ? `<tr><th>調整</th><td id="jippi-adjust">${yen(adjust)}</td></tr>` : '';
   const pay = !none && /^https:\/\//.test(j.pay_link || '')
     ? `<a class="pay" href="${esc(j.pay_link)}" target="_blank" rel="noopener">お支払いページを開く</a><p class="note">支払いは、確認の前でもあとでも大丈夫です。</p>`
     : (none ? '' : '<p class="note">支払い用のリンクはまだありません。リンクが無くても、確認は送れます。</p>');
   return `<div class="card" id="jippi"><b>実費負担（利用料・お昼代・おやつ代）</b>
-    ${none ? '<p id="jippi-none">この月の実費負担はありません。</p>' : `<table class="money"><tr><th>利用料</th><td id="jippi-burden">${yen(burden)}</td></tr><tr><th>お昼代</th><td id="jippi-lunch">${yen(lunch)}</td></tr><tr><th>おやつ代</th><td id="jippi-snack">${yen(snack)}</td></tr><tr><th>合計</th><td id="jippi-total"><b>${yen(total)}</b></td></tr></table>${daysHtml(j, lunch, snack)}`}
+    ${none ? '<p id="jippi-none">この月の実費負担はありません。</p>' : `<table class="money"><tr><th>利用料</th><td id="jippi-burden">${yen(burden)}</td></tr><tr><th>お昼代</th><td id="jippi-lunch">${yen(lunch)}</td></tr><tr><th>おやつ代</th><td id="jippi-snack">${yen(snack)}</td></tr>${adjRow}<tr><th>合計</th><td id="jippi-total"><b>${yen(total)}</b></td></tr></table>${daysHtml(j, lunch, snack)}`}
     ${pay}
     ${JIPPI_NOTE}</div>`;
 }

@@ -1,12 +1,11 @@
 // レオ実費（leo_jippi）の Square 支払いリンク（CreatePaymentLink の quick_pay）を作る。
-// 呼べるのは can_manage（児発管・管理者・事務）だけ。金額は DB の lunch+snack+burden。リクエストの金額は見ない。
+// 呼べるのは can_manage（児発管・管理者・事務）だけ。金額は DB の lunch+snack+burden+adjust_yen。リクエストの金額は見ない。
 // シークレットはストレスチェック研修と同じ SQUARE_ACCESS_TOKEN / SQUARE_LOCATION_ID / SQUARE_ENVIRONMENT。
 // 値はこのファイルに書かない。画面にも出さない。
 // 0円は作らない。pay_link があり、pay_link_amount が今の合計と同じなら作り直さない。
 // 金額が変わったときは新しいリンクを作り pay_link を上書きする。
-// 古いリンクは Square 上では無効化しない（リンク ID を保存していない。画面と文面は新しい URL だけを使う）。
-// 入金の確認は LINE 運用のまま。payment_note は「leo-jippi YYYY-MM」なので、
-// square-webhook は sct_payments に紐づけず無視する（webhook は変更しない）。
+// 古いリンクは Square 上では無効化しない。新しい URL と、分かるときはリンクID・注文IDを保存する。
+// payment_note は「leo-jippi YYYY-MM」。square-webhook が一意に結び付けられた入金だけ leo_jippi.paid_at に入れる。
 import { CORS, authUser, env, json, userRpc } from "../_shared/http.ts";
 import { jippiIdempotencyKey, jippiNeedsLink, jippiPaymentNote } from "../_shared/jippi_link.ts";
 import { hostedCheckoutUrl, squareApiBase, SQUARE_VERSION } from "../_shared/square.ts";
@@ -85,12 +84,12 @@ Deno.serve(async (req) => {
   if (typeof body.child === "string" && !child) return json({ error: "児童名が空です" }, 400);
   if (child && (child.length > 80 || /[\u0000-\u001f]/.test(child))) return json({ error: "児童名を確認してください" }, 400);
 
-  let path = "leo_jippi?ym=eq." + ym + "&select=ym,child,lunch,snack,burden,pay_link,pay_link_amount&order=child";
+  let path = "leo_jippi?ym=eq." + ym + "&select=ym,child,lunch,snack,burden,adjust_yen,pay_link,pay_link_amount&order=child";
   if (child) path += "&child=eq." + encodeURIComponent(child);
   const list = await userFetch(req, path);
   if (!list.ok) {
     const msg = errMessage(list.body);
-    if (msg.includes("burden") || msg.includes("pay_link_amount")) return json({ error: "burden または pay_link_amount 列がありません。supabase/leo_jippi.sql を実行してください。" }, 500);
+    if (msg.includes("burden") || msg.includes("pay_link_amount") || msg.includes("adjust_yen")) return json({ error: "adjust_yen・burden または pay_link_amount 列がありません。supabase/leo_jippi_adjust_paid.sql を実行してください。" }, 500);
     return json({ error: "実費を読めませんでした" }, 500);
   }
   const rows = Array.isArray(list.body) ? list.body as Record<string, unknown>[] : [];
@@ -141,11 +140,15 @@ Deno.serve(async (req) => {
     }
     const url = linkUrl(made.body);
     if (!made.ok || !url) { failed++; results.push({ child: name, action: "error", error: "Squareでリンクを作れませんでした" }); continue; }
+    const madeLink = made.body && made.body.payment_link as { id?: string; order_id?: string } | undefined;
+    const patch: Record<string, string | number> = { pay_link: url, pay_link_amount: plan.amount };
+    if (madeLink && typeof madeLink.id === "string" && /^[A-Za-z0-9]+$/.test(madeLink.id)) patch.square_payment_link_id = madeLink.id;
+    if (madeLink && typeof madeLink.order_id === "string" && /^[A-Za-z0-9]+$/.test(madeLink.order_id)) patch.square_order_id = madeLink.order_id;
 
     // 金額が同じ行を同時に作っても、先に保存されたリンクは上書きしない。
     const patchPath = "leo_jippi?ym=eq." + ym + "&child=eq." + encodeURIComponent(name)
       + "&or=(pay_link.is.null,pay_link_amount.is.null,pay_link_amount.neq." + plan.amount + ")";
-    const saved = await userFetch(req, patchPath, { method: "PATCH", prefer: "return=representation", body: { pay_link: url, pay_link_amount: plan.amount } });
+    const saved = await userFetch(req, patchPath, { method: "PATCH", prefer: "return=representation", body: patch });
     const savedRows = Array.isArray(saved.body) ? saved.body : [];
     if (saved.ok && savedRows.length) { created++; results.push({ child: name, action: "created", amount: plan.amount }); continue; }
     const again = await userFetch(req, "leo_jippi?ym=eq." + ym + "&child=eq." + encodeURIComponent(name) + "&select=pay_link,pay_link_amount");

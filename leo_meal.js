@@ -238,12 +238,13 @@
       snack = days.reduce((s, d) => s + d.snack, 0);
     }
     const burden = Math.max(0, Math.floor(leoJidoNum(o.burden)));
+    const adjust = Math.trunc(leoJidoNum(o.adjustYen));
     return {
       child, month, era: leoJidoEra(month), days,
       use: base.use, abs: base.abs,
       pick: days.filter(d => d.pick).length,
       drop: days.filter(d => d.drop).length,
-      lunch, snack, burden, total: lunch + snack + burden,
+      lunch, snack, burden, adjust, total: lunch + snack + burden + adjust,
     };
   }
   function leoJidoMd(day) {
@@ -285,7 +286,7 @@
       <div class="jd-bar">サービス提供実績のご確認　レオ</div>
       <div class="jd-pairs">${pair('対象月', esc(sheet ? sheet.era : ''))}${pair('お子さま', pick, 'jd-child')}${pair('サービス', esc(sheet ? (v.service || '未設定') : ''))}</div>
       <div class="jd-pairs">${pair('ご利用日数', use)}${pair('欠席', abs)}${pair('送迎', ride)}</div>
-      <div class="jd-pairs jd-money">${pair('お昼代', money(sheet && sheet.lunch))}${pair('おやつ代', money(sheet && sheet.snack))}${pair('利用者負担', money(sheet && sheet.burden))}${pair('合計', money(sheet && sheet.total, 'jd-total'))}</div>
+      <div class="jd-pairs jd-money">${pair('お昼代', money(sheet && sheet.lunch))}${pair('おやつ代', money(sheet && sheet.snack))}${pair('利用者負担', money(sheet && sheet.burden))}${sheet && sheet.adjust ? pair('調整', money(sheet.adjust)) : ''}${pair('合計', money(sheet && sheet.total, 'jd-total'))}</div>
       ${v.jippiMissing ? '<p class="jd-miss">実費の記録を一部読めません。お昼代・おやつ代は、読めた分だけです。</p>' : (v.missing ? '<p class="jd-miss">食事の記録を一部読めません。備考は、読めた分だけです。</p>' : '')}
       ${table}
     </div>${sheet ? '' : '<p class="note noprint">お子さまを選ぶと、その子の月の実績が上の表に出ます。</p>'}

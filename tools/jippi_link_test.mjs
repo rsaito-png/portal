@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'url';
 import { squareDecision } from '../supabase/functions/_shared/square.ts';
 import { jippiIdempotencyKey, jippiNeedsLink, jippiPaymentNote } from '../supabase/functions/_shared/jippi_link.ts';
+import { matchJippiPayment, parseJippiPaymentNote, parseJippiOrderLabel } from '../supabase/functions/_shared/jippi_pay.ts';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let n = 0, fails = 0;
@@ -26,6 +27,12 @@ eq(jippiNeedsLink({ lunch: 600, snack: 300, pay_link: 'https://square.link/u/abc
 eq(jippiNeedsLink({ lunch: 600, snack: 300, burden: 4600, pay_link: 'https://square.link/u/abc', pay_link_amount: 900 }).action, 'create', 'added burden recreates');
 eq(jippiNeedsLink({ lunch: 600, snack: 300, burden: 4600, pay_link: 'https://square.link/u/abc', pay_link_amount: 5500 }).action, 'unchanged', 'lunch+snack+burden kept');
 eq(jippiNeedsLink({ lunch: 600, snack: 300, burden: 4600, pay_link: 'https://square.link/u/abc', pay_link_amount: 5500 }).amount, 5500, 'total includes burden');
+eq(jippiNeedsLink({ lunch: 2100, snack: 0, burden: 0, adjust_yen: -300, pay_link: null }).amount, 1800, 'adjust reduces amount');
+eq(jippiNeedsLink({ lunch: 2100, snack: 0, burden: 0, adjust_yen: -300, pay_link: 'https://square.link/u/abc', pay_link_amount: 2100 }).action, 'create', 'adjust makes old link stale');
+eq(jippiNeedsLink({ lunch: 2100, snack: 0, burden: 0, adjust_yen: -300, pay_link: 'https://square.link/u/abc', pay_link_amount: 1800 }).action, 'unchanged', 'link at adjusted amount is kept');
+eq(jippiNeedsLink({ lunch: 300, snack: 0, adjust_yen: -300 }).action, 'zero', 'adjust to zero is skipped');
+eq(jippiNeedsLink({ lunch: 0, snack: 0, adjust_yen: -1 }).action, 'bad', 'negative total rejected');
+eq(jippiNeedsLink({ lunch: 600, snack: 0, adjust_yen: 1.5 }).action, 'bad', 'fraction adjust rejected');
 eq(jippiNeedsLink({ lunch: '600', snack: '300', pay_link: 'https://square.link/u/abc', pay_link_amount: '900' }).action, 'unchanged', 'numeric strings');
 eq(jippiNeedsLink({ lunch: '600', snack: '300', burden: '4600', pay_link: 'https://square.link/u/abc', pay_link_amount: '5500' }).action, 'unchanged', 'burden numeric string');
 eq(jippiNeedsLink({ lunch: 600, snack: 300, pay_link: 'http://square.link/u/abc', pay_link_amount: 900 }).action, 'create', 'non-https is replaced');
@@ -45,6 +52,9 @@ const decided = squareDecision({
 });
 eq(decided.paymentId, null, 'webhook candidate has no sct payment id');
 ok(decided.action === 'pay' && decided.orderId === 'ord-jippi', 'amount check still belongs to the webhook matcher');
+eq(decided.paymentNote, note, 'webhook keeps the jippi payment note');
+eq(parseJippiPaymentNote(note), '2026-09', 'parses jippi month');
+eq(parseJippiOrderLabel('レオ 実費 2026年10月 加藤 湊', '2026-10'), '加藤 湊', 'parses order label');
 
 const k1 = await jippiIdempotencyKey('2026-09', '児童A', 900);
 const k2 = await jippiIdempotencyKey('2026-09', '児童A', 900);
@@ -64,11 +74,11 @@ const fn = read('supabase/functions/jippi-checkout/index.ts');
 const ui = read('leo_jippi.js');
 const hook = read('supabase/functions/square-webhook/index.ts');
 ok(fn.includes('quick_pay') && fn.includes('jippiNeedsLink') && fn.includes('can_manage') && fn.includes('hostedCheckoutUrl'), 'checkout creates a hosted quick pay link');
-ok(fn.includes('lunch,snack,burden,pay_link,pay_link_amount'), 'checkout reads burden');
-ok(fn.includes('lunch+snack+burden'), 'checkout amount comment includes burden');
+ok(fn.includes('lunch,snack,burden,adjust_yen,pay_link,pay_link_amount'), 'checkout reads burden and adjust');
+ok(fn.includes('lunch+snack+burden+adjust_yen'), 'checkout amount comment includes adjust');
 ok(!fn.includes('sct_payments?') && !fn.includes('SQUARE_ACCESS_TOKEN='), 'checkout does not update sct payments or embed a token');
 ok(fn.includes('古いリンクは Square 上では無効化しない'), 'old links are left active');
-ok(ui.includes('この月のリンクを作成／更新') && ui.includes('この人のリンク'), 'buttons');
+ok(ui.includes('この月のリンクを作成／更新') && ui.includes('この人のリンク') && ui.includes('この月の入金を取り込む'), 'buttons');
 ok(ui.includes('この画面から随時作成できます') && ui.includes('金額が同じリンクは作り直しません'), 'note');
 ok(ui.includes('利用料（利用者負担額）は手打ちです。お昼代は今日の日誌で食事が「あり」の日が1回300円'), 'hand entry note');
 ok(ui.includes('今日の日誌を直すとここに反映されます'), 'fees follow the diary');
@@ -76,10 +86,13 @@ ok(!ui.includes('毎月3日ごろ、実績記録の「一覧」から取り込�
 ok(read('tools/jippi_import.py').includes('【旧】') && read('tools/jippi_import.py').includes('上書きする'), 'sheet import is marked legacy');
 ok(ui.includes('jiBurden') && ui.includes('jiAmt(r)') && ui.includes('・利用料'), 'burden input, total, and line text');
 ok(!ui.includes('利用者負担額は含みません'), 'old exclusion note is gone');
-ok(ui.includes("if (DEMO)") && ui.indexOf('見本モードでは呼び出しません') < ui.indexOf("'/functions/v1/jippi-checkout'"), 'demo does not call the function');
+ok(ui.includes("if (DEMO)") && ui.includes('見本モードでは呼び出しません') && ui.includes("'/functions/v1/' + name") && ui.includes('jippi-checkout'), 'demo does not call the function');
 ok(!ui.includes('SQUARE_ACCESS_TOKEN'), 'token is not in the page');
-ok(hook.includes('sct_payments') && hook.includes('leo-jippi') && !hook.includes('leo_jippi'), 'webhook still matches only sct payments');
+ok(hook.includes('sct_payments') && hook.includes('leo_jippi') && hook.includes('jippi paid'), 'webhook also marks leo_jippi paid');
 ok(read('supabase/config.toml').includes('[functions.square-webhook]') && !read('supabase/config.toml').includes('[functions.jippi-checkout]'), 'jippi keeps jwt verification');
+const syncSrc = read('supabase/functions/jippi-pay-sync/index.ts');
+ok(syncSrc.includes('can_manage') && syncSrc.includes('/v2/payments') && !syncSrc.includes('quick_pay') && !syncSrc.includes('CreatePaymentLink'), 'sync reads payments and does not create links');
+
 ok(/leo_jippi\.js\?v=\d{8}/.test(read('index.html')), 'page loads the script with a version');
 const imp = read('tools/jippi_import.py');
 ok(imp.includes('burden') && !imp.includes("'burden'") && !imp.includes('"burden"'), 'import leaves hand-entered burden alone');
@@ -158,6 +171,31 @@ ok(badDays.includes('⚠ ずれあり') && badDays.includes('119円ずれてい�
 ok(sandbox.jiDaysHtml([], 0, 0) === '', 'no details when nothing');
 sandbox.DEMO = true;
 const demo2 = await sandbox.LEO_VIEWS.jippi();
-ok(demo2.includes('ji-days') && demo2.includes('colspan="8"'), 'jippi rows show daily details');
+ok(demo2.includes('ji-days') && demo2.includes('colspan="10"'), 'jippi rows show daily details');
+
+const oct = [
+  { ym: '2026-10', child: '加藤 湊', pay_link_amount: 2100, paid_at: null },
+  { ym: '2026-10', child: '市川 碧音', pay_link_amount: 4689, paid_at: null },
+  { ym: '2026-10', child: '増田 匠杜', pay_link_amount: 278, paid_at: null },
+  { ym: '2026-10', child: '日置 大智', pay_link_amount: 4600, paid_at: null },
+];
+const pay = (over) => ({ ym: '2026-10', amount: 2100, orderId: null, paymentLinkId: null, squarePaymentId: 'payA', paidAt: '2026-11-24T06:14:00Z', labelChild: null, ...over });
+let m = matchJippiPayment(oct, pay());
+ok(m.ok && m.child === '加藤 湊' && m.reason === 'unique_amount', 'unique amount maps to one child');
+m = matchJippiPayment(oct, pay({ amount: 4689, labelChild: '市川 碧音' }));
+ok(m.ok && m.child === '市川 碧音' && m.reason === 'label', 'order label wins when present');
+m = matchJippiPayment([{ ...oct[0], square_order_id: 'ord1' }, ...oct.slice(1)], pay({ orderId: 'ord1', amount: 999 }));
+ok(m.ok && m.child === '加藤 湊' && m.reason === 'order', 'order id matches even if amount differs');
+m = matchJippiPayment([oct[0], { ...oct[0], child: '別人', pay_link_amount: 2100 }], pay());
+eq(m.ok, false, 'two same amounts are not guessed');
+eq(!m.ok && m.reason, 'ambiguous', 'two same amounts are ambiguous');
+m = matchJippiPayment([{ ...oct[0], paid_at: '2026-11-24T00:00:00Z', square_payment_id: 'payA' }], pay());
+ok(m.ok && m.reason === 'already', 'same payment is already recorded');
+m = matchJippiPayment([{ ...oct[0], paid_at: '2026-11-24T00:00:00Z', square_order_id: 'ord1', square_payment_id: 'payB' }], pay({ orderId: 'ord1' }));
+eq(m.ok, false, 'different payment on a paid row is not overwritten');
+eq(!m.ok && m.reason, 'conflict', 'paid row with another payment is conflict');
+m = matchJippiPayment(oct, pay({ amount: 999, ym: '2026-10' }));
+eq(m.ok, false, 'unknown amount is left unpaid');
+
 console.log(fails ? 'failed ' + fails + '/' + n : 'jippi ok ' + n);
 process.exit(fails ? 1 : 0);

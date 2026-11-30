@@ -40,12 +40,16 @@ insert into leo_jippi (ym, child, lunch, snack, burden, pay_link, pay_link_amoun
 `);
 const get = async tok => { await db.exec('set role anon'); try { return (await db.query('select leo_confirm_get($1) j', [tok])).rows[0].j; } finally { await db.exec('reset role'); } };
 const a = await get(A);
-ok(Object.keys(a.jippi).sort().join() === 'burden,found,lunch,pay_link,snack,total', 'jippi のキー', Object.keys(a.jippi));
+ok(Object.keys(a.jippi).sort().join() === 'adjust_yen,burden,found,lunch,pay_link,snack,total', 'jippi のキー', Object.keys(a.jippi));
 ok(a.jippi.burden === 4600 && a.jippi.total === 5365 && a.jippi.pay_link === 'https://square.link/u/new', '合計に利用料が入り、同額リンクは出る', JSON.stringify(a.jippi));
 const b = await get(B);
 ok(b.jippi.total === 5365 && b.jippi.pay_link === null, '利用料を入れる前の金額のリンクは出ない', JSON.stringify(b.jippi));
 const z = await get(Z);
 ok(z.jippi.total === 4600 && z.jippi.pay_link === 'https://square.link/u/z', '利用料だけでも請求できる', JSON.stringify(z.jippi));
+await db.exec(`update leo_jippi set adjust_yen = -300, pay_link_amount = 5300 where child = '見本A'`);
+const adj = await get(A);
+ok(adj.jippi.adjust_yen === -300 && adj.jippi.total === 5065 && adj.jippi.pay_link === null, '調整後の合計になり、旧額のリンクは出ない', JSON.stringify(adj.jippi));
+await db.exec(`update leo_jippi set adjust_yen = 0, pay_link_amount = 5365 where child = '見本A'`);
 await db.exec('set role anon');
 await db.query(`select leo_confirm_submit($1, '内容に相違ありません', '保護者A', null, null)`, [A]);
 await db.exec('reset role');

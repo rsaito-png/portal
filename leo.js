@@ -833,7 +833,7 @@ LEO_VIEWS.jidobetsu = async function () {
   let jippiDays = pack.jippiDays || [];
   let jippiMissing = false;
   if (!DEMO) {
-    try { jippi = await sb(`leo_jippi?ym=eq.${JD_MONTH}&select=child,lunch,snack,burden`) || []; }
+    try { jippi = await sb(`leo_jippi?ym=eq.${JD_MONTH}&select=child,lunch,snack,burden,adjust_yen`) || []; }
     catch (e) { jippi = []; jippiMissing = true; }
     try { jippiDays = await sb(`leo_jippi_day?ym=eq.${JD_MONTH}&select=day,child,lunch,snack`) || []; }
     catch (e) { jippiDays = []; }
@@ -851,6 +851,7 @@ LEO_VIEWS.jidobetsu = async function () {
     jippiFound: !!jippiRow,
     jippiLunch: jippiRow ? jippiRow.lunch : null,
     jippiSnack: jippiRow ? jippiRow.snack : null,
+    adjustYen: jippiRow ? jippiRow.adjust_yen : 0,
     jippiDays,
     tripOf(row) {
       const t = filingTripDrivers(row);
@@ -868,13 +869,15 @@ LEO_VIEWS.jidobetsu = async function () {
 let KK_MONTH = (() => { const t = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }), y = +t.slice(0, 4), m = +t.slice(5, 7); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; })();
 const KK_URL = t => location.origin + location.pathname.replace(/[^/]*$/, '') + 'kakunin.html?t=' + t;
 const kkYen = n => Number(n || 0).toLocaleString('ja-JP') + '円';
-function kkJippiHtml(found, lunch, snack, burden, label) {
+function kkJippiHtml(found, lunch, snack, burden, label, adjust) {
   if (found == null) return `<br><small>${label}：記録なし（実費を載せる前の回答）</small>`;
-  const t = Number(lunch || 0) + Number(snack || 0) + Number(burden || 0);
+  const adj = Number(adjust || 0);
+  const t = Number(lunch || 0) + Number(snack || 0) + Number(burden || 0) + adj;
   if (!found || t <= 0) return `<br><small>${label}：実費なし</small>`;
   // burden が null＝利用料を載せる前の回答（そのときの保護者画面には利用料が出ていない）
   const b = burden == null ? '利用料 記録なし・' : `利用料 ${kkYen(burden)}・`;
-  return `<br><small>${label}：${b}お昼 ${kkYen(lunch)}・おやつ ${kkYen(snack)}・合計 ${kkYen(t)}</small>`;
+  const a = adj ? `・調整 ${kkYen(adj)}` : '';
+  return `<br><small>${label}：${b}お昼 ${kkYen(lunch)}・おやつ ${kkYen(snack)}${a}・合計 ${kkYen(t)}</small>`;
 }
 LEO_VIEWS.kakunin = async function () {
   if (!canManage()) return '<p>この画面は児発管・管理者・事務の方だけが使えます。</p>';
@@ -886,8 +889,8 @@ LEO_VIEWS.kakunin = async function () {
     jippi = [{ child: '児童A', lunch: 600, snack: 300, burden: 4600 }, { child: '児童C', lunch: 800, snack: 200, burden: 0 }];
   } else {
     links = await sb(`leo_confirm_links?month=eq.${KK_MONTH}&order=child`);
-    conf = links.length ? await sb(`leo_confirmations?select=token,confirm,parent_name,comment,signature,submitted_at,jippi_found,jippi_lunch,jippi_snack,jippi_burden&token=in.(${links.map(l => l.token).join(',')})&order=id.desc`) : [];
-    jippi = await sb(`leo_jippi?ym=eq.${KK_MONTH}&select=child,lunch,snack,burden`);
+    conf = links.length ? await sb(`leo_confirmations?select=token,confirm,parent_name,comment,signature,submitted_at,jippi_found,jippi_lunch,jippi_snack,jippi_burden,jippi_adjust&token=in.(${links.map(l => l.token).join(',')})&order=id.desc`) : [];
+    jippi = await sb(`leo_jippi?ym=eq.${KK_MONTH}&select=child,lunch,snack,burden,adjust_yen`);
   }
   const days = typeof jiDaysFor === 'function' ? jiDaysBy(await jiDaysFor(KK_MONTH)) : {};
   const last = {}; conf.forEach(c => { if (!last[c.token]) last[c.token] = c; });
@@ -899,7 +902,7 @@ LEO_VIEWS.kakunin = async function () {
     <button style="width:auto" onclick="kkMake()">この月のリンクを作る</button></p>
     <p>確認済み <b>${done}</b> ／ ${links.length}人</p>` +
     (links.length ? `<table><tr><th>児童</th><th>確認</th><th>リンク</th></tr>${links.map(l => { const c = last[l.token];
-      const money = c ? kkJippiHtml(c.jippi_found, c.jippi_lunch, c.jippi_snack, c.jippi_burden, '確認した実費') : kkJippiHtml(!!now[l.child], now[l.child] && now[l.child].lunch, now[l.child] && now[l.child].snack, now[l.child] ? Number(now[l.child].burden || 0) : 0, 'リンクに出る実費');
+      const money = c ? kkJippiHtml(c.jippi_found, c.jippi_lunch, c.jippi_snack, c.jippi_burden, '確認した実費', c.jippi_adjust) : kkJippiHtml(!!now[l.child], now[l.child] && now[l.child].lunch, now[l.child] && now[l.child].snack, now[l.child] ? Number(now[l.child].burden || 0) : 0, 'リンクに出る実費', now[l.child] ? now[l.child].adjust_yen : 0);
       const dh = now[l.child] && typeof jiDaysHtml === 'function' ? jiDaysHtml(days[l.child], now[l.child].lunch, now[l.child].snack) : '';
       return `<tr${c && c.confirm === '相違があります' ? ' style="background:#fdecec"' : ''}><td>${esc(l.child)}</td>
       <td>${c ? `${esc(c.confirm)}<br><small>${esc(c.parent_name)}・${new Date(c.submitted_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${c.signature ? '・署名あり' : ''}</small>${c.comment ? `<br><small>${esc(c.comment)}</small>` : ''}` : '<span style="color:#d33">未確認</span>'}${money}${dh}</td>
