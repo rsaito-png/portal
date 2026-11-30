@@ -765,7 +765,7 @@ async function leoLoadJissekiMonth(month, demoPack) {
     leoLoadMonthMeals(a, b)]);
   return { jis: jRows || [], nk: nRows || [], meals: mealPack.rows, missing: mealPack.missing, jippi: [] };
 }
-// 見本の児童別表示。名前は架空。金額は leoJidoBetsu が日誌の食事から出す（ここには書かない）。
+// 見本の児童別表示。名前は架空。お昼・おやつは実費表と同じ形で渡し、leoJidoBetsu に出す。
 function leoJidoDemo(month) {
   const day = n => month + '-' + String(n).padStart(2, '0');
   const jis = [], nk = [], meals = [];
@@ -781,7 +781,24 @@ function leoJidoDemo(month) {
   add(4, '児童C', '欠席', { service: '児発' });
   add(2, '児童A', '出席', { start: '15:00', end: '17:30', pick: '職員Y', drop: '保護者', meal: 'なし', snack: 'あり', yen: 150, service: '放デイ' });
   add(8, '児童A', '出席', { start: '10:00', end: '12:00', pick: '送迎なし', drop: '送迎なし', meal: 'あり', snack: 'なし', service: '放デイ' });
-  return { jis, nk, meals, missing: false, jippi: [{ child: '児童C', burden: 2589 }, { child: '児童A', burden: 1000 }] };
+  const inMonth = r => String(r.day || '').slice(0, 7) === month;
+  const jippiDays = meals.filter(inMonth).map(r => ({
+    child: r.child, day: r.day,
+    lunch: r.meal === 'あり' ? 300 : 0,
+    snack: r.snack === 'あり' ? (r.snack_yen == null ? 0 : Number(r.snack_yen) || 0) : 0,
+  })).filter(r => r.lunch || r.snack);
+  const sum = {};
+  jippiDays.forEach(r => {
+    const k = r.child;
+    sum[k] = sum[k] || { lunch: 0, snack: 0 };
+    sum[k].lunch += r.lunch;
+    sum[k].snack += r.snack;
+  });
+  const jippi = [
+    { child: '児童C', burden: 2589, lunch: (sum['児童C'] || {}).lunch || 0, snack: (sum['児童C'] || {}).snack || 0 },
+    { child: '児童A', burden: 1000, lunch: (sum['児童A'] || {}).lunch || 0, snack: (sum['児童A'] || {}).snack || 0 },
+  ];
+  return { jis, nk, meals, missing: false, jippi, jippiDays };
 }
 let JD_MONTH = today().slice(0, 7);
 let JD_CHILD = '';
@@ -813,9 +830,13 @@ LEO_VIEWS.jidobetsu = async function () {
   const demoPack = DEMO ? leoJidoDemo(JD_MONTH) : null;
   const pack = await leoLoadJissekiMonth(JD_MONTH, demoPack);
   let jippi = pack.jippi || [];
+  let jippiDays = pack.jippiDays || [];
+  let jippiMissing = false;
   if (!DEMO) {
     try { jippi = await sb(`leo_jippi?ym=eq.${JD_MONTH}&select=child,lunch,snack,burden`) || []; }
-    catch (e) { jippi = []; }
+    catch (e) { jippi = []; jippiMissing = true; }
+    try { jippiDays = await sb(`leo_jippi_day?ym=eq.${JD_MONTH}&select=day,child,lunch,snack`) || []; }
+    catch (e) { jippiDays = []; }
   }
   const names = leoJissekiChildren(JD_MONTH, pack.jis, pack.nk);
   if (DEMO && !JD_TOUCHED && !JD_CHILD) {
@@ -824,15 +845,20 @@ LEO_VIEWS.jidobetsu = async function () {
   }
   if (JD_CHILD && !names.some(n => leoMealNorm(n) === leoMealNorm(JD_CHILD))) JD_CHILD = '';
   const kinds = await leoChildKinds();
+  const jippiRow = (jippi || []).find(r => r && leoMealNorm(r.child) === leoMealNorm(JD_CHILD));
   const sheet = JD_CHILD ? leoJidoBetsu(JD_CHILD, JD_MONTH, pack.jis, pack.nk, pack.meals, {
     burden: leoJidoBurden(jippi, JD_CHILD),
+    jippiFound: !!jippiRow,
+    jippiLunch: jippiRow ? jippiRow.lunch : null,
+    jippiSnack: jippiRow ? jippiRow.snack : null,
+    jippiDays,
     tripOf(row) {
       const t = filingTripDrivers(row);
       return { pick: t.pick || '', drop: t.drop || '' };
     },
   }) : null;
   return leoJidoHtml({
-    month: JD_MONTH, child: JD_CHILD, names, sheet, missing: pack.missing,
+    month: JD_MONTH, child: JD_CHILD, names, sheet, missing: pack.missing, jippiMissing,
     service: JD_CHILD ? leoJidoService(JD_CHILD, kinds, pack.nk) : '',
   });
 };

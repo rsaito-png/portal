@@ -173,17 +173,46 @@
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
   }
-  // 児童別表示の1か月。日数・欠席・時刻は leoChildMonth（実績記録と同じ）。送迎は isTrip。お昼・おやつは日誌の食事記録。
+  // お昼・おやつは実費表が正（leo_jippi_day。日別が無いときは leo_jippi の月合計）。保護者の確認ページと同じ。
+  // 実費の行も日別も無いときだけ、日誌の食事記録（あり＝昼食300円、おやつは snack_yen）から出す。
+  function leoJidoFeeYen(v) {
+    return Math.max(0, Math.floor(leoJidoNum(v)));
+  }
+  function leoJidoJippiDayMap(rows, child, month) {
+    const key = leoMealNorm(child);
+    const map = {};
+    (rows || []).forEach(r => {
+      if (!r || !key || leoMealNorm(r.child) !== key) return;
+      const day = String(r.day || '').slice(0, 10);
+      if (month && day.slice(0, 7) !== month) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      map[day] = { lunch: leoJidoFeeYen(r.lunch), snack: leoJidoFeeYen(r.snack) };
+    });
+    const days = Object.keys(map);
+    const lunch = days.reduce((s, d) => s + map[d].lunch, 0);
+    const snack = days.reduce((s, d) => s + map[d].snack, 0);
+    return { map, any: days.length > 0, lunch, snack };
+  }
+  // 児童別表示の1か月。日数・欠席・時刻は leoChildMonth（実績記録と同じ）。送迎は isTrip。
   function leoJidoBetsu(child, month, jisseki, nikki, meals, opt) {
     const o = opt || {};
     const base = leoChildMonth(child, month, jisseki, nikki, meals);
     const unit = o.lunchUnit == null ? LEO_LUNCH_YEN : leoJidoNum(o.lunchUnit);
     const tripOf = typeof o.tripOf === 'function' ? o.tripOf : (row => ({ pick: row.pick_driver || '', drop: row.drop_driver || '' }));
+    const jippiDays = leoJidoJippiDayMap(o.jippiDays, child, month);
+    const jippiFound = o.jippiFound === true || o.jippiLunch != null || o.jippiSnack != null;
     const days = base.days.map(d => {
       const absent = d.status === '欠席';
       const trip = tripOf(d) || {};
-      const lunch = d.meal === 'あり' ? unit : 0;
-      const snack = d.snack === 'あり' ? leoJidoNum(d.snack_yen) : 0;
+      let lunch = 0, snack = 0;
+      if (jippiDays.any) {
+        const fee = jippiDays.map[d.day] || { lunch: 0, snack: 0 };
+        lunch = fee.lunch;
+        snack = fee.snack;
+      } else if (!jippiFound) {
+        lunch = d.meal === 'あり' ? unit : 0;
+        snack = d.snack === 'あり' ? leoJidoNum(d.snack_yen) : 0;
+      }
       return {
         day: d.day,
         dow: leoJidoDow(d.day),
@@ -197,8 +226,17 @@
         note: d.day_note || '',
       };
     });
-    const lunch = days.reduce((s, d) => s + d.lunch, 0);
-    const snack = days.reduce((s, d) => s + d.snack, 0);
+    let lunch, snack;
+    if (jippiDays.any) {
+      lunch = jippiDays.lunch;
+      snack = jippiDays.snack;
+    } else if (jippiFound) {
+      lunch = leoJidoFeeYen(o.jippiLunch);
+      snack = leoJidoFeeYen(o.jippiSnack);
+    } else {
+      lunch = days.reduce((s, d) => s + d.lunch, 0);
+      snack = days.reduce((s, d) => s + d.snack, 0);
+    }
     const burden = Math.max(0, Math.floor(leoJidoNum(o.burden)));
     return {
       child, month, era: leoJidoEra(month), days,
@@ -248,7 +286,7 @@
       <div class="jd-pairs">${pair('対象月', esc(sheet ? sheet.era : ''))}${pair('お子さま', pick, 'jd-child')}${pair('サービス', esc(sheet ? (v.service || '未設定') : ''))}</div>
       <div class="jd-pairs">${pair('ご利用日数', use)}${pair('欠席', abs)}${pair('送迎', ride)}</div>
       <div class="jd-pairs jd-money">${pair('お昼代', money(sheet && sheet.lunch))}${pair('おやつ代', money(sheet && sheet.snack))}${pair('利用者負担', money(sheet && sheet.burden))}${pair('合計', money(sheet && sheet.total, 'jd-total'))}</div>
-      ${v.missing ? '<p class="jd-miss">食事の記録を一部読めません。お昼代・おやつ代は、読めた分だけです。</p>' : ''}
+      ${v.jippiMissing ? '<p class="jd-miss">実費の記録を一部読めません。お昼代・おやつ代は、読めた分だけです。</p>' : (v.missing ? '<p class="jd-miss">食事の記録を一部読めません。備考は、読めた分だけです。</p>' : '')}
       ${table}
     </div>${sheet ? '' : '<p class="note noprint">お子さまを選ぶと、その子の月の実績が上の表に出ます。</p>'}
     <p class="note jd-staff noprint">職員の確認用です。この画面から保護者へは送りません。</p></div>`;
@@ -256,7 +294,7 @@
   const api = {
     leoMealNorm, leoClip, leoMealFlag, leoMealPrefill, leoSnackYenValue, leoDayLogBody, leoMealBody,
     leoMealByChild, leoJissekiChildren, leoChildMonth,
-    LEO_LUNCH_YEN, leoTripMark, leoJidoHm, leoJidoDow, leoJidoEra, leoJidoYen, leoJidoBetsu, leoJidoHtml,
+    LEO_LUNCH_YEN, leoTripMark, leoJidoHm, leoJidoDow, leoJidoEra, leoJidoYen, leoJidoFeeYen, leoJidoJippiDayMap, leoJidoBetsu, leoJidoHtml,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   Object.assign(g, api);

@@ -1,4 +1,4 @@
-// 児童別表示の合計が、実績記録（leoChildMonth）と送迎・食事の既存ルールと一致すること。
+// 児童別表示の合計が、実績記録（leoChildMonth）と送迎のルール、実費表のお昼・おやつと一致すること。
 // node tools/leo_jidobetsu_test.js
 const fs = require('fs');
 const path = require('path');
@@ -139,11 +139,50 @@ assert.ok(htmlA.includes('1,450円'));
 assert.ok(htmlA.includes('放課後等デイサービス'));
 assert.ok(!htmlA.includes('4,689円'));
 
+// 実費の日別があるときは日誌より実費を正にする（日誌が空でも金額が出る／日誌が多くても実費に合わせる）
+const feeDays = [
+  { day: month + '-02', child: '児童C', lunch: 300, snack: 0 },
+  { day: month + '-03', child: '児童C', lunch: 300, snack: 0 },
+  { day: month + '-05', child: '児童C', lunch: 300, snack: 0 },
+  { day: month + '-06', child: '児童C', lunch: 300, snack: 0 },
+  { day: month + '-09', child: '児童C', lunch: 300, snack: 0 },
+  { day: month + '-10', child: '児童C', lunch: 300, snack: 0 },
+];
+const fromJippi = M.leoJidoBetsu('児童 C', month, jisseki, nikki, meals, {
+  burden: 2589, jippiFound: true, jippiLunch: 1800, jippiSnack: 0, jippiDays: feeDays,
+});
+assert.strictEqual(fromJippi.lunch, 1800, '日別の合計をお昼代にする');
+assert.strictEqual(fromJippi.snack, 0);
+assert.strictEqual(fromJippi.use, 7);
+assert.strictEqual(fromJippi.days.find(d => d.day === month + '-02').lunch, 300);
+assert.strictEqual(fromJippi.days.find(d => d.day === month + '-12').lunch, 0, '日別の無い利用日は空');
+const htmlJ = M.leoJidoHtml({ month, child: '児童C', names: ['児童C'], sheet: fromJippi });
+assert.ok(htmlJ.includes('1,800円'));
+assert.ok(htmlJ.includes('4,389円'));
+assert.ok(!htmlJ.includes('2,100円'), '日誌の7日分は使わない');
+
+// 日別が無いときは月合計だけ出し、各日の欄は空
+const monthOnly = M.leoJidoBetsu('児童C', month, jisseki, nikki, meals, {
+  burden: 0, jippiFound: true, jippiLunch: 1800, jippiSnack: 0, jippiDays: [],
+});
+assert.strictEqual(monthOnly.lunch, 1800);
+assert.strictEqual(monthOnly.snack, 0);
+assert.ok(monthOnly.days.every(d => d.lunch === 0 && d.snack === 0), '月合計だけのときは日の欄を埋めない');
+
+// 実費の行があって0円なら、日誌に「あり」があっても0円（実費が正）
+const zeroJippi = M.leoJidoBetsu('児童C', month, jisseki, nikki, meals, {
+  burden: 0, jippiFound: true, jippiLunch: 0, jippiSnack: 0,
+});
+assert.strictEqual(zeroJippi.lunch, 0);
+assert.strictEqual(zeroJippi.snack, 0);
+
 const view = between(leo, 'LEO_VIEWS.jidobetsu', '// 保護者の実績・実費の確認');
 assert.ok(view.includes('leoLoadJissekiMonth'), '実績記録と同じ読み込み');
 assert.ok(view.includes('leoJidoBetsu'));
 assert.ok(view.includes('filingTripDrivers'));
 assert.ok(view.includes('leo_jippi?ym='), '利用者負担は実費請求の金額');
+assert.ok(view.includes('leo_jippi_day?ym='), 'お昼代・おやつ代は実費の日別');
+assert.ok(view.includes('jippiDays'), '実費の日別を児童別表示へ渡す');
 assert.ok(!view.includes("status === '出席'"), '日数を画面側で数え直さない');
 assert.ok(!view.includes('kakunin.html'));
 assert.ok(!view.includes('leo_confirm'));
@@ -166,10 +205,10 @@ assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホー�
 assert.ok(office.who[0][1].indexOf('サービス提供実績記録') < office.who[0][1].indexOf('受給者証の入力（保護者から）'));
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
-assert.ok(read('index.html').includes('leo.js?v=20261113sougeihub'));
-assert.ok(read('index.html').includes('leo_meal.js?v=20261112sheet'));
-assert.ok(read('index.html').includes('pc-scale.js?v=20261113cal'));
-assert.ok(read('index.html').includes('config.js?v=20261112rec'));
+assert.ok(read('index.html').includes('leo.js?v=20261130jippimeal'));
+assert.ok(read('index.html').includes('leo_meal.js?v=20261130jippimeal'));
+assert.ok(read('index.html').includes('pc-scale.js?v=20261128eye'));
+assert.ok(read('index.html').includes('config.js?v=202611171800'));
 assert.ok(leo.includes('>サービス提供実績記録</a>'), '実績記録の画面の上に入口');
 
 console.log('leo_jidobetsu_test: ok');
