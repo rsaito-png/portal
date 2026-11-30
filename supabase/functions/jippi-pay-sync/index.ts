@@ -1,6 +1,6 @@
 // レオ実費の Square 入金を取り込む（読み取りだけ。支払いリンクは作らない）。
-// 呼べるのは can_manage（児発管・管理者・事務）だけ。一意に結び付けられた完了分だけ leo_jippi.paid_at を入れる。
-import { CORS, authUser, env, json, serviceSelect, serviceUpdate, userRpc } from "../_shared/http.ts";
+// 呼べるのは can_manage（児発管・管理者・事務）、または service_role。一意に結び付けられた完了分だけ leo_jippi.paid_at を入れる。
+import { CORS, authUser, env, json, safeEqual, serviceSelect, serviceUpdate, userRpc } from "../_shared/http.ts";
 import { matchJippiPayment, parseJippiPaymentNote, parseJippiOrderLabel, type JippiRow } from "../_shared/jippi_pay.ts";
 import { hostedCheckoutUrl, squareApiBase, SQUARE_VERSION } from "../_shared/square.ts";
 
@@ -54,11 +54,15 @@ function moneyAmount(v: unknown) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  const user = await authUser(req);
-  if (!user?.id) return json({ error: "ログインしてください" }, 401);
-  const gate = await userRpc(req, "can_manage", {});
-  if (!gate.ok) return json({ error: "権限を確認できません" }, 403);
-  if (gate.body !== true) return json({ error: "児発管・管理者・事務だけが使えます" }, 403);
+  const service = env("SUPABASE_SERVICE_ROLE_KEY");
+  const asService = !!service && safeEqual(req.headers.get("Authorization") || "", "Bearer " + service);
+  if (!asService) {
+    const user = await authUser(req);
+    if (!user?.id) return json({ error: "ログインしてください" }, 401);
+    const gate = await userRpc(req, "can_manage", {});
+    if (!gate.ok) return json({ error: "権限を確認できません" }, 403);
+    if (gate.body !== true) return json({ error: "児発管・管理者・事務だけが使えます" }, 403);
+  }
   if (!env("SQUARE_ACCESS_TOKEN") || !squareApiBase(env("SQUARE_ENVIRONMENT"))) {
     return json({ error: "決済の接続が未設定です（SQUARE_ACCESS_TOKEN / SQUARE_ENVIRONMENT）" }, 501);
   }
