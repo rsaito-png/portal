@@ -43,5 +43,5 @@ assert(planLineMsg('other', 'https://x').startsWith('https://x'), 'unknown kind 
 assert(src.includes("planLineMsg(kind, url, doc)"), 'planLink/planResend use the LINE text');
 assert(src.includes('案内文（リンクつき）をコピーして'), 'plan screen note mentions text+link');
 const idx = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-assert(idx.includes('leo.js?v=20261130adjust'), 'leo.js cache bust');
+assert(idx.includes('leo.js?v=20261130wait7'), 'leo.js cache bust');
 console.log('leo_plan_line_test ok');

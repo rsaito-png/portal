@@ -5,6 +5,29 @@ const srToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/T
 const srAgo = d => Math.floor((Date.now() - new Date(d).getTime()) / 864e5);
 const srST = { open: '未着手', doing: '進行中', done: '完了' };
 async function srRpc(fn) { const s = JSON.parse(localStorage.getItem('sess') || '{}'); const r = await fetch(C.supabaseUrl + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + s.token, 'Content-Type': 'application/json' }, body: '{}' }); if (!r.ok) throw new Error('読み込めませんでした（' + r.status + '）'); return r.json(); }
+// 保護者アンケートの返事待ち（レオの今日やることから出た依頼）は、リンクを送ってから7日たつまで「あなたへのお知らせ」「私への依頼」に出さない。
+// 題名の（N日経過）は依頼を出した日のまま止まるので、leo_link_sends（kind=mon）の送った日から今日までの日数を数え直す。
+const SR_WAIT_DAYS = 7;
+const SR_WAIT_RE = /^(.+?)さん[\s　]+保護者アンケートの返事待ち（(\d+)日経過）/;
+const srJstDay = d => new Date(new Date(d).getTime() + 9 * 3600000).toISOString().slice(0, 10);
+const srDayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+function srSurveyDays(x, sends, today) {
+  const m = SR_WAIT_RE.exec((x && x.title) || ''); if (!m) return null;
+  const nm = m[1].replace(/[\s　]/g, '');
+  const S = (sends || []).filter(s => s && s.sent_at && String(s.child || '').replace(/[\s　]/g, '') === nm).sort((a, b) => Date.parse(a.sent_at) - Date.parse(b.sent_at));
+  if (S.length) { const term = S[S.length - 1].term, f = S.find(s => s.term === term) || S[S.length - 1]; return srDayDiff(srJstDay(f.sent_at), today); }
+  // 送った記録が読めないときは、題名の日数に依頼が届いてからの日数を足す
+  return Number(m[2]) + (x.created_at ? Math.max(0, srDayDiff(srJstDay(x.created_at), today)) : 0);
+}
+function srApplySurveyWait(list, sends, today) {
+  return (list || []).filter(x => { const d = srSurveyDays(x, sends, today); if (d === null) return true;
+    x.title = x.title.replace(/（\d+日経過）/, `（${d}日経過）`); return d >= SR_WAIT_DAYS; });
+}
+async function srSurveyWaitFilter(list) {
+  if (!(list || []).some(x => x && SR_WAIT_RE.test(x.title || ''))) return list || [];
+  let sends = []; try { sends = await sb('leo_link_sends?kind=eq.mon&select=child,term,sent_at&order=sent_at'); } catch (e) { }
+  return srApplySurveyWait(list, sends, srToday());
+}
 function srMe() { const s = JSON.parse(localStorage.getItem('sess') || '{}'); return JSON.parse(atob(s.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; }
 async function renderReport() {
   const back = `<button class="back" onclick="location.hash=''">← トップへ</button>`;
@@ -12,7 +35,7 @@ async function renderReport() {
   $('view').innerHTML = '<p>読み込み中…</p>';
   try {
     const me = srMe(), day = srToday();
-    const [reps, todos] = await Promise.all([sb(`staff_report?staff=eq.${me}&order=day.desc&limit=7`), sb(`staff_todo?assignee=eq.${me}&status=neq.done&order=due.asc.nullslast,created_at`)]);
+    const [reps, todos] = await Promise.all([sb(`staff_report?staff=eq.${me}&order=day.desc&limit=7`), sb(`staff_todo?assignee=eq.${me}&status=neq.done&order=due.asc.nullslast,created_at`).then(srSurveyWaitFilter)]);
     const t = reps.find(r => r.day === day);
     $('view').innerHTML = back + `<div id="chair_msg">${typeof chairMsgHtml === 'function' ? await chairMsgHtml() : ''}</div><h3>今日の報告</h3>
       <div class="card">
@@ -68,7 +91,7 @@ async function srDel(id) { if (!confirm('このToDoを消しますか')) return;
 // 総合トップの「報告」に、自分宛ての未完了の指示の数を出す
 async function todoBadge() {
   if (DEMO) return;
-  try { const me = srMe(), t = await sb(`staff_todo?assignee=eq.${me}&status=eq.open&select=id`);
+  try { const me = srMe(), t = await srSurveyWaitFilter(await sb(`staff_todo?assignee=eq.${me}&status=eq.open&select=id,title,created_at`));
     const a = document.querySelector('a[href="#report"]'); if (a && t.length && !a.querySelector('.badge')) a.insertAdjacentHTML('afterbegin', `<span class="badge">新しい指示 ${t.length}</span>`);
   } catch (e) { }
 }
@@ -76,7 +99,7 @@ async function todoBadge() {
 // レオのホームの上に「私への依頼」（自分宛ての未完了）を出す
 async function myTodoBox() {
   const el = document.getElementById('my_todo'); if (!el || DEMO || typeof sb !== 'function') return;
-  try { const t = await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status`);
+  try { const t = await srSurveyWaitFilter(await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status,created_at`));
     el.innerHTML = t.length ? `<h3 class="nx">📌 私への依頼（${t.length}）</h3>` + t.map(x => { const ok = x.link && /^#[\w/-]*$/.test(x.link);
       return `<a class="card" href="${ok ? x.link : '#report'}" style="display:block;text-decoration:none;color:#222;border-left:6px solid #d33"><b>${esc(x.title)}</b>${x.due ? `<small>　期限 ${esc(x.due)}</small>` : ''}${x.status === 'doing' ? '<small>　やっている</small>' : ''}</a>`; }).join('') + '<p class="note">終わったら <a href="#report">私への依頼</a> ので「済」にしてください。</p>' : '';
   } catch (e) { }
@@ -148,7 +171,7 @@ async function homeTodo() {
   setCount(0);
   if (DEMO || typeof sb !== 'function') return;
   try {
-    const t = await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status,office,note,created_at`);
+    const t = await srSurveyWaitFilter(await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status,office,note,created_at`));
     const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
     if (!t.length) { el.innerHTML = ''; return; }
     show(true);

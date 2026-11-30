@@ -1092,14 +1092,21 @@ function leoKakuninHomeItems(tday, byMonth, demo) {
   }
   return items;
 }
+// 保護者アンケートの返事待ちは、リンクを送ってから7日たつまで担当者へ依頼に出さない（今日やることの表示はそのまま）
+function leoSurveyWaitTooEarly(it) {
+  const m = /保護者アンケートの返事待ち（(\d+)日経過）/.exec((it && it.title) || '');
+  return !!m && Number(m[1]) < 7;
+}
 async function leoPublishTodos() {
   const m = document.getElementById('lt_pub');
   if (DEMO) { if (m) m.textContent = '見本モードなので出しません。'; return; }
-  if (!LEO_HOME_TODO.length) return;
-  try { const r = await sb('rpc/leo_publish_home_todos', { method: 'POST', body: JSON.stringify({ p_items: LEO_HOME_TODO }) });
+  const items = LEO_HOME_TODO.filter(it => !leoSurveyWaitTooEarly(it)), held = LEO_HOME_TODO.length - items.length;
+  const heldNote = held ? `（アンケートの返事待ち ${held}件は、送ってから7日たったら出します）` : '';
+  if (!items.length) { if (m && held) m.textContent = '出すものはありません' + heldNote; return; }
+  try { const r = await sb('rpc/leo_publish_home_todos', { method: 'POST', body: JSON.stringify({ p_items: items }) });
     const by = {}; r.forEach(x => { by[x.name] = (by[x.name] || 0) + 1; });
     const nNew = r.filter(x => x.action === '新規').length;
-    if (m) m.textContent = `${r.length}件（新規 ${nNew}・更新 ${r.length - nNew}）：` + Object.entries(by).map(([k, v]) => `${k} ${v}件`).join('、');
+    if (m) m.textContent = `${r.length}件（新規 ${nNew}・更新 ${r.length - nNew}）：` + Object.entries(by).map(([k, v]) => `${k} ${v}件`).join('、') + heldNote;
     setTimeout(() => renderLeoView('home'), 1500);
   } catch (e) { if (m) m.textContent = e.message; }
 }
