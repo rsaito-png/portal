@@ -283,7 +283,7 @@ html body.ui-app .jd table.jd-days tr.jd-abs td.jd-hot{color:#c0392b;font-weight
   html body.ui-app .jd-money{grid-template-columns:repeat(4,minmax(3.6em,auto) minmax(0,1fr))}
 }
 </style>
-<style>.home-todo{margin:0 0 var(--sp-3);border-left:6px solid var(--primary,#E8833A)}.home-todo .ht-h{margin:0 0 var(--sp-3);font-size:var(--fs-xl)}.home-todo .ui-list-row{border-radius:0;padding:var(--sp-2) var(--sp-3)}.home-todo .ht-t{flex:1;min-width:0}.home-todo .ht-t b{display:block;overflow-wrap:anywhere}.home-todo .ht-t small,.ht-sub{color:var(--text-sub);font-size:var(--fs-sm)}.ht-over{color:var(--danger);font-weight:bold}.ht-jump{text-align:right;margin:0 0 var(--sp-4);font-size:var(--fs-sm)}.home-todo .ui-empty b{display:block;color:var(--text);margin-bottom:var(--sp-1)}#home_todo[hidden],#ht_jump[hidden]{display:none!important}</style>
+<style>.home-todo{margin:0 0 var(--sp-3);border-left:6px solid var(--primary,#E8833A)}.home-todo .ht-h{margin:0 0 var(--sp-3);font-size:var(--fs-xl)}.home-todo .ui-list-row{border-radius:0;padding:var(--sp-2) var(--sp-3)}.home-todo .ht-t{flex:1;min-width:0}.home-todo .ht-t b{display:block;overflow-wrap:anywhere}.home-todo .ht-t small,.ht-sub{color:var(--text-sub);font-size:var(--fs-sm)}.ht-over{color:var(--danger);font-weight:bold}.ht-jump{text-align:right;margin:0 0 var(--sp-4);font-size:var(--fs-sm)}.home-todo .ui-empty b{display:block;color:var(--text);margin-bottom:var(--sp-1)}#home_todo[hidden],#ht_jump[hidden]{display:none!important}.home-todo .ht-row{cursor:pointer;-webkit-tap-highlight-color:transparent}.home-todo .ht-arr{flex:none}.home-todo .ht-item.on .ht-row{background:rgba(233,185,73,.14)}.home-todo .ht-open{padding:var(--sp-2) var(--sp-3) var(--sp-3);border-bottom:1px solid var(--line);min-width:0}.home-todo .ht-open p{margin:0 0 6px}.home-todo .ht-note{overflow-wrap:anywhere}.home-todo .ht-btns{display:flex;gap:8px;margin:4px 0 6px}.home-todo .ht-btns button{flex:1 1 0;min-width:0;width:auto;margin:0;padding:8px 6px;font-size:16px}.home-todo .ht-all{text-align:right}.home-todo .ht-undo{background:#fff6d6;padding:6px 8px;border-radius:8px}</style>
 </head><body class="portal ui-app">
 <header class="ui-topbar"><span id="ttl"></span><span id="hi_top" hidden style="flex:1 1 auto;min-width:0;margin:0 10px 0 14px;font-size:13px;font-weight:500;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;letter-spacing:0"></span><button id="out" hidden onclick="logout()">ログアウト</button></header>
 <main>
@@ -326,7 +326,7 @@ html body.ui-app .jd table.jd-days tr.jd-abs td.jd-hot{color:#c0392b;font-weight
 <script src="kin_contract.js?v=20261117docs"></script>
 <script src="kin_print.js?v=202610162340"></script>
 <script src="kin_jisseki.js?v=202610162340"></script>
-<script src="report.js?v=20261128todobtn"></script>
+<script src="report.js?v=20261130htinline"></script>
 <script src="ht.js?v=20261117comm"></script>
 <script src="sct_logic.js?v=20261026sq"></script>
 <script src="sct_cert.js?v=20261026"></script>
@@ -370,7 +370,7 @@ html body.ui-app .jd table.jd-days tr.jd-abs td.jd-hot{color:#c0392b;font-weight
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261130nobanto2';
+  var BUILD = '20261130htinline';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
