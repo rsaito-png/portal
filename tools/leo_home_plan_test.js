@@ -282,7 +282,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.ok(!homeFn.includes("sheetRows('keikaku')"));
   assert.ok(!homeFn.includes('#leo/keikaku'));
   assert.ok(homeFn.includes('planHomeTodos'));
-  assert.ok(read('index.html').includes('leo.js?v=20261201close5'));
+  assert.ok(read('index.html').includes('leo.js?v=20261201check1'));
   const { leoYmShift, leoKakuninHomeItems, leoTodoItem } = sandbox.__leo;
   assert.strictEqual(leoYmShift('2026-11', -1), '2026-10');
   assert.strictEqual(leoYmShift('2026-01', -1), '2025-12');
@@ -310,7 +310,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   const decClose = leoCloseItems('2026-12-01');
   assert.strictEqual(decClose.length, 3);
   assert.strictEqual(decClose[0].key, 'leo:close:2026-11:nikki');
-  assert.strictEqual(decClose[0].link, '#leo/jisseki');
+  assert.strictEqual(decClose[0].link, '#leo/check');
   assert.strictEqual(decClose[0].title, '11月分の実績に漏れがないか確かめる');
   assert.strictEqual(decClose[0].due, '2026-12-03');
   assert.strictEqual(decClose[1].key, 'leo:close:2026-11:kakunin');

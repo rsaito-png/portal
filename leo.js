@@ -1095,7 +1095,7 @@ function leoCloseItems(tday, manualUrl) {
   const mm = +ym.slice(5, 7);
   const base = manualUrl ? `手順書：${manualUrl}　終わったら「済」を押してください。` : '終わったら「済」を押してください。';
   return [
-    { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/jisseki', due: leoCloseDue(tday, 3), note: base + '　「実績記録」で前の月を出し、児童をひとりずつ見て、開始・終了と迎え・送りを確かめる。抜けは「この日の日誌」で直して「保存」する。欠席時対応と子育てサポートは「請求の印」で付ける。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/check', due: leoCloseDue(tday, 3), note: base + '　「月末チェック」を開き、出た行を直します。要修正が0件になったら「済」です。' },
     { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認を保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　確認の一覧は #leo/jissekihyo も見る。' },
     { kind: 'close', key: 'leo:close:' + ym + ':jippi', title: mm + '月分の実費を請求する（Squareのリンクと公式LINE）', link: '#leo/jippi', due: leoCloseDue(tday, 10), note: base + '　利用料を入れてリンクを作り、文面を公式LINEで送る。入金は「この月の入金を取り込む」。' },
   ];
@@ -1210,6 +1210,54 @@ function leoUserinfoFromHash() {
   try { history.replaceState(null, '', location.pathname + location.search + '#leo/userinfo'); } catch (e) {}
 }
 
+
+function leoHashQuery() {
+  const raw = String(location.hash || '').slice(1);
+  const i = raw.indexOf('?');
+  return i < 0 ? new URLSearchParams() : new URLSearchParams(raw.slice(i + 1));
+}
+function leoStripHashQuery(path) {
+  try { history.replaceState(null, '', location.pathname + location.search + '#' + path); } catch (e) {}
+}
+function leoJissekiFromHash() {
+  const q = leoHashQuery();
+  const child = (q.get('child') || '').trim();
+  const day = (q.get('day') || '').trim();
+  if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) { JIS_MONTH = day.slice(0, 7); JIS_DAY = day; }
+  if (child) JIS_CHILD = child;
+  if (child || day) leoStripHashQuery('leo/jisseki');
+}
+function leoDiaryFromHash() {
+  const q = leoHashQuery();
+  const day = (q.get('day') || '').trim();
+  if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) { DIA_DAY = day; leoStripHashQuery('leo/diary'); }
+}
+function leoShirushiFromHash() {
+  const q = leoHashQuery();
+  const day = (q.get('day') || '').trim();
+  const child = (q.get('child') || '').trim();
+  const mo = (q.get('month') || '').trim();
+  if (mo && /^\d{4}-\d{2}$/.test(mo)) BILL_MONTH = mo;
+  else if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) BILL_MONTH = day.slice(0, 7);
+  window.LEO_SHIRUSHI_FOCUS = (day || child) ? { day, child } : null;
+  if (day || child || mo) leoStripHashQuery('leo/shirushi');
+}
+function leoCheckFromHash() {
+  const q = leoHashQuery();
+  const mo = (q.get('month') || '').trim();
+  if (mo && /^\d{4}-\d{2}$/.test(mo)) { CHECK_MONTH = mo; leoStripHashQuery('leo/check'); }
+}
+function leoFocusShirushi() {
+  const f = window.LEO_SHIRUSHI_FOCUS;
+  window.LEO_SHIRUSHI_FOCUS = null;
+  if (!f) return;
+  const recs = [...document.querySelectorAll('.rec[data-day]')];
+  const el = recs.find(n => (!f.day || n.dataset.day === f.day) && (!f.child || (typeof sameChildName === 'function' ? sameChildName(n.dataset.child, f.child) : n.dataset.child === f.child)));
+  if (!el) return;
+  el.style.outline = '3px solid #B14A28';
+  el.style.outlineOffset = '3px';
+  try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
+}
 
 function leoPlanEditFromHash() {
   const raw = String(location.hash || '').slice(1);
@@ -1786,8 +1834,13 @@ async function renderLeoView(name) {
   $('view').innerHTML = '<p>読み込み中…</p>';
   await loadDuty();
   try {
+    if (name === 'jisseki') leoJissekiFromHash();
+    if (name === 'diary') leoDiaryFromHash();
+    if (name === 'shirushi') leoShirushiFromHash();
+    if (name === 'check') leoCheckFromHash();
     const planEdit = name === 'plan' ? leoPlanEditFromHash() : '';
     $('view').innerHTML = `<button class="back" onclick="location.hash='leo'">← レオへ</button>` + await LEO_VIEWS[name]();
+    if (name === 'shirushi') leoFocusShirushi();
     if (name === 'master' || name === 'kata') { fitMasterSheet(); if (document.fonts) { document.fonts.ready.then(fitMasterSheet); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', fitMasterSheet); } setTimeout(fitMasterSheet, 800); }
     if (planEdit && typeof trackEdit === 'function' && canManage()) {
       const det = document.querySelector('#plan_editor') && document.querySelector('details summary');
@@ -1844,6 +1897,367 @@ async function saveShirushi() {
   try { await sb('leo_day_flags?on_conflict=day,child', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) }); m.textContent = '保存しました。'; }
   catch (e) { m.textContent = e.message; }
 }
+
+// ===== 月末チェック：問題がある行だけを出す。要修正が0件なら依頼①は「済」 =====
+let CHECK_MONTH = '';
+function leoCheckMonth() {
+  if (!/^\d{4}-\d{2}$/.test(CHECK_MONTH)) CHECK_MONTH = leoYmShift(today().slice(0, 7), -1);
+  return CHECK_MONTH;
+}
+function leoCheckShift(d) {
+  CHECK_MONTH = leoYmShift(leoCheckMonth(), d);
+  renderLeoView('check');
+}
+function leoCheckNorm(s) {
+  if (typeof canonChildName === 'function') return canonChildName(s);
+  return String(s || '').replace(/\s+/g, ' ').trim();
+}
+function leoCheckSame(a, b) {
+  if (typeof sameChildName === 'function') return sameChildName(a, b);
+  return leoCheckNorm(a) === leoCheckNorm(b);
+}
+function leoCheckLeftPast(idx, name, day) {
+  if (typeof leftPast === 'function') return leftPast(idx || {}, name, day);
+  return false;
+}
+function leoCheckNoTrip(d) {
+  const t = String(d || '').trim();
+  if (!t) return false;
+  return /送迎なし|保護者|徒歩|^なし$/.test(t);
+}
+function leoCheckHasDriver(d) {
+  const t = String(d || '').trim();
+  return !!(t && !leoCheckNoTrip(t));
+}
+function leoCheckClosed(events, day) {
+  return (events || []).some(e => e && e.kind === '休所' && String(e.day).slice(0, 10) === day);
+}
+function leoCheckKids(e) {
+  if (!e) return [];
+  if (e.kids && e.kids.length) return e.kids.filter(Boolean);
+  return e.child ? [e.child] : [];
+}
+function leoCheckHidden(e) {
+  if (typeof leoCalHidden === 'function') return leoCalHidden(e);
+  return !!(e && e.source === 'portal' && (e.title === 'カレンダーで削除' || e.note === 'カレンダーで削除'));
+}
+
+// 純関数。画面もテストも同じ規則を使う。名前は呼び出し側で出さない集計にも使える。
+function leoBuildMonthCheck(pack) {
+  const month = pack.month, a = pack.from, b = pack.to;
+  const events = pack.events || [], nikki = pack.nikki || [], jis = pack.jisseki || [];
+  const flags = pack.flags || [], kids = pack.kids || [], left = pack.left || {};
+  const rows = [];
+  const push = (sev, kind, day, child, reason, href, btn) => {
+    rows.push({ sev, kind, day: day || '', child: child || '', reason, href, btn: btn || '直す' });
+  };
+
+  const useNikki = nikki.filter(n => n && n.child && (n.kind === '利用' || n.kind === '欠席') && !leoCheckLeftPast(left, n.child, n.day));
+  const useJis = jis.filter(j => j && j.child && !leoCheckLeftPast(left, j.child, j.day));
+
+  const recDays = new Map(); // key -> Set of days that have 利用 or 欠席 record
+  const markRec = (child, day, kind) => {
+    const k = leoCheckNorm(child);
+    if (!k || !day) return;
+    if (!recDays.has(k)) recDays.set(k, { name: child, days: new Set(), use: new Set(), abs: new Set() });
+    const o = recDays.get(k);
+    o.days.add(day);
+    if (kind === '欠席') o.abs.add(day); else if (kind === '利用' || kind === '出席') o.use.add(day);
+  };
+  useNikki.forEach(n => markRec(n.child, String(n.day).slice(0, 10), n.kind));
+  useJis.forEach(j => {
+    const st = j.status === '欠席' ? '欠席' : (j.status === '出席' || j.start_time || j.end_time ? '出席' : (j.status || ''));
+    if (st) markRec(j.child, String(j.day).slice(0, 10), st === '欠席' ? '欠席' : '利用');
+  });
+  const hasRec = (child, day) => {
+    const o = recDays.get(leoCheckNorm(child));
+    if (o && o.days.has(day)) return true;
+    for (const [k, v] of recDays) if (leoCheckSame(k, child) && v.days.has(day)) return true;
+    return false;
+  };
+
+  const planned = []; // {day, child, parent_drop, parent_pick}
+  const yasumi = [];
+  const pickEv = []; // {day, child, kind: 迎え|送り, staff}
+  (events || []).forEach(e => {
+    if (!e || leoCheckHidden(e)) return;
+    const day = String(e.day || '').slice(0, 10);
+    if (!day || day < a || day > b) return;
+    if (e.kind === '利用' && e.child && !leoCheckLeftPast(left, e.child, day)) {
+      planned.push({ day, child: e.child, parent_drop: !!e.parent_drop, parent_pick: !!e.parent_pick });
+    } else if (e.kind === '休み' && e.child && !leoCheckLeftPast(left, e.child, day)) {
+      yasumi.push({ day, child: e.child });
+    } else if (e.kind === '迎え' || e.kind === '送り') {
+      leoCheckKids(e).forEach(c => {
+        if (c && !leoCheckLeftPast(left, c, day)) pickEv.push({ day, child: c, kind: e.kind, staff: e.staff, parent: e.kind === '迎え' ? !!e.parent_drop : !!e.parent_pick });
+      });
+    }
+  });
+
+  const shouldRecord = [];
+  const seenPlan = new Set();
+  const addShould = (child, day) => {
+    if (leoCheckClosed(events, day) || leoCheckLeftPast(left, child, day)) return;
+    const k = day + '|' + leoCheckNorm(child);
+    if (seenPlan.has(k)) return;
+    seenPlan.add(k);
+    shouldRecord.push({ child, day });
+  };
+  planned.forEach(p => addShould(p.child, p.day));
+  yasumi.forEach(p => addShould(p.child, p.day));
+  shouldRecord.forEach(p => {
+    if (!hasRec(p.child, p.day)) {
+      push('要修正', 'no_record', p.day, p.child, '予定があるのに、日誌も実績もありません', '#leo/diary?day=' + encodeURIComponent(p.day), '日誌を開く');
+    }
+  });
+
+  // 開始・終了が空（出席）。同じ子・同じ日は1件
+  const timeSeen = new Set();
+  const timeOf = (child, day) => {
+    const j = useJis.find(x => String(x.day).slice(0, 10) === day && leoCheckSame(x.child, child));
+    const n = useNikki.find(x => String(x.day).slice(0, 10) === day && leoCheckSame(x.child, child) && x.kind === '利用');
+    return {
+      start: String((j && j.start_time) || (n && n.start_time) || '').trim(),
+      end: String((j && j.end_time) || (n && n.end_time) || '').trim(),
+      attend: !!(n || (j && j.status === '出席'))
+    };
+  };
+  const attendDays = [];
+  useNikki.filter(n => n.kind === '利用').forEach(n => attendDays.push({ child: n.child, day: String(n.day).slice(0, 10) }));
+  useJis.filter(j => j.status === '出席').forEach(j => attendDays.push({ child: j.child, day: String(j.day).slice(0, 10) }));
+  attendDays.forEach(p => {
+    const k = p.day + '|' + leoCheckNorm(p.child);
+    if (timeSeen.has(k)) return;
+    timeSeen.add(k);
+    const t = timeOf(p.child, p.day);
+    if (!t.attend) return;
+    if (!t.start || !t.end) {
+      push('要修正', 'no_time', p.day, p.child, '出席なのに、開始または終了が空です',
+        '#leo/jisseki?child=' + encodeURIComponent(p.child) + '&day=' + encodeURIComponent(p.day), '実績を開く');
+    }
+  });
+
+  // 送迎なのに運転手が空
+  const tripSeen = new Set();
+  const plannedUse = (child, day) => planned.find(p => p.day === day && leoCheckSame(p.child, child));
+  const rideEv = (child, day, kind) => pickEv.find(p => p.day === day && p.kind === kind && leoCheckSame(p.child, child));
+  attendDays.forEach(p => {
+    const k = p.day + '|' + leoCheckNorm(p.child);
+    if (tripSeen.has(k)) return;
+    tripSeen.add(k);
+    const n = useNikki.find(x => String(x.day).slice(0, 10) === p.day && leoCheckSame(x.child, p.child) && x.kind === '利用') || {};
+    const pl = plannedUse(p.child, p.day);
+    const miss = [];
+    const expectPick = (pl && !pl.parent_drop) || !!rideEv(p.child, p.day, '迎え') || !!(n.pick_time || n.pick_place);
+    const expectDrop = (pl && !pl.parent_pick) || !!rideEv(p.child, p.day, '送り') || !!(n.drop_time || n.drop_place);
+    if (expectPick && !leoCheckHasDriver(n.pick_driver) && !leoCheckNoTrip(n.pick_driver)) miss.push('迎え');
+    if (expectDrop && !leoCheckHasDriver(n.drop_driver) && !leoCheckNoTrip(n.drop_driver)) miss.push('送り');
+    if (miss.length) {
+      push('要修正', 'no_driver', p.day, p.child, miss.join('と') + 'の送迎なのに、運転手が空です',
+        '#leo/diary?day=' + encodeURIComponent(p.day), '日誌を開く');
+    }
+  });
+
+  // 欠席時対応なのに内容が空
+  flags.forEach(f => {
+    if (!f || !f.absent_support) return;
+    const day = String(f.day || '').slice(0, 10);
+    if (!day || day < a || day > b) return;
+    if (leoCheckLeftPast(left, f.child, day)) return;
+    if (String(f.absent_note || '').trim()) return;
+    push('要修正', 'no_note', day, f.child, '「欠席時対応をした」なのに、話した内容が空です',
+      '#leo/shirushi?month=' + encodeURIComponent(month) + '&day=' + encodeURIComponent(day) + '&child=' + encodeURIComponent(f.child),
+      '請求の印を開く');
+  });
+
+  // 同じ子が同じ日に利用が二重
+  const dupMap = new Map();
+  useNikki.filter(n => n.kind === '利用').forEach(n => {
+    const day = String(n.day).slice(0, 10);
+    const key = day + '|' + leoCheckNorm(n.child);
+    if (!dupMap.has(key)) dupMap.set(key, { child: n.child, day, n: 0 });
+    dupMap.get(key).n += 1;
+  });
+  [...dupMap.values()].filter(x => x.n > 1).forEach(x => {
+    push('要修正', 'dup', x.day, x.child, '同じ日の利用が' + x.n + '件あります',
+      '#leo/diary?day=' + encodeURIComponent(x.day), '日誌を開く');
+  });
+
+  // 注意：支給量超過（児童ごと1件）
+  kids.forEach(k => {
+    if (!k || !k.name || !k.contract_days) return;
+    if (typeof leftBefore === 'function' && leftBefore(left, k.name, a)) return;
+    const o = [...recDays.values()].find(v => leoCheckSame(v.name, k.name)) || recDays.get(leoCheckNorm(k.name));
+    const use = o ? o.use.size : 0;
+    if (use > Number(k.contract_days)) {
+      push('注意', 'over_days', '', k.name, '利用が' + use + '日で、支給量（' + k.contract_days + '日）を超えています',
+        '#leo/jisseki?child=' + encodeURIComponent(k.name), '日数を見る');
+    }
+  });
+
+  // 注意：予定にない実績（出席）
+  const unplanSeen = new Set();
+  attendDays.forEach(p => {
+    const k = p.day + '|' + leoCheckNorm(p.child);
+    if (unplanSeen.has(k)) return;
+    unplanSeen.add(k);
+    const hasPlan = planned.some(x => x.day === p.day && leoCheckSame(x.child, p.child));
+    if (!hasPlan) {
+      push('注意', 'unplanned', p.day, p.child, '予定にない実績があります（飛び入りのことがあります）',
+        '#leo/jisseki?child=' + encodeURIComponent(p.child) + '&day=' + encodeURIComponent(p.day), '実績を開く');
+    }
+  });
+
+  // 注意：欠席なのに印がない
+  const absSeen = new Set();
+  const isAbs = (child, day) => {
+    if (useNikki.some(n => n.kind === '欠席' && String(n.day).slice(0, 10) === day && leoCheckSame(n.child, child))) return true;
+    return useJis.some(j => j.status === '欠席' && String(j.day).slice(0, 10) === day && leoCheckSame(j.child, child));
+  };
+  [...useNikki.filter(n => n.kind === '欠席'), ...useJis.filter(j => j.status === '欠席')].forEach(r => {
+    const day = String(r.day).slice(0, 10), child = r.child;
+    const k = day + '|' + leoCheckNorm(child);
+    if (absSeen.has(k) || !isAbs(child, day)) return;
+    absSeen.add(k);
+    const f = flags.find(x => String(x.day).slice(0, 10) === day && leoCheckSame(x.child, child));
+    if (f && f.absent_support) return;
+    push('注意', 'no_flag', day, child, '欠席ですが、欠席時対応の印がありません',
+      '#leo/shirushi?month=' + encodeURIComponent(month) + '&day=' + encodeURIComponent(day) + '&child=' + encodeURIComponent(child),
+      '請求の印を開く');
+  });
+
+  // 齊藤さん向け：契約・受給者証の期限（月末時点で切れているもの）
+  kids.forEach(k => {
+    if (!k || !k.name || !k.contract_end) return;
+    if (typeof leftBefore === 'function' && leftBefore(left, k.name, a)) return;
+    const end = String(k.contract_end).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) return;
+    if (end >= a) return; // この月の開始時点でまだ有効（月中に切れる分は「この月で切れる」として出す）
+    // 上は「開始時点で期限切れ」。月中に切れる（a <= end < b ではなく end < b かつ end < last day?）
+  });
+  kids.forEach(k => {
+    if (!k || !k.name || !k.contract_end) return;
+    if (typeof leftBefore === 'function' && leftBefore(left, k.name, a)) return;
+    const end = String(k.contract_end).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) return;
+    if (end >= b) return; // 月末時点でまだ有効
+    const reason = end < a
+      ? '受給者証または契約の期限（' + end.replace(/-/g, '/') + '）が、この月の前に切れています'
+      : '受給者証または契約の期限（' + end.replace(/-/g, '/') + '）が、この月のうちに切れています';
+    push('会長', 'expired', end, k.name, reason,
+      '#leo/userinfo?child=' + encodeURIComponent(k.name) + '&tab=jukyusha', '利用者情報を開く');
+  });
+
+  const order = { 要修正: 0, 注意: 1, 会長: 2 };
+  rows.sort((x, y) => (order[x.sev] - order[y.sev]) || String(x.day).localeCompare(y.day) || String(x.child).localeCompare(y.child) || String(x.kind).localeCompare(y.kind));
+  const count = sev => rows.filter(r => r.sev === sev).length;
+  return { month, rows, fix: count('要修正'), warn: count('注意'), chair: count('会長') };
+}
+
+function leoDemoCheckPack(month) {
+  const d = n => month + '-' + String(n).padStart(2, '0');
+  const ev = [
+    { day: d(4), kind: '利用', child: '児童A', start_time: '14:45', end_time: '17:00', source: 'portal' },
+    { day: d(8), kind: '利用', child: '児童B', start_time: '10:00', end_time: '13:00', source: 'portal' },
+    { day: d(12), kind: '利用', child: '児童A', start_time: '14:45', end_time: '17:00', source: 'portal' },
+    { day: d(12), kind: '休み', child: '児童A', source: 'portal' },
+    { day: d(15), kind: '利用', child: '児童D', start_time: '10:00', end_time: '13:00', source: 'portal' },
+    { day: d(16), kind: '利用', child: '児童E', start_time: '14:45', end_time: '17:00', parent_drop: false, parent_pick: false, source: 'portal' },
+    { day: d(16), kind: '迎え', child: '児童E', kids: ['児童E'], staff: '', source: 'portal' },
+  ];
+  // 児童C は支給量超過用に11日出席（予定あり）
+  for (const n of [2, 3, 5, 6, 9, 10, 11, 13, 17, 18, 19]) ev.push({ day: d(n), kind: '利用', child: '児童C', start_time: '10:00', end_time: '13:00', source: 'portal' });
+  const nk = [
+    { day: d(8), child: '児童B', kind: '利用', start_time: '', end_time: '', pick_driver: '職員X', drop_driver: '保護者' },
+    { day: d(9), child: '児童B', kind: '欠席' },
+    { day: d(12), child: '児童A', kind: '欠席' },
+    { day: d(15), child: '児童D', kind: '利用', start_time: '10:00', end_time: '13:00', pick_driver: '送迎なし', drop_driver: '送迎なし', row_no: 1 },
+    { day: d(15), child: '児童D', kind: '利用', start_time: '10:00', end_time: '13:00', pick_driver: '送迎なし', drop_driver: '送迎なし', row_no: 2 },
+    { day: d(16), child: '児童E', kind: '利用', start_time: '14:45', end_time: '17:00', pick_driver: '', drop_driver: '', pick_time: '14:20', pick_place: '自宅' },
+    { day: d(20), child: '児童A', kind: '利用', start_time: '15:00', end_time: '17:30', pick_driver: '保護者', drop_driver: '保護者' },
+  ];
+  for (const n of [2, 3, 5, 6, 9, 10, 11, 13, 17, 18, 19]) nk.push({ day: d(n), child: '児童C', kind: '利用', start_time: '10:00', end_time: '13:00', pick_driver: '職員X', drop_driver: '職員Y' });
+  const jis = nk.filter(n => n.kind === '利用' || n.kind === '欠席').map(n => ({ day: n.day, child: n.child, status: n.kind === '欠席' ? '欠席' : '出席', start_time: n.start_time || '', end_time: n.end_time || '' }));
+  // 二重の2行目は実績には1人1日しかない
+  const jisUniq = [];
+  const js = new Set();
+  jis.forEach(j => { const k = j.day + j.child; if (js.has(k)) return; js.add(k); jisUniq.push(j); });
+  const flags = [
+    { day: d(12), child: '児童A', absent_support: true, absent_note: '' },
+  ];
+  const kids = [
+    { name: '児童A', contract_days: 23, contract_end: null },
+    { name: '児童B', contract_days: 23, contract_end: null },
+    { name: '児童C', contract_days: 10, contract_end: month + '-15' },
+    { name: '児童D', contract_days: 23, contract_end: null },
+    { name: '児童E', contract_days: 23, contract_end: null },
+    { name: '児童F', contract_days: 23, contract_end: '2026-10-31' },
+  ];
+  return { month, from: month + '-01', to: month + '-30', events: ev, nikki: nk, jisseki: jisUniq, flags, kids, left: {} };
+}
+
+async function leoLoadCheckPack(month) {
+  const [y, m] = month.split('-').map(Number), last = new Date(y, m, 0).getDate();
+  const a = month + '-01', b = month + '-' + String(last).padStart(2, '0');
+  if (DEMO) {
+    const pack = leoDemoCheckPack(month);
+    pack.from = a; pack.to = b;
+    return pack;
+  }
+  const [events, nikki, jisseki, flags, kids, leftIdx] = await Promise.all([
+    sb(`leo_events?day=gte.${a}&day=lte.${b}&kind=in.(利用,休み,迎え,送り,休所)&select=day,kind,child,kids,staff,parent_drop,parent_pick,start_time,end_time,source,title,note&order=day`).catch(() => []),
+    sb(`leo_nikki?day=gte.${a}&day=lte.${b}&kind=in.(利用,欠席)&select=day,row_no,child,kind,start_time,end_time,pick_driver,drop_driver,pick_time,drop_time,pick_place,drop_place&order=day,row_no`).catch(() => []),
+    sb(`leo_jisseki?day=gte.${a}&day=lte.${b}&select=day,child,status,start_time,end_time&order=day,child`).catch(() => []),
+    sb(`leo_day_flags?day=gte.${a}&day=lte.${b}&select=day,child,absent_support,absent_note`).catch(() => []),
+    sb('leo_children?select=name,contract_days,contract_end,contract_start').catch(() => []),
+    loadLeftIndex()
+  ]);
+  return { month, from: a, to: b, events: events || [], nikki: nikki || [], jisseki: jisseki || [], flags: flags || [], kids: kids || [], left: leftIdx || {} };
+}
+
+function leoCheckCanSeeChair() {
+  return !!(typeof IS_CHAIR !== 'undefined' && IS_CHAIR) || (typeof DUTY !== 'undefined' && DUTY === '管理者') || (typeof ROLE !== 'undefined' && ROLE === '事務');
+}
+
+function leoCheckRowHtml(r) {
+  const warn = r.sev === '注意' || r.sev === '会長';
+  const tagc = warn ? '#a06e28' : '#B14A28';
+  const tagbg = warn ? '#fcf3dc' : '#fcece6';
+  const tag = r.sev === '会長' ? '会長へ' : r.sev;
+  const when = r.day ? (typeof fmtDay === 'function' ? fmtDay(r.day) : r.day) : '月全体';
+  const who = r.child ? esc(r.child) : '';
+  return `<div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:10px 0;background:#fffdf8">
+    <span style="display:inline-block;min-width:4.5em;text-align:center;padding:4px 8px;border-radius:8px;background:${tagbg};color:${tagc};font-weight:bold">${tag}</span>
+    <div style="flex:1;min-width:12em"><b>${esc(when)}${who ? '　' + who : ''}</b><br><small>${esc(r.reason)}</small></div>
+    <a class="chk-fix" href="${esc(r.href)}" style="display:inline-block;background:#2e6b4f;color:#fff;text-decoration:none;padding:8px 14px;border-radius:10px">${esc(r.btn)}</a>
+  </div>`;
+}
+
+LEO_VIEWS.check = async function () {
+  const month = leoCheckMonth();
+  const pack = await leoLoadCheckPack(month);
+  const res = leoBuildMonthCheck(pack);
+  const show = res.rows.filter(r => r.sev !== '会長' || leoCheckCanSeeChair());
+  const [y, m] = month.split('-').map(Number);
+  const fix = res.fix;
+  const done = fix === 0;
+  const chip = done
+    ? `<span style="display:inline-block;background:#2e6b4f;color:#fff;border-radius:999px;padding:4px 14px;font-weight:bold;margin-left:10px">要修正　0件</span>`
+    : `<span style="display:inline-block;background:#B14A28;color:#fff;border-radius:999px;padding:4px 14px;font-weight:bold;margin-left:10px">直すもの　${fix}件</span>`;
+  const fixRows = show.filter(r => r.sev === '要修正');
+  const warnRows = show.filter(r => r.sev === '注意');
+  const chairRows = show.filter(r => r.sev === '会長');
+  const foot = done
+    ? `<div class="card" style="background:#e8f3ec"><b>要修正は0件です。</b>私への依頼で「済」を押してください。齊藤さんへ「上限管理を始められます」と届きます。</div>`
+    : `<div class="card" style="background:#f3e0d4"><b>0件になったら「済」です。</b>齊藤さんへ「上限管理を始められます」と届きます。</div>`;
+  return `<h3>${y}年${m}月分の月末チェック</h3>${demoNote()}
+    <p class="ptabs"><button type="button" onclick="leoCheckShift(-1)">← 前の月</button> <b>${y}年${m}月</b>${chip} <button type="button" onclick="leoCheckShift(1)">次の月 →</button></p>
+    <p class="note">問題がある行だけを出しています。ボタンを押して直し、戻ってくると件数が更新されます。全部直して要修正が0件になったら、私への依頼で「済」を押します。</p>
+    ${fixRows.length ? fixRows.map(leoCheckRowHtml).join('') : '<p>要修正はありません。</p>'}
+    ${warnRows.length ? `<div id="chk_warn"><h4>注意（「済」の条件には入りません）</h4>` + warnRows.map(leoCheckRowHtml).join('') + '</div>' : ''}
+    ${chairRows.length ? `<div id="chk_chair"><h4>齊藤さんへ（受給者証・契約の期限）</h4>` + chairRows.map(leoCheckRowHtml).join('') + '</div>' : ''}
+    ${foot}`;
+};
 
 // ===== 請求（事務・管理者だけ）：児童マスタ（受給者証）→ CSVを作る。国保連への提出はここではしない =====
 const KID_F = [['name', '児童名（日誌と同じ）'], ['kana', '児童フリガナ'], ['guardian_kana', '保護者フリガナ'], ['jukyusha_no', '受給者証番号（10桁）'], ['city_no', '市町村番号（6桁）'], ['kind', 'サービス種別'], ['cap_monthly', '負担上限月額'],
