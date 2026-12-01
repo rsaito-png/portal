@@ -33,9 +33,9 @@ sandbox.$ = () => ({ textContent: '', style: {}, value: '', innerHTML: '' });
 vm.createContext(sandbox);
 vm.runInContext(read('leo_left.js'), sandbox, { filename: 'leo_left.js' });
 vm.runInContext(read('gl.js'), sandbox, { filename: 'gl.js' });
-vm.runInContext(read('leo.js') + '\nthis.__leo = { planHomeTodos, leoTodoItem, leoYmShift, leoKakuninHomeItems, today, leftIndex, planDates, trackToRow: typeof trackToRow !== "undefined" ? trackToRow : null, canLeoHomeTodo: () => true, leoSurveyWaitTooEarly };', sandbox, { filename: 'leo.js' });
+vm.runInContext(read('leo.js') + '\nthis.__leo = { planHomeTodos, leoTodoItem, leoYmShift, leoKakuninHomeItems, leoCloseWindow, leoCloseItems, today, leftIndex, planDates, trackToRow: typeof trackToRow !== "undefined" ? trackToRow : null, canLeoHomeTodo: () => true, leoSurveyWaitTooEarly };', sandbox, { filename: 'leo.js' });
 
-const { planHomeTodos, leoSurveyWaitTooEarly, leoTodoItem, leoYmShift, leoKakuninHomeItems, today, leftIndex, trackToRow: leoTrackToRow } = sandbox.__leo;
+const { planHomeTodos, leoSurveyWaitTooEarly, leoTodoItem, leoYmShift, leoKakuninHomeItems, leoCloseItems, today, leftIndex, trackToRow: leoTrackToRow } = sandbox.__leo;
 const ymj = d => { const [y, m] = String(d).split('-'); return `${y}年${+m}月`; };
 const slashD = d => d ? String(d).replace(/-/g, '/') : '';
 const localTrackToRow = t => ({ 児童名: t.child, 現在の期: `${t.term_no}期`, 現在の計画期間: t.period_from && t.period_to ? `${ymj(t.period_from)}〜${ymj(t.period_to)}` : '', 次期開始月: t.next_start ? ymj(t.next_start) : '',
@@ -94,5 +94,9 @@ const trackToRow = leoTrackToRow || localTrackToRow;
   todo.sort((a, b) => a[0] - b[0]);
   // 保護者アンケートの返事待ちは、送ってから7日たつまで出さない（leo.js の手動発行と同じ）
   const all = todo.map(leoTodoItem), items = all.filter(it => !leoSurveyWaitTooEarly(it));
-  console.log(JSON.stringify({ tday, count: items.length, items, titles: items.map(x => x.title), held: all.filter(leoSurveyWaitTooEarly).map(x => x.title) }, null, 2));
+  const close = leoCloseItems(tday);
+  const seen = new Set(items.map(x => x.key));
+  const closeNew = close.filter(x => !seen.has(x.key));
+  const out = items.concat(closeNew);
+  console.log(JSON.stringify({ tday, count: out.length, items: out, titles: out.map(x => x.title), held: all.filter(leoSurveyWaitTooEarly).map(x => x.title), close: close.map(x => x.key) }, null, 2));
 })().catch(e => { console.error(e); process.exit(1); });

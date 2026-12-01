@@ -1075,6 +1075,31 @@ function leoYmShift(ym, d) {
   const n = new Date(y, m - 1 + d, 1);
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
 }
+// 毎月、最初の平日から10日まで。前月分の締め依頼を出す窓。祝日はJSでは見ない（SQL側で見る）。
+function leoCloseWindow(tday) {
+  const day = String(tday || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const d = +day.slice(8, 10);
+  if (d < 1 || d > 10) return false;
+  const first = new Date(day.slice(0, 8) + '01T00:00:00+09:00');
+  const dow = first.getDay();
+  const start = dow === 6 ? 3 : dow === 0 ? 2 : 1;
+  return d >= start;
+}
+function leoCloseDue(tday, dayNum) {
+  return String(tday).slice(0, 8) + String(dayNum).padStart(2, '0');
+}
+function leoCloseItems(tday, manualUrl) {
+  if (!leoCloseWindow(tday)) return [];
+  const ym = leoYmShift(String(tday).slice(0, 7), -1);
+  const mm = +ym.slice(5, 7);
+  const base = manualUrl ? `手順書：${manualUrl}　終わったら「済」を押してください。` : '終わったら「済」を押してください。';
+  return [
+    { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の日誌と実績を突き合わせて確定する', link: '#leo/jisseki', due: leoCloseDue(tday, 5), note: base + '　日誌・児童別の実績・請求の印も使います。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':jippi', title: mm + '月分の実費を請求する（Squareのリンクと公式LINE）', link: '#leo/jippi', due: leoCloseDue(tday, 10), note: base + '　利用料を入れてリンクを作り、文面を公式LINEで送る。入金は「この月の入金を取り込む」。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認を保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 10), note: base + '　確認の一覧は #leo/jissekihyo も見る。' },
+  ];
+}
 function leoKakuninOpenCount(links, confs) {
   const done = new Set((confs || []).map(c => c && c.token).filter(Boolean));
   return (links || []).filter(l => l && l.token && !done.has(l.token)).length;
@@ -1088,7 +1113,8 @@ function leoKakuninHomeItems(tday, byMonth, demo) {
     const n = leoKakuninOpenCount(pack.links, pack.confs);
     if (n <= 0) continue;
     const [yy, mm] = mo.split('-').map(Number);
-    items.push([1, '🖊️', `保護者の実績確認がまだ ${n}家庭（${yy}年${mm}月分）`, '#leo/kakunin', '公式LINEでリンクを送ったか確認', { key: 'leo:kakunin:' + mo }]);
+    const key = mo === leoYmShift(cur, -1) ? 'leo:close:' + mo + ':kakunin' : 'leo:kakunin:' + mo;
+    items.push([1, '🖊️', `保護者の実績確認がまだ ${n}家庭（${yy}年${mm}月分）`, '#leo/kakunin', '公式LINEでリンクを送ったか確認', { key }]);
   }
   return items;
 }
@@ -1232,7 +1258,7 @@ LEO_VIEWS.home = async function () {
   LEO_HOME_TODO = todo.map(leoTodoItem);
   let sent = {};
   try { if (!DEMO && canLeoHomeTodo()) (await sb('rpc/leo_home_todo_status', { method: 'POST', body: '{}' })).forEach(r => { sent[r.source_key] = r.name; }); } catch (e) { }
-  const pub = canLeoHomeTodo() && todo.length ? `<p><button onclick="leoPublishTodos()" ${DEMO ? 'disabled title="見本モードでは出しません"' : ''}>📌 担当者別の依頼にする</button> <span id="lt_pub" class="note">児発管の分は児発管へ、保護者の実績確認は齊藤さんへ「私への依頼」として出します。同じものは二重に出しません。</span></p>` : '';
+  const pub = canLeoHomeTodo() && todo.length ? `<p><button onclick="leoPublishTodos()" ${DEMO ? 'disabled title="見本モードでは出しません"' : ''}>📌 担当者別の依頼にする</button> <span id="lt_pub" class="note">児発管の分は児発管へ、前月の締め（日誌と実績・実費・保護者の実績確認）は中村友香さんへ「私への依頼」として出します。同じものは二重に出しません。</span></p>` : '';
   return `<h3>今日やること（児発管）</h3>${demoNote()}<p class="note">上から順に片づければ大丈夫です。終わったものは自動で消えます。</p>${pub}` +
     (todo.length ? todo.map(([p, i, t, href, sub], k) => { const who = sent[LEO_HOME_TODO[k].key]; const edge = p === 0 ? 'border-left:6px solid #d33' : 'border-left:6px solid #e6b800';
       const head = `<span style="font-size:22px">${i}</span> <b>${t}</b>${who ? `　<small class="badge">依頼済：${esc(who)}</small>` : ''}<br><small>${sub}</small>`;

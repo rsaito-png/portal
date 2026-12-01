@@ -31,7 +31,7 @@ sandbox.$ = () => ({ textContent: '', style: {}, value: '', innerHTML: '' });
 vm.createContext(sandbox);
 vm.runInContext(read('leo_left.js'), sandbox, { filename: 'leo_left.js' });
 vm.runInContext(read('gl.js'), sandbox, { filename: 'gl.js' });
-vm.runInContext(read('leo.js') + '\nthis.__leo = { LEO_VIEWS, planData, loadLeftIndex, today, planChildStatus, planHomeTodos, planUrgencyLabel, planDocsFromAssess, planDatesFromStart, planSkeleton, leoYmShift, leoKakuninHomeItems, leoTodoItem, setDuty(v) { DUTY = v; } };', sandbox, { filename: 'leo.js' });
+vm.runInContext(read('leo.js') + '\nthis.__leo = { LEO_VIEWS, planData, loadLeftIndex, today, planChildStatus, planHomeTodos, planUrgencyLabel, planDocsFromAssess, planDatesFromStart, planSkeleton, leoYmShift, leoKakuninHomeItems, leoTodoItem, leoCloseWindow, leoCloseItems, setDuty(v) { DUTY = v; } };', sandbox, { filename: 'leo.js' });
 
 const plain = v => JSON.parse(JSON.stringify(v));
 const planChildStatus = sandbox.__leo.planChildStatus;
@@ -261,7 +261,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.ok(home.includes('#leo/hiyari'));
   assert.ok(home.includes('保護者の実績確認がまだ 1家庭（見本）'));
   assert.ok(home.includes('#leo/kakunin'));
-  assert.ok(home.includes('保護者の実績確認は齊藤さんへ'));
+  assert.ok(home.includes('前月の締め（日誌と実績・実費・保護者の実績確認）は中村友香さんへ'));
   assert.ok(!home.includes('事務（宮本）'));
   assert.ok(home.includes('日誌の直しが反映できなかったもの'));
   assert.ok(home.includes('#leo/edits'));
@@ -282,7 +282,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.ok(!homeFn.includes("sheetRows('keikaku')"));
   assert.ok(!homeFn.includes('#leo/keikaku'));
   assert.ok(homeFn.includes('planHomeTodos'));
-  assert.ok(read('index.html').includes('leo.js?v=20261130wait7'));
+  assert.ok(read('index.html').includes('leo.js?v=20261201close'));
   const { leoYmShift, leoKakuninHomeItems, leoTodoItem } = sandbox.__leo;
   assert.strictEqual(leoYmShift('2026-11', -1), '2026-10');
   assert.strictEqual(leoYmShift('2026-01', -1), '2025-12');
@@ -292,7 +292,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   }, false);
   assert.strictEqual(prevItems.length, 1);
   assert.strictEqual(prevItems[0][2], '保護者の実績確認がまだ 2家庭（2026年10月分）');
-  assert.strictEqual(leoTodoItem(prevItems[0]).key, 'leo:kakunin:2026-10');
+  assert.strictEqual(leoTodoItem(prevItems[0]).key, 'leo:close:2026-10:kakunin');
   const both = leoKakuninHomeItems('2026-11-24', {
     '2026-10': { links: [{ token: 'a' }], confs: [] },
     '2026-11': { links: [{ token: 'b' }, { token: 'c' }], confs: [{ token: 'b' }] }
@@ -300,6 +300,23 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.strictEqual(both.length, 2);
   assert.strictEqual(both[0][2], '保護者の実績確認がまだ 1家庭（2026年10月分）');
   assert.strictEqual(both[1][2], '保護者の実績確認がまだ 1家庭（2026年11月分）');
+  assert.strictEqual(leoTodoItem(both[1]).key, 'leo:kakunin:2026-11');
+  const { leoCloseWindow, leoCloseItems } = sandbox.__leo;
+  assert.strictEqual(leoCloseWindow('2026-12-01'), true);
+  assert.strictEqual(leoCloseWindow('2026-12-10'), true);
+  assert.strictEqual(leoCloseWindow('2026-12-11'), false);
+  assert.strictEqual(leoCloseWindow('2026-11-01'), false); // 日曜なので最初の平日（2日）より前
+  assert.strictEqual(leoCloseWindow('2026-11-02'), true);
+  const decClose = leoCloseItems('2026-12-01');
+  assert.strictEqual(decClose.length, 3);
+  assert.strictEqual(decClose[0].key, 'leo:close:2026-11:nikki');
+  assert.strictEqual(decClose[0].link, '#leo/jisseki');
+  assert.strictEqual(decClose[0].due, '2026-12-05');
+  assert.strictEqual(decClose[1].key, 'leo:close:2026-11:jippi');
+  assert.strictEqual(decClose[1].due, '2026-12-10');
+  assert.strictEqual(decClose[2].key, 'leo:close:2026-11:kakunin');
+  assert.ok(!leoCloseItems('2026-12-11').length);
+
   assert.strictEqual(leoKakuninHomeItems('2026-11-24', { '2026-10': { links: [], confs: [] }, '2026-11': { links: [], confs: [] } }, false).length, 0);
   const sql = read('supabase/staff_todo_banto.sql');
   assert.ok(sql.includes("p.active and p.is_chair"));

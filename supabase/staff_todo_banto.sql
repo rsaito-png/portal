@@ -56,3 +56,5 @@ create or replace function public.leo_home_todo_status() returns table(source_ke
 $$;
 revoke all on function public.leo_home_todo_status() from public, anon;
 grant execute on function public.leo_home_todo_status() to authenticated;
+
+-- 月締めの担当・発行・引継ぎは supabase/leo_month_close.sql が上書きする（このファイルのあとで適用）。
