@@ -60,10 +60,9 @@ function listen() { return new Promise(r => server.listen(PORT, '127.0.0.1', r))
   ok((await text()).includes('利用 3回'), '見本：利用回数は出席を数える（欠席は数えない）');
   ok((await text()).includes('お昼代') && (await text()).includes('1,200円'), '見本：お昼代');
   ok((await text()).includes('おやつ代') && (await text()).includes('400円'), '見本：おやつ代');
-  ok((await text()).includes('合計') && (await text()).includes('6,200円'), '見本：合計（利用料込み）');
-  ok((await text()).includes('利用者負担額'), '見本：利用者負担額は含まれない旨');
-  ok((await text()).includes('両方を確認したことになります'), '見本：一度の送信で両方');
-  ok(await demo.$eval('a.pay', e => e.href.startsWith('https://')), '見本：支払いリンクはある');
+  ok(!(await text()).includes('利用料') && !(await text()).includes('4,600') && !(await text()).includes('6,200円'), '見本：利用料や合計請求は出ない');
+  ok((await text()).includes('ご利用実績をご確認いただいたことになります'), '見本：実績の確認');
+  ok(!(await demo.$('a.pay')), '見本：支払いボタンは出ない');
   ok((await demo.$$('button')).length === 1, '見本：送信ボタンは一つ');
   ok(calls.length === before, '見本：通信しない');
   await demo.click('button');
@@ -78,11 +77,11 @@ function listen() { return new Promise(r => server.listen(PORT, '127.0.0.1', r))
   const live = await page(390);
   await live.goto(`http://127.0.0.1:${PORT}/kakunin.html?t=${TOK}`, { waitUntil: 'networkidle0' });
   const liveText = await live.$eval('#m', e => e.innerText);
-  ok(liveText.includes('見本 太郎') && liveText.includes('600円') && liveText.includes('300円') && liveText.includes('900円'), 'トークン：返った児童の実績と実費');
+  ok(liveText.includes('見本 太郎') && liveText.includes('600円') && liveText.includes('300円') && !liveText.includes('900円'), 'トークン：お昼代・おやつ代は出る（合計請求は出ない）');
   ok(liveText.includes('利用 2回'), 'トークン：利用回数は「出席」と昔の「利用」を数え、欠席は数えない');
   ok(!liveText.includes('児童A（見本）') && !liveText.includes('1,200円'), 'トークン：見本や他の金額は出ない');
-  ok(liveText.includes('支払い用のリンクはまだありません'), 'トークン：リンクが無くても確認できる');
-  ok(!(await live.$('a.pay')), 'トークン：支払いリンクは無い');
+  ok(!liveText.includes('支払い用のリンク') && !liveText.includes('お支払い'), 'トークン：支払い案内は出ない');
+  ok(!(await live.$('a.pay')), 'トークン：支払いボタンは無い');
   await live.click('input[value="相違があります"]');
   await live.type('#pn', '見本 花子');
   await live.click('button');
@@ -106,16 +105,17 @@ function listen() { return new Promise(r => server.listen(PORT, '127.0.0.1', r))
   });
   await none.goto(`http://127.0.0.1:${PORT}/kakunin.html?t=${'cd'.repeat(24)}`, { waitUntil: 'networkidle0' });
   const noneText = await none.$eval('#m', e => e.innerText);
-  ok(noneText.includes('この月の記録はまだありません') && noneText.includes('この月の実費負担はありません'), '実費なしでも確認欄がある');
+  ok(noneText.includes('この月の記録はまだありません') && !noneText.includes('利用料') && !noneText.includes('お支払い'), 'お昼代もおやつ代も無い月でも確認できる');
   ok(!!await none.$('button'), '実費なしでも送信できる');
   await none.screenshot({ path: path.join(OUT, 'kakunin-none.png'), fullPage: true });
 
   const staff = await page(1100);
   await staff.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&role=事務#leo/kakunin`, { waitUntil: 'networkidle0' });
-  await staff.waitForFunction(() => document.body.innerText.includes('保護者の実績・実費の確認'));
+  await staff.waitForFunction(() => document.body.innerText.includes('保護者の実績確認'));
   const staffText = await staff.evaluate(() => document.body.innerText);
-  ok(staffText.includes('確認した実費：利用料 4,600円・お昼 1,200円') && staffText.includes('確認した実費：実費なし'), '職員：確認した実費');
-  ok(staffText.includes('リンクに出る実費：利用料 0円・お昼 800円'), '職員：未確認の案内額');
+  ok(staffText.includes('確認したお昼・おやつ：お昼 1,200円・おやつ 400円') && staffText.includes('確認したお昼・おやつ：お昼代・おやつ代なし'), '職員：確認したお昼・おやつ');
+  ok(staffText.includes('リンクに出るお昼・おやつ：お昼 800円・おやつ 200円'), '職員：未確認の案内額');
+  ok(!staffText.includes('利用料 4,600円') && !staffText.includes('利用料 0円'), '職員一覧に利用料を出さない');
   ok(staffText.includes('この月のリンクを作成／更新') === false, '職員の確認一覧に請求の作成ボタンは出ない');
   await staff.screenshot({ path: path.join(OUT, 'kakunin-staff-demo.png'), fullPage: true });
 

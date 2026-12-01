@@ -838,14 +838,10 @@ function leoJippiAmt(r) {
 function leoJippiLinkOk(r) {
   return !!(r && r.pay_link && Number(r.pay_link_amount) === leoJippiAmt(r));
 }
-function leoJippiNeeded(r) {
-  return !!(r && !r.paid_at && leoJippiAmt(r) > 0);
-}
-function leoKakuninLineText(child, month, url, pay) {
+function leoKakuninLineText(child, month, url) {
   const m = +String(month || '').slice(5);
   const name = String(child || '').replace(/\s/g, '');
-  const payNote = leoJippiNeeded(pay) ? '\n確認画面からお支払いも続けてお願いいたします。\n' : '\nよろしくお願いいたします。\n';
-  return `レオです。${name}さんの${m}月分のご利用実績の確認をお願いします。\n\n下のリンクを開いて、内容をご確認ください。\n\n${url}\n${payNote}\nレオ`;
+  return `レオです。${name}さんの${m}月分のご利用実績の確認をお願いします。\n\n下のリンクを開いて、内容をご確認ください。\n\n${url}\n\nよろしくお願いいたします。\n\nレオ`;
 }
 function jdMatchLink(links, child) {
   return (links || []).find(l => l && (leoMealNorm(l.child) === leoMealNorm(child) || (typeof sameChildName === 'function' && sameChildName(l.child, child))));
@@ -877,24 +873,13 @@ async function jdConfirmPack(child, month) {
   } catch (e) {}
   return { ok: true, url, text: leoKakuninLineText(child, month, url), token: hit.token, line_sent_at: hit.line_sent_at || null, confirmed };
 }
-function jdStatusText(pack, pay) {
-  const confirmed = !!(pack && pack.confirmed);
-  const sent = !!(pack && pack.line_sent_at);
-  const hasFee = !!(pay && leoJippiAmt(pay) > 0);
-  const paid = !!(pay && pay.paid_at);
-  if (confirmed) {
-    if (!hasFee) return '確認済み';
-    if (paid) return '確認・支払い済み';
-    return '確認済み・支払いまだ';
-  }
-  if (sent) return '送りました（返事待ち）';
+function jdStatusText(pack) {
+  if (pack && pack.confirmed) return '確認済み';
+  if (pack && pack.line_sent_at) return '送りました（返事待ち）';
   return 'まだ送っていません';
 }
-function jdStatusLine(pack, pay) {
-  const yen = n => Number(n || 0).toLocaleString('ja-JP') + '円';
-  let line = jdStatusText(pack, pay);
-  if (pay && leoJippiAmt(pay) > 0) line += '　実費：' + yen(leoJippiAmt(pay));
-  return line;
+function jdStatusLine(pack) {
+  return jdStatusText(pack);
 }
 function jdConfirmHtml(pack, pay) {
   if (!pack || pack.err) {
@@ -904,7 +889,7 @@ function jdConfirmHtml(pack, pay) {
     return `<div class="card jd-confirm noprint"><h4>保護者へ送る</h4><p>確認リンクがまだありません。</p></div>`;
   }
   return `<div class="card jd-confirm noprint"><h4>保護者へ送る</h4>
-    <p><span id="jd_status">${esc(jdStatusLine(pack, pay))}</span>
+    <p><span id="jd_status">${esc(jdStatusLine(pack))}</span>
     <button type="button" id="jd_copy" style="width:auto" onclick="jdCopyLine(this)">コピー</button>
     <a href="https://chat.line.biz/" target="_blank" rel="noopener" style="width:auto;display:inline-block">公式LINEを開く</a></p>
     <p id="jd_kk_msg" style="color:#b00"></p>
@@ -933,19 +918,7 @@ async function jdCopyLine(b) {
   try {
     let pack = await jdConfirmPack(child, month);
     if (!pack || pack.err || pack.missing || !pack.url) throw new Error((pack && pack.err) || '確認リンクがありません。');
-    let pay = await jdLoadPay(child, month);
-    if (leoJippiNeeded(pay) && !leoJippiLinkOk(pay)) {
-      if (typeof DEMO !== 'undefined' && DEMO) {
-        JD_DEMO_PAY[child + '|' + month] = true;
-        pay = Object.assign({}, pay, { pay_link: 'https://square.link/u/demo', pay_link_amount: leoJippiAmt(pay) });
-      } else {
-        if (typeof jiFn !== 'function') throw new Error('支払いリンクを作れませんでした。');
-        await jiFn({ ym: month, child });
-        pay = await jdLoadPay(child, month);
-        if (!leoJippiLinkOk(pay)) throw new Error('支払いリンクを作れませんでした。');
-      }
-    }
-    const text = leoKakuninLineText(child, month, pack.url, pay);
+    const text = leoKakuninLineText(child, month, pack.url);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
     } else {
@@ -962,13 +935,13 @@ async function jdCopyLine(b) {
         pack.line_sent_at = pack.line_sent_at || new Date().toISOString();
         say('コピーしました。送信の記録ができませんでした。');
         const st0 = document.getElementById('jd_status');
-        if (st0) st0.textContent = jdStatusLine(pack, pay);
+        if (st0) st0.textContent = jdStatusLine(pack);
         if (b) { b.disabled = false; b.textContent = 'コピーしました'; }
         return;
       }
     }
     const st = document.getElementById('jd_status');
-    if (st) st.textContent = jdStatusLine(pack, pay);
+    if (st) st.textContent = jdStatusLine(pack);
     if (b) { b.disabled = false; b.textContent = 'コピーしました'; }
   } catch (e) {
     say(e.message || 'コピーできませんでした。');
@@ -1059,20 +1032,16 @@ LEO_VIEWS.jidobetsu = async function () {
   return html + hint + jdConfirmHtml(packLink, payRow);
 };
 
-// 保護者の実績・実費の確認：児童ごとのリンクを作ってコピー → 公式LINEで送る。確認済みかを一覧で見る
-// 既定は前の月（実績・実費の確認は翌月はじめに前月分を送るため。リンクも前月分で作っている）
+// 保護者の実績確認：児童ごとのリンクを作ってコピー → 公式LINEで送る。確認済みかを一覧で見る
+// 既定は前の月（実績の確認は翌月はじめに前月分を送るため。リンクも前月分で作っている）
 let KK_MONTH = (() => { const t = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }), y = +t.slice(0, 4), m = +t.slice(5, 7); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; })();
 const KK_URL = t => location.origin + location.pathname.replace(/[^/]*$/, '') + 'kakunin.html?t=' + t;
 const kkYen = n => Number(n || 0).toLocaleString('ja-JP') + '円';
-function kkJippiHtml(found, lunch, snack, burden, label, adjust) {
-  if (found == null) return `<br><small>${label}：記録なし（実費を載せる前の回答）</small>`;
-  const adj = Number(adjust || 0);
-  const t = Number(lunch || 0) + Number(snack || 0) + Number(burden || 0) + adj;
-  if (!found || t <= 0) return `<br><small>${label}：実費なし</small>`;
-  // burden が null＝利用料を載せる前の回答（そのときの保護者画面には利用料が出ていない）
-  const b = burden == null ? '利用料 記録なし・' : `利用料 ${kkYen(burden)}・`;
-  const a = adj ? `・調整 ${kkYen(adj)}` : '';
-  return `<br><small>${label}：${b}お昼 ${kkYen(lunch)}・おやつ ${kkYen(snack)}${a}・合計 ${kkYen(t)}</small>`;
+function kkJippiHtml(found, lunch, snack, label) {
+  if (found == null) return `<br><small>${label}：記録なし</small>`;
+  const l = Number(lunch || 0), sn = Number(snack || 0);
+  if (!found || (l <= 0 && sn <= 0)) return `<br><small>${label}：お昼代・おやつ代なし</small>`;
+  return `<br><small>${label}：お昼 ${kkYen(l)}・おやつ ${kkYen(sn)}</small>`;
 }
 LEO_VIEWS.kakunin = async function () {
   if (!canManage()) return '<p>この画面は児発管・管理者・事務の方だけが使えます。</p>';
@@ -1091,13 +1060,13 @@ LEO_VIEWS.kakunin = async function () {
   const last = {}; conf.forEach(c => { if (!last[c.token]) last[c.token] = c; });
   const now = {}; jippi.forEach(r => { now[r.child] = r; });
   const done = links.filter(l => last[l.token]).length;
-  return `<h3>保護者の実績・実費の確認</h3>${demoNote()}
-    <p class="note">児童ごとの専用リンクです（推測できない番号つき）。保護者には、その児童のその月のご利用実績と実費負担（利用料・お昼代・おやつ代）だけが見えます。合計は Square の支払いリンクと同じ金額です。「コピー」して公式LINEで送ってください。</p>
+  return `<h3>保護者の実績確認</h3>${demoNote()}
+    <p class="note">児童ごとの専用リンクです（推測できない番号つき）。保護者には、その児童のその月のご利用実績と、あるときはお昼代・おやつ代だけが見えます。利用料の請求はこの画面では送りません。「コピー」して公式LINEで送ってください。</p>
     <p>対象月 <input type="month" value="${KK_MONTH}" style="width:auto" onchange="KK_MONTH=this.value;renderLeoView('kakunin')">
     <button style="width:auto" onclick="kkMake()">この月のリンクを作る</button></p>
     <p>確認済み <b>${done}</b> ／ ${links.length}人</p>` +
     (links.length ? `<table><tr><th>児童</th><th>確認</th><th>リンク</th></tr>${links.map(l => { const c = last[l.token];
-      const money = c ? kkJippiHtml(c.jippi_found, c.jippi_lunch, c.jippi_snack, c.jippi_burden, '確認した実費', c.jippi_adjust) : kkJippiHtml(!!now[l.child], now[l.child] && now[l.child].lunch, now[l.child] && now[l.child].snack, now[l.child] ? Number(now[l.child].burden || 0) : 0, 'リンクに出る実費', now[l.child] ? now[l.child].adjust_yen : 0);
+      const money = c ? kkJippiHtml(c.jippi_found, c.jippi_lunch, c.jippi_snack, '確認したお昼・おやつ') : kkJippiHtml(!!now[l.child], now[l.child] && now[l.child].lunch, now[l.child] && now[l.child].snack, 'リンクに出るお昼・おやつ');
       const dh = now[l.child] && typeof jiDaysHtml === 'function' ? jiDaysHtml(days[l.child], now[l.child].lunch, now[l.child].snack) : '';
       return `<tr${c && c.confirm === '相違があります' ? ' style="background:#fdecec"' : ''}><td>${esc(l.child)}</td>
       <td>${c ? `${esc(c.confirm)}<br><small>${esc(c.parent_name)}・${new Date(c.submitted_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}${c.signature ? '・署名あり' : ''}</small>${c.comment ? `<br><small>${esc(c.comment)}</small>` : ''}` : '<span style="color:#d33">未確認</span>'}${money}${dh}</td>
@@ -1291,7 +1260,8 @@ function leoCloseItems(tday, manualUrl) {
   const base = manualUrl ? `手順書：${manualUrl}　終わったら「済」を押してください。` : '終わったら「済」を押してください。';
   return [
     { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/check', due: leoCloseDue(tday, 3), note: base + '　自分の実績記録の表（#leo/jidobetsu）を仕上げたら、「月末チェック」を開いて要修正が0件か見ます。0件なら「済」です。' },
-    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認と実費の支払いリンクを保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、確認リンクの入った文がコピーされ、「送りました（返事待ち）」になります。支払いリンクがまだなければ、そのときに作られるので、保護者は確認画面から支払えます。保護者が確認すると「確認済み・支払いまだ」、支払いも済むと「確認・支払い済み」です。実費がない子は「確認済み」までです。隣の「公式LINEを開く」から公式LINEに移り、貼って送ってください。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認を保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、実績確認の文がコピーされ、「送りました（返事待ち）」になります。保護者が確認すると「確認済み」です。隣の「公式LINEを開く」から公式LINEに移り、貼って送ってください。お昼代・おやつ代は確認画面に出ます。利用料の請求は、上限管理のあとの別の依頼です。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':jippi', title: mm + '月分の実費を請求する（Squareのリンクと公式LINE）', link: '#leo/jippi', due: leoCloseDue(tday, 10), note: base + '　齊藤さんの上限管理が終わってから送る。利用料実費請求（#leo/jippi）でリンクを作り、文面を公式LINEで送る。入金は「この月の入金を取り込む」。' },
   ];
 }
 function leoKakuninOpenCount(links, confs) {

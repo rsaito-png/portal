@@ -157,16 +157,16 @@ await t('リンク作成は児童を足し、同じ児童は増やさない', as
 const html = fs.readFileSync(root + 'kakunin.html', 'utf8');
 const leo = fs.readFileSync(root + 'leo.js', 'utf8');
 const idx = fs.readFileSync(root + 'index.html', 'utf8');
-await t('見本に実費が出て、送信は1回', () => {
-  if (!html.includes('lunch: 1200') || !html.includes('snack: 400') || !html.includes('この月の実費負担はありません')) throw new Error('demo');
-  if (!html.includes('下の送信で、上のご利用実績と実費負担の両方を確認したことになります。')) throw new Error('copy');
-  if (!html.includes('利用料（利用者負担額）・お昼代・おやつ代を足した金額') || !html.includes('id="jippi-burden"')) throw new Error('burden');
+await t('見本にお昼代・おやつ代が出て、送信は1回。利用料は出さない', () => {
+  if (!html.includes('lunch: 1200') || !html.includes('snack: 400')) throw new Error('demo');
+  if (!html.includes('下の送信で、上のご利用実績をご確認いただいたことになります。')) throw new Error('copy');
+  if (html.includes('お支払いページを開く') || html.includes('id="jippi-burden"') || html.includes('利用料（利用者負担額）')) throw new Error('burden');
   if ((html.match(/onclick="send\(\)"/g) || []).length !== 1) throw new Error('buttons');
   if (!html.includes('value="内容に相違ありません"') || !html.includes('value="相違があります"')) throw new Error('values');
 });
-await t('職員一覧は確認した実費を読む。請求画面の関数は残る', () => {
+await t('職員一覧はお昼代・おやつ代を読む。請求画面の関数は残る', () => {
   if (!leo.includes('jippi_found,jippi_lunch,jippi_snack')) throw new Error('select');
-  if (!leo.includes('確認した実費') || !leo.includes('リンクに出る実費')) throw new Error('labels');
+  if (!leo.includes('確認したお昼・おやつ') || !leo.includes('リンクに出るお昼・おやつ')) throw new Error('labels');
   if (!leo.includes("LEO_VIEWS.jippi") && !fs.readFileSync(root + 'leo_jippi.js', 'utf8').includes('LEO_VIEWS.jippi')) throw new Error('jippi view');
   if (!fs.readFileSync(root + 'leo_jippi.js', 'utf8').includes('この月のリンクを作成／更新')) throw new Error('checkout');
   if (!idx.includes('leo.js?v=20261104notefold')) throw new Error('cache');
