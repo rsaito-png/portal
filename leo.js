@@ -841,8 +841,8 @@ function leoJippiNeeded(r) {
 function leoKakuninLineText(child, month, url, pay) {
   const m = +String(month || '').slice(5);
   const name = String(child || '').replace(/\s/g, '');
-  const payNote = leoJippiNeeded(pay) ? '\n確認画面からお支払いもできます。\n' : '';
-  return `レオです。${name}さんの${m}月分のご利用実績の確認をお願いします。\n\n下のリンクを開いて、内容をご確認ください。\n\n${url}\n${payNote}\nよろしくお願いします。\nレオ`;
+  const payNote = leoJippiNeeded(pay) ? '\n確認画面からお支払いも続けてお願いいたします。\n' : '\nよろしくお願いいたします。\n';
+  return `レオです。${name}さんの${m}月分のご利用実績の確認をお願いします。\n\n下のリンクを開いて、内容をご確認ください。\n\n${url}\n${payNote}\nレオ`;
 }
 function jdMatchLink(links, child) {
   return (links || []).find(l => l && (leoMealNorm(l.child) === leoMealNorm(child) || (typeof sameChildName === 'function' && sameChildName(l.child, child))));
