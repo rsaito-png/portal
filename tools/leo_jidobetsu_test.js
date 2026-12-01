@@ -142,6 +142,16 @@ assert.ok(htmlA.includes('1,450円'));
 assert.ok(htmlA.includes('放課後等デイサービス'));
 assert.ok(!htmlA.includes('4,689円'));
 
+// 利用者負担の手入力（職員画面のみ。印刷・既定表示は金額のまま）
+const htmlEdit = M.leoJidoHtml({ month, child: '児童C', names: ['児童C'], sheet, editBurden: true });
+assert.ok(htmlEdit.includes('id="jd_burden"') && htmlEdit.includes('>保存<'), '手入力と保存');
+assert.ok(htmlEdit.includes('jd-burden-edit') && htmlEdit.includes('jd-staff') && htmlEdit.includes('noprint'));
+assert.ok(htmlEdit.includes('jd-print-amt') && htmlEdit.includes('2,589円'));
+assert.ok(!html.includes('id="jd_burden"') && !html.includes('jd-burden-edit'), '既定は表示のみ');
+const htmlStale = M.leoJidoHtml({ month, child: '児童C', names: ['児童C'], sheet, editBurden: true, payStale: true });
+assert.ok(htmlStale.includes('支払いリンクの金額と合計がちがいます'));
+assert.ok(!html.includes('支払いリンクの金額と合計がちがいます'));
+
 // 実費の日別があるときは日誌より実費を正にする（日誌が空でも金額が出る／日誌が多くても実費に合わせる）
 const feeDays = [
   { day: month + '-02', child: '児童C', lunch: 300, snack: 0 },
@@ -189,6 +199,10 @@ assert.ok(view.includes('jippiDays'), '実費の日別を児童別表示へ渡�
 assert.ok(!view.includes("status === '出席'"), '日数を画面側で数え直さない');
 assert.ok(view.includes('jdConfirmPack') && view.includes('rpc/leo_confirm_make_links'), '確認リンクを既存RPCで作る');
 assert.ok(view.includes("dayLink: day => '#leo/nikki?day='"));
+assert.ok(view.includes('jdSaveBurden') && view.includes('jiPatchRow'), '実費画面と同じ保存');
+assert.ok(view.includes('editBurden'), '児発管は利用者負担を手入力');
+assert.ok(read('leo_jippi.js').includes('function jiPatchRow') && read('leo_jippi.js').includes('function jiParseBurden'));
+assert.ok(read('index.html').includes('.jd-burden-edit') && read('index.html').includes('.jd-print-amt'));
 assert.ok(view.includes('jdCopyLine') && view.includes('jiFn'), 'コピー時に支払いリンクを実費と同じ処理で作る');
 assert.ok(view.includes('確認画面からお支払いもできます'));
 assert.ok(!view.includes('お支払いはこちらからお願いします'));

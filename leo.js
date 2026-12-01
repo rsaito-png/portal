@@ -806,14 +806,17 @@ function leoJidoDemo(month) {
 let JD_MONTH = today().slice(0, 7);
 let JD_CHILD = '';
 let JD_TOUCHED = false;
+let JD_BURDEN_MSG = '';
 function jdMonth(v) {
   if (!/^\d{4}-\d{2}$/.test(v || '')) return;
   JD_MONTH = v;
+  JD_BURDEN_MSG = '';
   renderLeoView('jidobetsu');
 }
 function jdPick(name) {
   JD_CHILD = name || '';
   JD_TOUCHED = true;
+  JD_BURDEN_MSG = '';
   renderLeoView('jidobetsu');
 }
 function jdFromJisseki() {
@@ -972,6 +975,33 @@ async function jdCopyLine(b) {
     if (b) { b.disabled = false; b.textContent = 'コピー'; }
   }
 }
+async function jdSaveBurden() {
+  if (typeof canManage === 'function' && !canManage()) return;
+  const child = JD_CHILD, month = JD_MONTH;
+  const el = document.getElementById('jd_burden');
+  const say = t => {
+    JD_BURDEN_MSG = t || '';
+    const m = document.getElementById('jd_burden_msg');
+    if (m) m.textContent = JD_BURDEN_MSG;
+  };
+  if (!child || !month || !el) return;
+  let pay;
+  try { pay = await jdLoadPay(child, month); }
+  catch (e) { say(e.message || '実費の記録を読めませんでした。'); return; }
+  if (!pay) { say('実費の記録がまだないので、ここでは保存できません。'); return; }
+  const parsed = typeof jiParseBurden === 'function'
+    ? jiParseBurden(el.value, pay)
+    : { err: '保存できませんでした。' };
+  if (parsed.err) { say(parsed.err); return; }
+  if (typeof DEMO !== 'undefined' && DEMO) { say('見本モードなので保存しません。'); return; }
+  if (typeof jiPatchRow !== 'function') { say('保存できませんでした。'); return; }
+  const row = Object.assign({}, pay, { ym: month, child: pay.child || child });
+  try {
+    if (!(await jiPatchRow(row, { burden: parsed.n }))) { say('保存できませんでした。'); return; }
+  } catch (e) { say(e.message || '保存できませんでした。'); return; }
+  JD_BURDEN_MSG = '保存しました。';
+  await renderLeoView('jidobetsu');
+}
 LEO_VIEWS.jidobetsu = async function () {
   const demoPack = DEMO ? leoJidoDemo(JD_MONTH) : null;
   const pack = await leoLoadJissekiMonth(JD_MONTH, demoPack);
@@ -1004,10 +1034,16 @@ LEO_VIEWS.jidobetsu = async function () {
       return { pick: t.pick || '', drop: t.drop || '' };
     },
   }) : null;
+  const canEdit = typeof canManage === 'function' && canManage();
+  const payStale = !!(jippiRow && jippiRow.pay_link && !leoJippiLinkOk(jippiRow));
   const html = leoJidoHtml({
     month: JD_MONTH, child: JD_CHILD, names, sheet, missing: pack.missing, jippiMissing,
     service: JD_CHILD ? leoJidoService(JD_CHILD, kinds, pack.nk) : '',
     dayLink: day => '#leo/nikki?day=' + encodeURIComponent(day),
+    editBurden: canEdit && !!jippiRow,
+    payStale,
+    noJippiRow: canEdit && !!JD_CHILD && !jippiRow && !jippiMissing,
+    burdenMsg: JD_BURDEN_MSG,
   });
   const hint = '<p class="note jd-staff noprint">日付を押すと、その日の日誌が開きます。開始・終了や食事は日誌で直せます。</p>';
   if (!JD_CHILD) return html + hint;
