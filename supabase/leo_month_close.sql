@@ -125,7 +125,7 @@ begin
               source_key = 'leo:close:' || ym || ':kakunin',
               link = '#leo/kakunin',
               office = 'レオ',
-              due = coalesce(due, make_date(extract(year from d)::int, extract(month from d)::int, 10)),
+              due = coalesce(due, make_date(extract(year from d)::int, extract(month from d)::int, 6)),
               note = case when nullif(btrim(coalesce(p_manual_url, '')), '') is not null then left(coalesce(staff_todo.note,'') || '　確認の一覧は #leo/jissekihyo も見る。', 1000) else staff_todo.note end,
               updated_at = now()
           where id = rec.id;
@@ -144,7 +144,7 @@ begin
       'key', 'leo:close:' || ym || ':nikki',
       'title', mon || '月分の日誌と実績を突き合わせて確定する',
       'link', '#leo/jisseki',
-      'due', make_date(extract(year from d)::int, extract(month from d)::int, 5)::text,
+      'due', make_date(extract(year from d)::int, extract(month from d)::int, 3)::text,
       'note', v_note || '　日誌・児童別の実績・請求の印も使います。'
     ),
     jsonb_build_object(
@@ -158,7 +158,7 @@ begin
       'key', 'leo:close:' || ym || ':kakunin',
       'title', mon || '月分の実績確認を保護者に送る',
       'link', '#leo/kakunin',
-      'due', make_date(extract(year from d)::int, extract(month from d)::int, 10)::text,
+      'due', make_date(extract(year from d)::int, extract(month from d)::int, 6)::text,
       'note', v_note || '　確認の一覧は #leo/jissekihyo も見る。'
     )
   );
