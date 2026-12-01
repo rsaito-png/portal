@@ -60,11 +60,12 @@ const server = http.createServer((req, res) => {
   await page.screenshot({ path: path.join(OUT, 'comm.png') });
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('見本の議事録を見る')).click());
   const sv = await page.evaluate(() => document.querySelector('.htm').innerText);
-  ok(sv.includes('これは見本です') && sv.includes('見本の議題') && sv.includes('〇月〇日'), '見本を開ける');
+  ok(sv.includes('これは見本です') && sv.includes('見本の議題') && sv.includes('2026/11/26') && sv.includes('13:30'), '見本を開ける');
   await page.screenshot({ path: path.join(OUT, 'sample.png') });
   await page.click('#htsmk');
   await page.waitForSelector('#htf_held');
   ok(await page.evaluate(() => document.querySelector('#htf_discussion').value.includes('話すこと＿＿') && document.querySelector('#htf_note').value === ''), '見本の中身が写る（メモは写さない）');
+  ok(await page.evaluate(() => document.querySelector('#htf_held').value === '2026-11-26T13:30'), '見本の開催日時が写る');
   ok(await page.evaluate(() => [...document.querySelectorAll('[data-k="committee_ids"]')].filter(e => e.checked).length === 4), '4つの委員会に最初からチェック');
   await page.evaluate(() => { const e = document.querySelector('#htf_held'); e.value = '2026-11-26T13:30'; });
   await page.click('#htok');

@@ -363,9 +363,10 @@ function htSampleOpen() {
   const l = HT.D.cl.find(htIsSample); if (!l) return;
   const m = document.createElement('div'); m.className = 'htm';
   const sec = (k, v) => `<h4 style="font-size:28px;margin:16px 0 4px;border-bottom:3px solid #1a120c">${k}</h4><div style="font-size:24px;line-height:1.7;white-space:pre-wrap">${esc(v || '')}</div>`;
+  const held = l.held_at ? new Date(l.held_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '〜（30分）' : '〇月〇日（〇）〇時〇分〜（30分）※日が決まったら入れる。水曜以外';
   m.innerHTML = `<div style="max-width:820px"><h3 style="margin-top:0;font-size:40px;color:#1c140c"><span class="chip now">見本</span> 合同委員会 議事録（虐待防止・身体拘束適正化・感染症対策・BCP見直し）</h3>
     <p style="font-size:22px;color:#900">これは見本です。開催した記録には数えません。＿＿は当日その場で埋めます。</p>
-    ${sec('開催日', '〇月〇日（〇）〇時〇分〜（30分）※日が決まったら入れる。水曜以外')}${sec('場所', l.place)}${sec('対象事業所', l.office_ids.map(htOffName).join('、'))}${sec('出席者', l.attendees)}${sec('欠席者', l.absent)}
+    ${sec('開催日', held)}${sec('場所', l.place)}${sec('対象事業所', l.office_ids.map(htOffName).join('、'))}${sec('出席者', l.attendees)}${sec('欠席者', l.absent)}
     ${sec('議題', l.agenda)}${sec('話すこと（検討内容）', l.discussion)}${sec('決めたこと（決定事項）', l.decisions)}${sec('次回', l.next_plan)}${sec('職員への周知', l.notice_method)}${sec('メモ', l.note)}
     ${HT.D.editOffs.length ? '<button id="htsmk" style="font-size:26px;margin-top:12px">✏️ この見本から本番の議事録を作る</button>' : ''}<button class="back" style="width:100%">閉じる</button></div>`;
   document.body.appendChild(m);
@@ -376,7 +377,7 @@ function htSampleOpen() {
 function htJointForm(jid, fromSample) {
   const D = HT.D, rows = jid ? D.cl.filter(x => x.joint_id === jid && !htIsSample(x)) : [], smp = fromSample ? D.cl.find(htIsSample) || {} : {}, r = rows[0] || smp;
   const ofs = D.allOff.filter(o => D.editOffs.includes(o.id)), coms = D.com.filter(c => ofs.some(o => htApplies(c, o)));
-  const dt = rows[0] && rows[0].held_at ? new Date(new Date(rows[0].held_at).getTime() + 9 * 36e5).toISOString().slice(0, 16) : '';
+  const dt = (rows[0] || smp).held_at ? new Date(new Date((rows[0] || smp).held_at).getTime() + 9 * 36e5).toISOString().slice(0, 16) : '';
   const defCom = rows.length ? rows.map(x => x.committee_id) : ['C01', 'C02', 'C03', 'C04'].filter(id => coms.some(c => c.id === id));
   const save = status => async o => {
     if (!o.committee_ids.length) throw new Error('委員会を1つ以上選んでください');
