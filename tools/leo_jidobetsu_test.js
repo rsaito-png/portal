@@ -179,7 +179,7 @@ const zeroJippi = M.leoJidoBetsu('児童C', month, jisseki, nikki, meals, {
 assert.strictEqual(zeroJippi.lunch, 0);
 assert.strictEqual(zeroJippi.snack, 0);
 
-const view = between(leo, 'function leoKakuninLineText', '// 保護者の実績・実費の確認');
+const view = between(leo, 'function leoJippiAmt', '// 保護者の実績・実費の確認');
 assert.ok(view.includes('leoLoadJissekiMonth'), '実績記録と同じ読み込み');
 assert.ok(view.includes('leoJidoBetsu'));
 assert.ok(view.includes('filingTripDrivers'));
@@ -191,6 +191,12 @@ assert.ok(view.includes('jdConfirmPack') && view.includes('rpc/leo_confirm_make_
 assert.ok(view.includes('公式LINEにコピーして送ってください。ポータルからは送りません。'));
 assert.ok(view.includes("dayLink: day => '#leo/nikki?day='"));
 assert.ok(view.includes('jdCopyConfirm'));
+assert.ok(view.includes('支払いリンク未作成'));
+assert.ok(view.includes('LINE文面（確認＋支払い）'));
+assert.ok(view.includes('確認リンクだけ'));
+assert.ok(view.includes('jdMakePayLink') && view.includes('jiFn'), '支払いリンクは実費画面と同じ作成処理');
+assert.ok(view.includes('pay_link,pay_link_amount'), '実費の支払いリンクを読む');
+assert.ok(view.includes('leoJippiNeeded(pay)'), '0円・該当なしは支払い部分を省く');
 assert.ok(between(leo, 'async jisseki()', '// 保護者の実績・実費の確認').includes('leoLoadJissekiMonth'));
 assert.ok(between(leo, 'async jisseki()', 'LEO_VIEWS.kakunin').includes('rpc/leo_record_span'));
 assert.ok(leo.includes('href="#leo/jidobetsu"') && leo.includes('onclick="jdFromJisseki()"'), '実績記録に入口');
@@ -210,7 +216,7 @@ assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホー�
 assert.ok(office.who[0][1].indexOf('サービス提供実績記録') < office.who[0][1].indexOf('受給者証の入力（保護者から）'));
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
-assert.ok(read('index.html').includes('leo.js?v=20261201jd1'));
+assert.ok(read('index.html').includes('leo.js?v=20261201pay1'));
 assert.ok(read('index.html').includes('leo_meal.js?v=20261201jd1'));
 assert.ok(read('index.html').includes('pc-scale.js?v=20261128eye'));
 assert.ok(read('index.html').includes('config.js?v=20261201jd1'));
