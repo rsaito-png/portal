@@ -856,27 +856,47 @@ async function jdConfirmPack(child, month) {
   const demoUrl = () => (typeof KK_URL === 'function' ? KK_URL('').replace('t=', 'demo=1') : 'kakunin.html?demo=1');
   if (typeof DEMO !== 'undefined' && DEMO) {
     const url = demoUrl();
-    return { ok: true, url, text: leoKakuninLineText(child, month, url), status: '見本', token: 'demo' };
+    const sentKey = child + '|' + month;
+    return { ok: true, url, text: leoKakuninLineText(child, month, url), token: 'demo', line_sent_at: (typeof JD_DEMO_SENT !== 'undefined' && JD_DEMO_SENT[sentKey]) || null, confirmed: false };
   }
   let links = [];
-  try { links = await sb(`leo_confirm_links?month=eq.${month}&select=token,child,month`) || []; }
+  try { links = await sb(`leo_confirm_links?month=eq.${month}&select=token,child,month,line_sent_at`) || []; }
   catch (e) { return { ok: false, err: e.message || String(e) }; }
   let hit = jdMatchLink(links, child);
   if (!hit && typeof canManage === 'function' && canManage()) {
     try {
       await sb('rpc/leo_confirm_make_links', { method: 'POST', body: JSON.stringify({ p_month: month }) });
-      links = await sb(`leo_confirm_links?month=eq.${month}&select=token,child,month`) || [];
+      links = await sb(`leo_confirm_links?month=eq.${month}&select=token,child,month,line_sent_at`) || [];
       hit = jdMatchLink(links, child);
     } catch (e) { return { ok: false, err: e.message || String(e) }; }
   }
   if (!hit) return { ok: false, missing: true };
   const url = KK_URL(hit.token);
-  let status = '未確認';
+  let confirmed = false;
   try {
-    const conf = await sb(`leo_confirmations?token=eq.${encodeURIComponent(hit.token)}&select=confirm,parent_name,submitted_at&order=id.desc&limit=1`) || [];
-    if (conf[0]) status = (conf[0].confirm || '確認済み') + (conf[0].parent_name ? '（' + conf[0].parent_name + '）' : '');
+    const conf = await sb(`leo_confirmations?token=eq.${encodeURIComponent(hit.token)}&select=confirm,submitted_at&order=id.desc&limit=1`) || [];
+    confirmed = !!(conf[0] && conf[0].submitted_at);
   } catch (e) {}
-  return { ok: true, url, text: leoKakuninLineText(child, month, url), status, token: hit.token };
+  return { ok: true, url, text: leoKakuninLineText(child, month, url), token: hit.token, line_sent_at: hit.line_sent_at || null, confirmed };
+}
+function jdStatusText(pack, pay) {
+  const confirmed = !!(pack && pack.confirmed);
+  const sent = !!(pack && pack.line_sent_at);
+  const hasFee = !!(pay && leoJippiAmt(pay) > 0);
+  const paid = !!(pay && pay.paid_at);
+  if (confirmed) {
+    if (!hasFee) return '確認済み';
+    if (paid) return '確認・支払い済み';
+    return '確認済み・支払いまだ';
+  }
+  if (sent) return '送りました（返事待ち）';
+  return 'まだ送っていません';
+}
+function jdStatusLine(pack, pay) {
+  const yen = n => Number(n || 0).toLocaleString('ja-JP') + '円';
+  let line = jdStatusText(pack, pay);
+  if (pay && leoJippiAmt(pay) > 0) line += '　実費：' + yen(leoJippiAmt(pay));
+  return line;
 }
 function jdConfirmHtml(pack, pay) {
   if (!pack || pack.err) {
@@ -885,19 +905,15 @@ function jdConfirmHtml(pack, pay) {
   if (pack.missing) {
     return `<div class="card jd-confirm noprint"><h4>保護者へ送る</h4><p>確認リンクがまだありません。</p></div>`;
   }
-  const yen = n => Number(n || 0).toLocaleString('ja-JP') + '円';
-  let line = '確認：' + esc(pack.status || '未確認');
-  if (pay && leoJippiAmt(pay) > 0) {
-    line += '　実費：' + yen(leoJippiAmt(pay));
-    if (pay.paid_at) line += '（支払済み）';
-  }
   return `<div class="card jd-confirm noprint"><h4>保護者へ送る</h4>
-    <p>${line} <button type="button" id="jd_copy" style="width:auto" onclick="jdCopyLine(this)">コピー</button>
+    <p><span id="jd_status">${esc(jdStatusLine(pack, pay))}</span>
+    <button type="button" id="jd_copy" style="width:auto" onclick="jdCopyLine(this)">コピー</button>
     <a href="https://chat.line.biz/" target="_blank" rel="noopener" style="width:auto;display:inline-block">公式LINEを開く</a></p>
     <p id="jd_kk_msg" style="color:#b00"></p>
   </div>`;
 }
 let JD_DEMO_PAY = {};
+let JD_DEMO_SENT = {};
 async function jdLoadPay(child, month) {
   if (typeof DEMO !== 'undefined' && DEMO) {
     const pack = typeof leoJidoDemo === 'function' ? leoJidoDemo(month) : { jippi: [] };
@@ -932,14 +948,30 @@ async function jdCopyLine(b) {
       }
     }
     const text = leoKakuninLineText(child, month, pack.url, pay);
-    const done = () => { if (b) { b.disabled = false; b.textContent = 'コピーしました'; } };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       await navigator.clipboard.writeText(text);
-      done();
     } else {
       prompt('コピーしてください', text);
-      done();
     }
+    if (typeof DEMO !== 'undefined' && DEMO) {
+      JD_DEMO_SENT[child + '|' + month] = new Date().toISOString();
+      pack.line_sent_at = JD_DEMO_SENT[child + '|' + month];
+    } else if (pack.token) {
+      try {
+        const at = await sb('rpc/leo_confirm_mark_sent', { method: 'POST', body: JSON.stringify({ p_token: pack.token }) });
+        pack.line_sent_at = at || pack.line_sent_at || new Date().toISOString();
+      } catch (e) {
+        pack.line_sent_at = pack.line_sent_at || new Date().toISOString();
+        say('コピーしました。送信の記録ができませんでした。');
+        const st0 = document.getElementById('jd_status');
+        if (st0) st0.textContent = jdStatusLine(pack, pay);
+        if (b) { b.disabled = false; b.textContent = 'コピーしました'; }
+        return;
+      }
+    }
+    const st = document.getElementById('jd_status');
+    if (st) st.textContent = jdStatusLine(pack, pay);
+    if (b) { b.disabled = false; b.textContent = 'コピーしました'; }
   } catch (e) {
     say(e.message || 'コピーできませんでした。');
     if (b) { b.disabled = false; b.textContent = 'コピー'; }
@@ -1228,7 +1260,7 @@ function leoCloseItems(tday, manualUrl) {
   const base = manualUrl ? `手順書：${manualUrl}　終わったら「済」を押してください。` : '終わったら「済」を押してください。';
   return [
     { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/check', due: leoCloseDue(tday, 3), note: base + '　自分の実績記録の表（#leo/jidobetsu）を仕上げたら、「月末チェック」を開いて要修正が0件か見ます。0件なら「済」です。' },
-    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認と実費の支払いリンクを保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、確認と実費の支払いが入った文がコピーされます。支払いリンクがまだなければ、そのときに作られます。0円の子は確認だけです。隣の「公式LINEを開く」から公式LINEに移り、貼って送ってください。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認と実費の支払いリンクを保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、確認と実費の支払いが入った文がコピーされ、「送りました（返事待ち）」になります。支払いリンクがまだなければ、そのときに作られます。保護者が確認すると「確認済み・支払いまだ」、支払いも済むと「確認・支払い済み」です。実費がない子は「確認済み」までです。隣の「公式LINEを開く」から公式LINEに移り、貼って送ってください。' },
   ];
 }
 function leoKakuninOpenCount(links, confs) {
