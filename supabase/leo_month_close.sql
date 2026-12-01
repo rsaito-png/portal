@@ -142,10 +142,17 @@ begin
   items := jsonb_build_array(
     jsonb_build_object(
       'key', 'leo:close:' || ym || ':nikki',
-      'title', mon || '月分の日誌と実績を突き合わせて確定する',
+      'title', mon || '月分の実績に漏れがないか確かめる',
       'link', '#leo/jisseki',
       'due', make_date(extract(year from d)::int, extract(month from d)::int, 3)::text,
-      'note', v_note || '　日誌・児童別の実績・請求の印も使います。'
+      'note', v_note || '　「実績記録」で前の月を出し、児童をひとりずつ見て、開始・終了と迎え・送りを確かめる。抜けは「この日の日誌」で直して「保存」する。欠席時対応と子育てサポートは「請求の印」で付ける。'
+    ),
+    jsonb_build_object(
+      'key', 'leo:close:' || ym || ':kakunin',
+      'title', mon || '月分の実績確認を保護者に送る',
+      'link', '#leo/kakunin',
+      'due', make_date(extract(year from d)::int, extract(month from d)::int, 5)::text,
+      'note', v_note || '　確認の一覧は #leo/jissekihyo も見る。'
     ),
     jsonb_build_object(
       'key', 'leo:close:' || ym || ':jippi',
@@ -153,13 +160,6 @@ begin
       'link', '#leo/jippi',
       'due', make_date(extract(year from d)::int, extract(month from d)::int, 10)::text,
       'note', v_note || '　利用料を入れてリンクを作り、文面を公式LINEで送る。入金は「この月の入金を取り込む」。'
-    ),
-    jsonb_build_object(
-      'key', 'leo:close:' || ym || ':kakunin',
-      'title', mon || '月分の実績確認を保護者に送る',
-      'link', '#leo/kakunin',
-      'due', make_date(extract(year from d)::int, extract(month from d)::int, 6)::text,
-      'note', v_note || '　確認の一覧は #leo/jissekihyo も見る。'
     )
   );
 

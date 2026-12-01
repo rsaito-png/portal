@@ -1095,9 +1095,9 @@ function leoCloseItems(tday, manualUrl) {
   const mm = +ym.slice(5, 7);
   const base = manualUrl ? `手順書：${manualUrl}　終わったら「済」を押してください。` : '終わったら「済」を押してください。';
   return [
-    { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の日誌と実績を突き合わせて確定する', link: '#leo/jisseki', due: leoCloseDue(tday, 3), note: base + '　日誌・児童別の実績・請求の印も使います。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/jisseki', due: leoCloseDue(tday, 3), note: base + '　「実績記録」で前の月を出し、児童をひとりずつ見て、開始・終了と迎え・送りを確かめる。抜けは「この日の日誌」で直して「保存」する。欠席時対応と子育てサポートは「請求の印」で付ける。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認を保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　確認の一覧は #leo/jissekihyo も見る。' },
     { kind: 'close', key: 'leo:close:' + ym + ':jippi', title: mm + '月分の実費を請求する（Squareのリンクと公式LINE）', link: '#leo/jippi', due: leoCloseDue(tday, 10), note: base + '　利用料を入れてリンクを作り、文面を公式LINEで送る。入金は「この月の入金を取り込む」。' },
-    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認を保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 6), note: base + '　確認の一覧は #leo/jissekihyo も見る。' },
   ];
 }
 function leoKakuninOpenCount(links, confs) {
