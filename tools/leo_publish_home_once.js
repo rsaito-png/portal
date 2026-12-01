@@ -58,7 +58,7 @@ const trackToRow = leoTrackToRow || localTrackToRow;
     sb('leo_child_info?select=name,left_on&left_on=not.is.null').catch(() => []),
     sb('hiyari?select=id,status,office&status=eq.未確認&office=eq.レオ').catch(() => []),
     sb('leo_edits?status=eq.衝突&select=id').catch(() => []),
-    sb(`leo_confirm_links?or=(month.eq.${prev},month.eq.${mo})&select=token,month`).catch(() => []),
+    sb(`leo_confirm_links?month=eq.${prev}&select=token,month`).catch(() => []),
     sb('leo_confirmations?select=token').catch(() => []),
   ]);
   const L = Object.fromEntries((links || []).map(l => [l.token, l]));
@@ -77,7 +77,7 @@ const trackToRow = leoTrackToRow || localTrackToRow;
   const hy = (hiyari || []).filter(r => r.status === '未確認');
   if (hy.length) todo.push([0, '⚠️', `ヒヤリハットの確認 ${hy.length}件`, '#leo/hiyari', '読んで、再発防止の工夫を書いて「確認した」を押す']);
   const byMonth = {};
-  for (const moKey of [prev, mo]) byMonth[moKey] = { links: [], confs: [] };
+  byMonth[prev] = { links: [], confs: [] };
   (clinks || []).forEach(l => {
     if (!l || !l.month) return;
     if (!byMonth[l.month]) byMonth[l.month] = { links: [], confs: [] };

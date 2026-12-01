@@ -1197,7 +1197,7 @@ function leoTodoItem(x) {
   else if (kind === 'edits') key = 'leo:edits:衝突';
   return { kind, key, title, link: href };
 }
-// 実績確認は翌月はじめに前月分を送る。今日やることでは前月と、すでにリンクがある当月の未確認を出す
+// 実績確認は翌月はじめに前月分を送る。今日やること・依頼は前月の未確認だけ出す（当月・先の月は出さない）
 function leoYmShift(ym, d) {
   const [y, m] = String(ym || '').split('-').map(Number);
   const n = new Date(y, m - 1 + d, 1);
@@ -1235,16 +1235,14 @@ function leoKakuninOpenCount(links, confs) {
 function leoKakuninHomeItems(tday, byMonth, demo) {
   if (demo) return [[1, '🖊️', '保護者の実績確認がまだ 1家庭（見本）', '#leo/kakunin', '公式LINEでリンクを送ったか確認']];
   const cur = String(tday || '').slice(0, 7);
-  const items = [];
-  for (const mo of [leoYmShift(cur, -1), cur]) {
-    const pack = (byMonth && byMonth[mo]) || {};
-    const n = leoKakuninOpenCount(pack.links, pack.confs);
-    if (n <= 0) continue;
-    const [yy, mm] = mo.split('-').map(Number);
-    const key = mo === leoYmShift(cur, -1) ? 'leo:close:' + mo + ':kakunin' : 'leo:kakunin:' + mo;
-    items.push([1, '🖊️', `保護者の実績確認がまだ ${n}家庭（${yy}年${mm}月分）`, '#leo/kakunin', '公式LINEでリンクを送ったか確認', { key }]);
-  }
-  return items;
+  const prev = leoYmShift(cur, -1);
+  const pack = (byMonth && byMonth[prev]) || {};
+  const n = leoKakuninOpenCount(pack.links, pack.confs);
+  if (n <= 0) return [];
+  // 締めの窓（毎月最初の平日〜10日）は公式の締め依頼（leo:close:前月:kakunin）に任せる。当月・先の月は出さない
+  if (leoCloseWindow(tday)) return [];
+  const [yy, mm] = prev.split('-').map(Number);
+  return [[1, '🖊️', `保護者の実績確認がまだ ${n}家庭（${yy}年${mm}月分）`, '#leo/kakunin', '公式LINEでリンクを送ったか確認', { key: 'leo:close:' + prev + ':kakunin' }]];
 }
 // 保護者アンケートの返事待ちは、リンクを送ってから7日たつまで担当者へ依頼に出さない（今日やることの表示はそのまま）
 function leoSurveyWaitTooEarly(it) {
@@ -1432,15 +1430,13 @@ LEO_VIEWS.home = async function () {
   } catch (e) { }
   // 2. ヒヤリハット：確認がまだのもの
   try { const h = (await hyRows()).filter(r => r.status === '未確認'); if (h.length) todo.push([0, '⚠️', `ヒヤリハットの確認 ${h.length}件`, '#leo/hiyari', '読んで、再発防止の工夫を書いて「確認した」を押す']); } catch (e) { }
-  // 3. 保護者の実績確認：前月と、リンクがある当月の未確認
+  // 3. 保護者の実績確認：前月の未確認だけ（当月・先の月は出さない）
   try {
     if (!DEMO) {
-      const tday = today(), cur = tday.slice(0, 7), prev = leoYmShift(cur, -1), byMonth = {};
-      for (const mo of [prev, cur]) {
-        const l = await sb(`leo_confirm_links?month=eq.${mo}&select=token`);
-        const c = l.length ? await sb(`leo_confirmations?select=token&token=in.(${l.map(x => x.token).join(',')})`) : [];
-        byMonth[mo] = { links: l, confs: c };
-      }
+      const tday = today(), prev = leoYmShift(tday.slice(0, 7), -1), byMonth = {};
+      const l = await sb(`leo_confirm_links?month=eq.${prev}&select=token`);
+      const c = l.length ? await sb(`leo_confirmations?select=token&token=in.(${l.map(x => x.token).join(',')})`) : [];
+      byMonth[prev] = { links: l, confs: c };
       leoKakuninHomeItems(tday, byMonth, false).forEach(item => todo.push(item));
     } else leoKakuninHomeItems(today(), {}, true).forEach(item => todo.push(item));
   } catch (e) { }

@@ -282,7 +282,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.ok(!homeFn.includes("sheetRows('keikaku')"));
   assert.ok(!homeFn.includes('#leo/keikaku'));
   assert.ok(homeFn.includes('planHomeTodos'));
-  assert.ok(read('index.html').includes('leo.js?v=20261201sep1'));
+  assert.ok(read('index.html').includes('leo.js?v=20261202kakunin1'));
   const { leoYmShift, leoKakuninHomeItems, leoTodoItem } = sandbox.__leo;
   assert.strictEqual(leoYmShift('2026-11', -1), '2026-10');
   assert.strictEqual(leoYmShift('2026-01', -1), '2025-12');
@@ -297,10 +297,21 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
     '2026-10': { links: [{ token: 'a' }], confs: [] },
     '2026-11': { links: [{ token: 'b' }, { token: 'c' }], confs: [{ token: 'b' }] }
   }, false);
-  assert.strictEqual(both.length, 2);
+  assert.strictEqual(both.length, 1);
   assert.strictEqual(both[0][2], '保護者の実績確認がまだ 1家庭（2026年10月分）');
-  assert.strictEqual(both[1][2], '保護者の実績確認がまだ 1家庭（2026年11月分）');
-  assert.strictEqual(leoTodoItem(both[1]).key, 'leo:kakunin:2026-11');
+  assert.strictEqual(leoTodoItem(both[0]).key, 'leo:close:2026-10:kakunin');
+  const decEarly = leoKakuninHomeItems('2026-12-02', {
+    '2026-11': { links: [{ token: 'a' }], confs: [] },
+    '2026-12': { links: [{ token: 'b' }, { token: 'c' }], confs: [] }
+  }, false);
+  assert.strictEqual(decEarly.length, 0);
+  const afterWindow = leoKakuninHomeItems('2026-12-11', {
+    '2026-11': { links: [{ token: 'a' }, { token: 'b' }], confs: [{ token: 'a' }] },
+    '2026-12': { links: [{ token: 'c' }], confs: [] }
+  }, false);
+  assert.strictEqual(afterWindow.length, 1);
+  assert.strictEqual(afterWindow[0][2], '保護者の実績確認がまだ 1家庭（2026年11月分）');
+  assert.strictEqual(leoTodoItem(afterWindow[0]).key, 'leo:close:2026-11:kakunin');
   const { leoCloseWindow, leoCloseItems } = sandbox.__leo;
   assert.strictEqual(leoCloseWindow('2026-12-01'), true);
   assert.strictEqual(leoCloseWindow('2026-12-10'), true);

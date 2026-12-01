@@ -66,6 +66,6 @@ assert.strictEqual(close[1].title, '11月分の実績確認を保護者に送る
 assert.strictEqual(close[2].key, 'leo:close:2026-11:jippi');
 assert.ok(close[2].note.includes('上限管理が終わってから'));
 assert.strictEqual(close.length, 3);
-assert.ok(read('index.html').includes('leo.js?v=20261201sep1'));
+assert.ok(read('index.html').includes('leo.js?v=20261202kakunin1'));
 assert.ok(read('config.js').includes("#leo/check"));
 console.log('leo_month_check_test ok', { fix: res.fix, warn: res.warn, chair: res.chair, kinds });
