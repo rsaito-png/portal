@@ -142,16 +142,6 @@ assert.ok(htmlA.includes('1,450円'));
 assert.ok(htmlA.includes('放課後等デイサービス'));
 assert.ok(!htmlA.includes('4,689円'));
 
-// 利用者負担の手入力（職員画面のみ。印刷・既定表示は金額のまま）
-const htmlEdit = M.leoJidoHtml({ month, child: '児童C', names: ['児童C'], sheet, editBurden: true });
-assert.ok(htmlEdit.includes('id="jd_burden"') && htmlEdit.includes('>保存<'), '手入力と保存');
-assert.ok(htmlEdit.includes('jd-burden-edit') && htmlEdit.includes('jd-staff') && htmlEdit.includes('noprint'));
-assert.ok(htmlEdit.includes('jd-print-amt') && htmlEdit.includes('2,589円'));
-assert.ok(!html.includes('id="jd_burden"') && !html.includes('jd-burden-edit'), '既定は表示のみ');
-const htmlStale = M.leoJidoHtml({ month, child: '児童C', names: ['児童C'], sheet, editBurden: true, payStale: true });
-assert.ok(htmlStale.includes('支払いリンクの金額と合計がちがいます'));
-assert.ok(!html.includes('支払いリンクの金額と合計がちがいます'));
-
 // 実費の日別があるときは日誌より実費を正にする（日誌が空でも金額が出る／日誌が多くても実費に合わせる）
 const feeDays = [
   { day: month + '-02', child: '児童C', lunch: 300, snack: 0 },
@@ -199,14 +189,10 @@ assert.ok(view.includes('jippiDays'), '実費の日別を児童別表示へ渡�
 assert.ok(!view.includes("status === '出席'"), '日数を画面側で数え直さない');
 assert.ok(view.includes('jdConfirmPack') && view.includes('rpc/leo_confirm_make_links'), '確認リンクを既存RPCで作る');
 assert.ok(view.includes("dayLink: day => '#leo/nikki?day='"));
-assert.ok(view.includes('jdSaveBurden') && view.includes('jiPatchRow'), '実費画面と同じ保存');
-assert.ok(view.includes('editBurden'), '児発管は利用者負担を手入力');
-assert.ok(read('leo_jippi.js').includes('function jiPatchRow') && read('leo_jippi.js').includes('function jiParseBurden'));
-assert.ok(read('index.html').includes('.jd-burden-edit') && read('index.html').includes('.jd-print-amt'));
 assert.ok(view.includes('jdCopyLine'));
-assert.ok(!view.slice(view.indexOf('async function jdCopyLine'), view.indexOf('async function jdSaveBurden')).includes('jiFn'), 'コピーでは支払いリンクを作らない');
 assert.ok(view.includes('よろしくお願いいたします。'));
 assert.ok(!view.includes('確認画面からお支払い'));
+assert.ok(!view.slice(view.indexOf('async function jdCopyLine')).split('\nasync function ')[0].includes('jiFn'), 'コピーでは支払いリンクを作らない');
 assert.ok(!view.includes('お支払いはこちらからお願いします'));
 assert.ok(!view.includes('（支払いリンク未作成）'));
 assert.ok(view.includes('pay_link,pay_link_amount'), '実費の支払いリンクを読む');
@@ -242,8 +228,8 @@ assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホー�
 assert.ok(office.who[0][1].indexOf('サービス提供実績記録') < office.who[0][1].indexOf('受給者証の入力（保護者から）'));
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
-assert.ok(read('index.html').includes('leo.js?v=20261201sep1'));
-assert.ok(read('index.html').includes('leo_meal.js?v=20261201burden1'));
+assert.ok(read('index.html').includes('leo.js?v=20261201unburden1'));
+assert.ok(read('index.html').includes('leo_meal.js?v=20261201unburden1'));
 assert.ok(read('index.html').includes('pc-scale.js?v=20261128eye'));
 assert.ok(read('index.html').includes('config.js?v=20261201kakunin1'));
 assert.ok(leo.includes('>サービス提供実績記録</a>'), '実績記録の画面の上に入口');

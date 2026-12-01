@@ -271,18 +271,6 @@
     const abs = sheet ? `<b>${sheet.abs}日</b>` : blank;
     const ride = sheet ? `行き <b>${sheet.pick}回</b>／帰り <b>${sheet.drop}回</b>` : blank;
     const money = (n, cls) => sheet ? `<b class="${cls || ''}">${yen(n)}</b>` : blank;
-    const burdenCell = (() => {
-      if (!sheet) return blank;
-      if (!v.editBurden) return money(sheet.burden);
-      return `<b class="jd-print-amt">${yen(sheet.burden)}</b><span class="jd-burden-edit jd-staff noprint"><input id="jd_burden" inputmode="numeric" autocomplete="off" value="${esc(String(sheet.burden))}" aria-label="利用者負担（円）" onkeydown="if(event.key==='Enter'){event.preventDefault();jdSaveBurden()}"><span class="jd-yen">円</span><button type="button" onclick="jdSaveBurden()">保存</button></span>`;
-    })();
-    const burdenNotes = [];
-    if (v.burdenMsg) burdenNotes.push(v.burdenMsg);
-    if (v.payStale) burdenNotes.push('支払いリンクの金額と合計がちがいます');
-    if (v.noJippiRow) burdenNotes.push('実費の記録がまだないので、利用者負担はここでは入れられません。');
-    const burdenNote = burdenNotes.length
-      ? `<p id="jd_burden_msg" class="note jd-staff noprint${v.payStale ? ' jd-pay-stale' : ''}">${esc(burdenNotes.join('　'))}</p>`
-      : (v.editBurden ? '<p id="jd_burden_msg" class="note jd-staff noprint"></p>' : '');
     const attrs = sheet
       ? ` data-use="${sheet.use}" data-abs="${sheet.abs}" data-pick="${sheet.pick}" data-drop="${sheet.drop}" data-lunch="${sheet.lunch}" data-snack="${sheet.snack}" data-burden="${sheet.burden}" data-total="${sheet.total}"`
       : '';
@@ -304,7 +292,7 @@
       <div class="jd-bar">サービス提供実績のご確認　レオ</div>
       <div class="jd-pairs">${pair('対象月', esc(sheet ? sheet.era : ''))}${pair('お子さま', pick, 'jd-child')}${pair('サービス', esc(sheet ? (v.service || '未設定') : ''))}</div>
       <div class="jd-pairs">${pair('ご利用日数', use)}${pair('欠席', abs)}${pair('送迎', ride)}</div>
-      <div class="jd-pairs jd-money">${pair('お昼代', money(sheet && sheet.lunch))}${pair('おやつ代', money(sheet && sheet.snack))}${pair('利用者負担', burdenCell)}${sheet && sheet.adjust ? pair('調整', money(sheet.adjust)) : ''}${pair('合計', money(sheet && sheet.total, 'jd-total'))}</div>${burdenNote}
+      <div class="jd-pairs jd-money">${pair('お昼代', money(sheet && sheet.lunch))}${pair('おやつ代', money(sheet && sheet.snack))}${pair('利用者負担', money(sheet && sheet.burden))}${sheet && sheet.adjust ? pair('調整', money(sheet.adjust)) : ''}${pair('合計', money(sheet && sheet.total, 'jd-total'))}</div>
       ${v.jippiMissing ? '<p class="jd-miss">実費の記録を一部読めません。お昼代・おやつ代は、読めた分だけです。</p>' : (v.missing ? '<p class="jd-miss">食事の記録を一部読めません。備考は、読めた分だけです。</p>' : '')}
       ${table}
     </div>${sheet ? '' : '<p class="note noprint">お子さまを選ぶと、その子の月の実績が上の表に出ます。</p>'}

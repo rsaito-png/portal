@@ -90,29 +90,18 @@ LEO_VIEWS.jippi = async function () {
     <p id="jmsg" class="note">${esc(JI_MSG)}</p>
     <p class="note">お昼代・おやつ代は、今日の日誌を直すとここに反映されます。利用料はこの欄に手で入れます（日誌では上書きしません）。調整はお昼・おやつ・利用料とは別に差し引き、日誌では上書きしません。金額が変わったあとの支払いリンクは古いままなので、作り直してください。「この月の入金を取り込む」は Square の完了した支払いを、一意に分かるときだけ支払済みにします。支払いリンクは、この画面から随時作成できます。金額が同じリンクは作り直しません。</p>`;
 };
-function jiParseBurden(raw, r) {
-  const s = String(raw == null ? '' : raw).trim().replace(/[,，円\s]/g, '');
-  if (s !== '' && !/^\d+$/.test(s)) return { err: '利用料は0以上の整数（円）で入れてください。' };
-  const n = s === '' ? 0 : Number(s);
-  const total = Number((r && r.lunch) || 0) + Number((r && r.snack) || 0) + n + Number((r && r.adjust_yen) || 0);
-  if (total > 100000) return { err: '合計が100000円を超えています。' };
-  return { n, total };
-}
-async function jiPatchRow(r, body) {
-  await sb(`leo_jippi?ym=eq.${r.ym}&child=eq.${encodeURIComponent(r.child)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) });
-  Object.assign(r, body);
-  return true;
-}
 async function jiPatch(i, body) {
   const r = JI_ROWS[i];
   if (DEMO) { Object.assign(r, body); jiSay('見本モードなので保存しません。'); renderLeoView('jippi'); return false; }
-  try { return await jiPatchRow(r, body); }
+  try { await sb(`leo_jippi?ym=eq.${r.ym}&child=eq.${encodeURIComponent(r.child)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) }); Object.assign(r, body); return true; }
   catch (e) { jiSay(e.message); return false; }
 }
 async function jiBurden(i) {
-  const parsed = jiParseBurden($('jb' + i).value, JI_ROWS[i]);
-  if (parsed.err) { jiSay(parsed.err); return; }
-  const n = parsed.n;
+  const raw = $('jb' + i).value.trim().replace(/[,，円\s]/g, '');
+  if (raw !== '' && !/^\d+$/.test(raw)) { jiSay('利用料は0以上の整数（円）で入れてください。'); return; }
+  const n = raw === '' ? 0 : Number(raw);
+  const total = Number(JI_ROWS[i].lunch) + Number(JI_ROWS[i].snack) + n + Number(JI_ROWS[i].adjust_yen || 0);
+  if (total > 100000) { jiSay('合計が100000円を超えています。'); return; }
   if (!(await jiPatch(i, { burden: n }))) return;
   // 合計が変わったら、そのままにせず Square のリンクも今の合計で作り直す（0円なら作らない）
   if (JI_ROWS[i].pay_link && jiStale(JI_ROWS[i]) && jiAmt(JI_ROWS[i]) > 0) { await jiMake(i, '保存しました。'); return; }
