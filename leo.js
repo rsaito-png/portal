@@ -892,7 +892,8 @@ function jdConfirmHtml(pack, pay) {
     if (pay.paid_at) line += '（支払済み）';
   }
   return `<div class="card jd-confirm noprint"><h4>保護者へ送る</h4>
-    <p>${line} <button type="button" id="jd_copy" style="width:auto" onclick="jdCopyLine(this)">コピー</button></p>
+    <p>${line} <button type="button" id="jd_copy" style="width:auto" onclick="jdCopyLine(this)">コピー</button>
+    <a href="https://chat.line.biz/" target="_blank" rel="noopener" style="width:auto;display:inline-block">公式LINEを開く</a></p>
     <p id="jd_kk_msg" style="color:#b00"></p>
   </div>`;
 }
@@ -1227,7 +1228,7 @@ function leoCloseItems(tday, manualUrl) {
   const base = manualUrl ? `手順書：${manualUrl}　終わったら「済」を押してください。` : '終わったら「済」を押してください。';
   return [
     { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/check', due: leoCloseDue(tday, 3), note: base + '　自分の実績記録の表（#leo/jidobetsu）を仕上げたら、「月末チェック」を開いて要修正が0件か見ます。0件なら「済」です。' },
-    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認と実費の支払いリンクを保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、確認と実費の支払いが入った文がコピーされます。支払いリンクがまだなければ、そのときに作られます。0円の子は確認だけです。公式LINEに貼って送ってください。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認と実費の支払いリンクを保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、確認と実費の支払いが入った文がコピーされます。支払いリンクがまだなければ、そのときに作られます。0円の子は確認だけです。隣の「公式LINEを開く」から公式LINEに移り、貼って送ってください。' },
   ];
 }
 function leoKakuninOpenCount(links, confs) {

@@ -194,7 +194,8 @@ assert.ok(view.includes('pay_link,pay_link_amount'), '実費の支払いリン�
 assert.ok(view.includes('leoJippiNeeded(pay)'), '0円・該当なしは支払い部分を省く');
 const box = between(leo, 'function jdConfirmHtml', 'let JD_DEMO_PAY');
 assert.ok(box.includes('保護者へ送る'));
-assert.ok(box.includes('>コピー<') && box.includes('jdCopyLine'), 'コピーはボタン1つ');
+assert.ok(box.includes('>コピー<') && box.includes('jdCopyLine'), 'コピーボタン');
+assert.ok(box.includes('公式LINEを開く') && box.includes('https://chat.line.biz/'), '公式LINEへのリンク');
 assert.ok(box.includes('確認：') && box.includes('実費：'));
 assert.ok(!box.includes('公式LINEにコピーして送ってください'));
 assert.ok(!box.includes('支払いリンク未作成'));
@@ -220,7 +221,7 @@ assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホー�
 assert.ok(office.who[0][1].indexOf('サービス提供実績記録') < office.who[0][1].indexOf('受給者証の入力（保護者から）'));
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
-assert.ok(read('index.html').includes('leo.js?v=20261201pay2'));
+assert.ok(read('index.html').includes('leo.js?v=20261201pay3'));
 assert.ok(read('index.html').includes('leo_meal.js?v=20261201jd1'));
 assert.ok(read('index.html').includes('pc-scale.js?v=20261128eye'));
 assert.ok(read('index.html').includes('config.js?v=20261201jd1'));
