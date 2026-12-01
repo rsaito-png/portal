@@ -841,13 +841,8 @@ function leoJippiNeeded(r) {
 function leoKakuninLineText(child, month, url, pay) {
   const m = +String(month || '').slice(5);
   const name = String(child || '').replace(/\s/g, '');
-  const base = `レオです。${name}さんの${m}月分のご利用実績の確認をお願いします。\n\n下のリンクを開いて、内容をご確認ください。\n\n${url}\n\nよろしくお願いします。\nレオ`;
-  if (!leoJippiNeeded(pay)) return base;
-  const yen = n => Number(n || 0).toLocaleString('ja-JP') + '円';
-  const adj = Number(pay.adjust_yen || 0);
-  const adjLine = adj ? `・調整 ${yen(adj)}${pay.adjust_note ? '（' + pay.adjust_note + '）' : ''}\n` : '';
-  const link = leoJippiLinkOk(pay) ? pay.pay_link : '（支払いリンク未作成）';
-  return `レオです。${name}さんの${m}月分のご利用実績の確認をお願いします。\n\n下のリンクを開いて、内容をご確認ください。\n\n${url}\n\nあわせて、実費のお支払いもお願いします。\n・利用料 ${yen(pay.burden)}\n・お昼代 ${yen(pay.lunch)}\n・おやつ代 ${yen(pay.snack)}\n${adjLine}・合計 ${yen(leoJippiAmt(pay))}\n\nお支払いはこちらからお願いします。\n${link}\n\nよろしくお願いします。\nレオ`;
+  const payNote = leoJippiNeeded(pay) ? '\n確認画面からお支払いもできます。\n' : '';
+  return `レオです。${name}さんの${m}月分のご利用実績の確認をお願いします。\n\n下のリンクを開いて、内容をご確認ください。\n\n${url}\n${payNote}\nよろしくお願いします。\nレオ`;
 }
 function jdMatchLink(links, child) {
   return (links || []).find(l => l && (leoMealNorm(l.child) === leoMealNorm(child) || (typeof sameChildName === 'function' && sameChildName(l.child, child))));
@@ -1260,7 +1255,7 @@ function leoCloseItems(tday, manualUrl) {
   const base = manualUrl ? `手順書：${manualUrl}　終わったら「済」を押してください。` : '終わったら「済」を押してください。';
   return [
     { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/check', due: leoCloseDue(tday, 3), note: base + '　自分の実績記録の表（#leo/jidobetsu）を仕上げたら、「月末チェック」を開いて要修正が0件か見ます。0件なら「済」です。' },
-    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認と実費の支払いリンクを保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、確認と実費の支払いが入った文がコピーされ、「送りました（返事待ち）」になります。支払いリンクがまだなければ、そのときに作られます。保護者が確認すると「確認済み・支払いまだ」、支払いも済むと「確認・支払い済み」です。実費がない子は「確認済み」までです。隣の「公式LINEを開く」から公式LINEに移り、貼って送ってください。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認と実費の支払いリンクを保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、確認リンクの入った文がコピーされ、「送りました（返事待ち）」になります。支払いリンクがまだなければ、そのときに作られるので、保護者は確認画面から支払えます。保護者が確認すると「確認済み・支払いまだ」、支払いも済むと「確認・支払い済み」です。実費がない子は「確認済み」までです。隣の「公式LINEを開く」から公式LINEに移り、貼って送ってください。' },
   ];
 }
 function leoKakuninOpenCount(links, confs) {

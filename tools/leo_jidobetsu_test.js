@@ -190,6 +190,9 @@ assert.ok(!view.includes("status === '出席'"), '日数を画面側で数え直
 assert.ok(view.includes('jdConfirmPack') && view.includes('rpc/leo_confirm_make_links'), '確認リンクを既存RPCで作る');
 assert.ok(view.includes("dayLink: day => '#leo/nikki?day='"));
 assert.ok(view.includes('jdCopyLine') && view.includes('jiFn'), 'コピー時に支払いリンクを実費と同じ処理で作る');
+assert.ok(view.includes('確認画面からお支払いもできます'));
+assert.ok(!view.includes('お支払いはこちらからお願いします'));
+assert.ok(!view.includes('（支払いリンク未作成）'));
 assert.ok(view.includes('pay_link,pay_link_amount'), '実費の支払いリンクを読む');
 assert.ok(view.includes('leoJippiNeeded(pay)'), '0円・該当なしは支払い部分を省く');
 const box = between(leo, 'function jdConfirmHtml', 'let JD_DEMO_PAY');
@@ -225,10 +228,34 @@ assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホー�
 assert.ok(office.who[0][1].indexOf('サービス提供実績記録') < office.who[0][1].indexOf('受給者証の入力（保護者から）'));
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
-assert.ok(read('index.html').includes('leo.js?v=20261201pay4'));
+assert.ok(read('index.html').includes('leo.js?v=20261201pay5'));
 assert.ok(read('index.html').includes('leo_meal.js?v=20261201jd1'));
 assert.ok(read('index.html').includes('pc-scale.js?v=20261128eye'));
 assert.ok(read('index.html').includes('config.js?v=20261201jd1'));
 assert.ok(leo.includes('>サービス提供実績記録</a>'), '実績記録の画面の上に入口');
 
 console.log('leo_jidobetsu_test: ok');
+
+{
+  const start = view.indexOf('function leoJippiAmt');
+  const end = view.indexOf('function jdMatchLink');
+  eval(view.slice(start, end));
+  const url = 'https://example.test/kakunin.html?t=demoonly';
+  const noFee = leoKakuninLineText('児童A', '2026-11', url, { lunch: 0, snack: 0, burden: 0 });
+  assert.ok(noFee.includes(url) && !noFee.includes('確認画面からお支払いもできます') && !noFee.includes('square'));
+  const fee = leoKakuninLineText('児童A', '2026-11', url, { lunch: 100, snack: 90, burden: 0, pay_link: 'https://square.link/u/demo', pay_link_amount: 190 });
+  assert.ok(fee.includes(url) && fee.includes('確認画面からお支払いもできます'));
+  assert.ok(!fee.includes('square.link') && !fee.includes('支払いリンク未作成') && !fee.includes('お支払いはこちら'));
+}
+{
+  const kk = read('kakunin.html');
+  assert.ok(kk.includes('お支払いページを開く') && kk.includes('j.pay_link'), '確認画面に支払いボタン');
+  const start = kk.indexOf('const yen =');
+  const end = kk.indexOf('async function load');
+  const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  eval(kk.slice(start, end));
+  const withLink = jippiHtml({ found: true, lunch: 100, snack: 90, burden: 0, total: 190, pay_link: 'https://square.link/u/demo' });
+  assert.ok(withLink.includes('お支払いページを開く') && withLink.includes('https://square.link/u/demo'));
+  const noLink = jippiHtml({ found: true, lunch: 100, snack: 90, burden: 0, total: 190, pay_link: null });
+  assert.ok(!noLink.includes('お支払いページを開く'));
+}

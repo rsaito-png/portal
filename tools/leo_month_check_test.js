@@ -64,6 +64,6 @@ assert.ok(close[1].note.includes('#leo/jidobetsu'));
 assert.ok(close[1].note.includes('コピー'));
 assert.ok(close[1].title.includes('実費の支払いリンク'));
 assert.strictEqual(close.length, 2);
-assert.ok(read('index.html').includes('leo.js?v=20261201pay4'));
+assert.ok(read('index.html').includes('leo.js?v=20261201pay5'));
 assert.ok(read('config.js').includes("#leo/check"));
 console.log('leo_month_check_test ok', { fix: res.fix, warn: res.warn, chair: res.chair, kinds });
