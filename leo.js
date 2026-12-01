@@ -1977,7 +1977,8 @@ function leoBuildMonthCheck(pack) {
   };
 
   const planned = []; // {day, child, parent_drop, parent_pick}
-  const yasumi = [];
+  const yasumi = [];      // 欠席（欠席時対応加算）。日誌・実績が要る
+  const yasumiOff = [];   // 型表やカレンダーの「休み」と「キャンセル」。日誌・実績は不要
   const pickEv = []; // {day, child, kind: 迎え|送り, staff}
   (events || []).forEach(e => {
     if (!e || leoCheckHidden(e)) return;
@@ -1986,7 +1987,9 @@ function leoBuildMonthCheck(pack) {
     if (e.kind === '利用' && e.child && !leoCheckLeftPast(left, e.child, day)) {
       planned.push({ day, child: e.child, parent_drop: !!e.parent_drop, parent_pick: !!e.parent_pick });
     } else if (e.kind === '休み' && e.child && !leoCheckLeftPast(left, e.child, day)) {
-      yasumi.push({ day, child: e.child });
+      const abs = typeof leoAbsLabel === 'function' ? leoAbsLabel(e) : '';
+      if (abs === '欠席（欠席時対応加算）') yasumi.push({ day, child: e.child });
+      else yasumiOff.push({ day, child: e.child });  // 型表・カレンダーの休みとキャンセルは日誌・実績を書かない
     } else if (e.kind === '迎え' || e.kind === '送り') {
       leoCheckKids(e).forEach(c => {
         if (c && !leoCheckLeftPast(left, c, day)) pickEv.push({ day, child: c, kind: e.kind, staff: e.staff, parent: e.kind === '迎え' ? !!e.parent_drop : !!e.parent_pick });
@@ -1996,8 +1999,9 @@ function leoBuildMonthCheck(pack) {
 
   const shouldRecord = [];
   const seenPlan = new Set();
+  const isYasumiOff = (child, day) => yasumiOff.some(p => p.day === day && leoCheckSame(p.child, child));
   const addShould = (child, day) => {
-    if (leoCheckClosed(events, day) || leoCheckLeftPast(left, child, day)) return;
+    if (leoCheckClosed(events, day) || leoCheckLeftPast(left, child, day) || isYasumiOff(child, day)) return;
     const k = day + '|' + leoCheckNorm(child);
     if (seenPlan.has(k)) return;
     seenPlan.add(k);
@@ -2164,6 +2168,9 @@ function leoDemoCheckPack(month) {
     { day: d(15), kind: '利用', child: '児童D', start_time: '10:00', end_time: '13:00', source: 'portal' },
     { day: d(16), kind: '利用', child: '児童E', start_time: '14:45', end_time: '17:00', parent_drop: false, parent_pick: false, source: 'portal' },
     { day: d(16), kind: '迎え', child: '児童E', kids: ['児童E'], staff: '', source: 'portal' },
+    { day: d(20), kind: '休み', child: '児童G', title: '児童G　休み', source: 'kata' },
+    { day: d(26), kind: '休み', child: '児童H', title: 'キャンセル', note: '連絡日:2026-11-18\n区分:キャンセル', source: 'portal' },
+    { day: d(26), kind: '利用', child: '児童H', title: 'カレンダーで削除', note: 'カレンダーで削除', source: 'portal' },
   ];
   // 児童C は支給量超過用に11日出席（予定あり）
   for (const n of [2, 3, 5, 6, 9, 10, 11, 13, 17, 18, 19]) ev.push({ day: d(n), kind: '利用', child: '児童C', start_time: '10:00', end_time: '13:00', source: 'portal' });

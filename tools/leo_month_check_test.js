@@ -43,6 +43,7 @@ const kinds = {};
 res.rows.forEach(r => { kinds[r.kind] = (kinds[r.kind] || 0) + 1; });
 assert.ok(res.fix >= 5, 'fix count ' + res.fix);
 assert.strictEqual(kinds.no_record, 1);
+assert.ok(!res.rows.some(r => r.kind === 'no_record' && (r.child === '児童G' || r.child === '児童H')), '休み・キャンセルは要修正に出さない');
 assert.strictEqual(kinds.no_time, 1);
 assert.strictEqual(kinds.no_driver, 1);
 assert.strictEqual(kinds.no_note, 1);
@@ -57,6 +58,6 @@ assert.ok(res.rows.find(r => r.kind === 'no_note').href.includes('#leo/shirushi?
 const close = leoCloseItems('2026-12-01');
 assert.strictEqual(close[0].link, '#leo/check');
 assert.ok(close[0].note.includes('月末チェック'));
-assert.ok(read('index.html').includes('leo.js?v=20261201check1'));
+assert.ok(read('index.html').includes('leo.js?v=20261201check2'));
 assert.ok(read('config.js').includes("#leo/check"));
 console.log('leo_month_check_test ok', { fix: res.fix, warn: res.warn, chair: res.chair, kinds });
