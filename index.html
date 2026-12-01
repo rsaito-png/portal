@@ -270,6 +270,7 @@ html body.ui-app .jd table.jd-days td.jd-note{text-align:left}
 html body.ui-app .jd table.jd-days tr.jd-abs td{background:#fde2e2;color:#1c2833}
 html body.ui-app .jd table.jd-days tr.jd-abs td.jd-hot{color:#c0392b;font-weight:700}
 html body.ui-app .jd table.jd-days a.jd-daylink{color:inherit;text-decoration:underline}
+html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;margin:6px 0}
 @media print{
   html body.ui-app .jd table.jd-days a.jd-daylink{text-decoration:none}
 }
@@ -313,7 +314,7 @@ html body.ui-app .jd table.jd-days a.jd-daylink{color:inherit;text-decoration:un
 <script src="leo_name.js?v=20261028"></script>
 <script src="leo_left.js?v=202610211700"></script>
 <script src="leo_driver.js?v=20261111staff"></script>
-<script src="leo_meal.js?v=20261201msg1"></script>
+<script src="leo_meal.js?v=20261201msg2"></script>
 <script src="assess_lib.js?v=20261030assess"></script>
 <script src="leo.js?v=20261201pay6"></script>
 <script src="kin.js?v=20261117docs2"></script>
@@ -375,7 +376,7 @@ html body.ui-app .jd table.jd-days a.jd-daylink{color:inherit;text-decoration:un
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261201msg1';
+  var BUILD = '20261201msg2';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
