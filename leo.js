@@ -826,6 +826,66 @@ function leoJidoService(child, kinds, nk) {
   const row = (nk || []).find(r => r && leoMealNorm(r.child) === leoMealNorm(child) && r.service);
   return leoCardService(child, kinds, row && row.service);
 }
+function leoKakuninLineText(child, month, url) {
+  const m = +String(month || '').slice(5);
+  const name = String(child || '').replace(/\s/g, '');
+  return `レオです。${name}さんの${m}月分のご利用実績の確認をお願いします。\n\n下のリンクを開いて、内容をご確認ください。\n\n${url}\n\nよろしくお願いします。\nレオ`;
+}
+function jdMatchLink(links, child) {
+  return (links || []).find(l => l && (leoMealNorm(l.child) === leoMealNorm(child) || (typeof sameChildName === 'function' && sameChildName(l.child, child))));
+}
+async function jdConfirmPack(child, month) {
+  const demoUrl = () => (typeof KK_URL === 'function' ? KK_URL('').replace('t=', 'demo=1') : 'kakunin.html?demo=1');
+  if (typeof DEMO !== 'undefined' && DEMO) {
+    const url = demoUrl();
+    return { ok: true, url, text: leoKakuninLineText(child, month, url), status: '見本' };
+  }
+  let links = [];
+  try { links = await sb(`leo_confirm_links?month=eq.${month}&select=token,child,month`) || []; }
+  catch (e) { return { ok: false, err: e.message || String(e) }; }
+  let hit = jdMatchLink(links, child);
+  if (!hit && typeof canManage === 'function' && canManage()) {
+    try {
+      await sb('rpc/leo_confirm_make_links', { method: 'POST', body: JSON.stringify({ p_month: month }) });
+      links = await sb(`leo_confirm_links?month=eq.${month}&select=token,child,month`) || [];
+      hit = jdMatchLink(links, child);
+    } catch (e) { return { ok: false, err: e.message || String(e) }; }
+  }
+  if (!hit) return { ok: false, missing: true };
+  const url = KK_URL(hit.token);
+  let status = '未確認';
+  try {
+    const conf = await sb(`leo_confirmations?token=eq.${encodeURIComponent(hit.token)}&select=confirm,parent_name,submitted_at&order=id.desc&limit=1`) || [];
+    if (conf[0]) status = (conf[0].confirm || '確認済み') + (conf[0].parent_name ? '（' + conf[0].parent_name + '）' : '');
+  } catch (e) {}
+  return { ok: true, url, text: leoKakuninLineText(child, month, url), status, token: hit.token };
+}
+function jdConfirmHtml(pack) {
+  if (!pack || pack.err) {
+    return `<div class="card jd-confirm noprint"><h4>保護者の確認リンク</h4><p class="note">${esc((pack && pack.err) || 'リンクを作れませんでした。')}「保護者の実績・実費の確認」からも作れます。ポータルからは送りません。</p></div>`;
+  }
+  if (pack.missing) {
+    return `<div class="card jd-confirm noprint"><h4>保護者の確認リンク</h4><p class="note">この児童のこの月のリンクはまだありません。日誌に利用が出てから、ここを開き直すか、「保護者の実績・実費の確認」で作ってください。ポータルからは送りません。</p></div>`;
+  }
+  return `<div class="card jd-confirm noprint"><h4>保護者の確認リンク</h4>
+    <p class="note">公式LINEにコピーして送ってください。ポータルからは送りません。</p>
+    <p>状態：${esc(pack.status || '未確認')}</p>
+    <p><a href="${esc(pack.url)}" target="_blank" rel="noopener">保護者の画面を開く</a>
+    <button type="button" style="width:auto" onclick="jdCopyConfirm('url', this)">リンクだけコピー</button>
+    <button type="button" style="width:auto" onclick="jdCopyConfirm('text', this)">文面をコピー</button></p>
+    <textarea id="jd_kk_text" rows="8" readonly style="width:100%;max-width:40em">${esc(pack.text)}</textarea>
+  </div>`;
+}
+function jdCopyConfirm(what, b) {
+  const ta = document.getElementById('jd_kk_text');
+  const text = ta ? ta.value : '';
+  const url = (text.match(/https?:\/\/\S+/) || [''])[0];
+  const v = what === 'url' ? url : text;
+  if (!v) return;
+  const ok = () => { if (b) b.textContent = 'コピーしました'; };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(ok, () => prompt('コピーしてください', v));
+  else prompt('コピーしてください', v);
+}
 LEO_VIEWS.jidobetsu = async function () {
   const demoPack = DEMO ? leoJidoDemo(JD_MONTH) : null;
   const pack = await leoLoadJissekiMonth(JD_MONTH, demoPack);
@@ -858,10 +918,17 @@ LEO_VIEWS.jidobetsu = async function () {
       return { pick: t.pick || '', drop: t.drop || '' };
     },
   }) : null;
-  return leoJidoHtml({
+  const html = leoJidoHtml({
     month: JD_MONTH, child: JD_CHILD, names, sheet, missing: pack.missing, jippiMissing,
     service: JD_CHILD ? leoJidoService(JD_CHILD, kinds, pack.nk) : '',
+    dayLink: day => '#leo/nikki?day=' + encodeURIComponent(day),
   });
+  const hint = '<p class="note jd-staff noprint">日付を押すと、その日の日誌が開きます。開始・終了や食事は日誌で直せます。</p>';
+  if (!JD_CHILD) return html + hint;
+  let packLink;
+  try { packLink = await jdConfirmPack(JD_CHILD, JD_MONTH); }
+  catch (e) { packLink = { err: e.message || String(e) }; }
+  return html + hint + jdConfirmHtml(packLink);
 };
 
 // 保護者の実績・実費の確認：児童ごとのリンクを作ってコピー → 公式LINEで送る。確認済みかを一覧で見る
@@ -1095,8 +1162,8 @@ function leoCloseItems(tday, manualUrl) {
   const mm = +ym.slice(5, 7);
   const base = manualUrl ? `手順書：${manualUrl}　終わったら「済」を押してください。` : '終わったら「済」を押してください。';
   return [
-    { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/check', due: leoCloseDue(tday, 3), note: base + '　「月末チェック」を開き、出た行を直します。要修正が0件になったら「済」です。' },
-    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認を保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　確認の一覧は #leo/jissekihyo も見る。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/check', due: leoCloseDue(tday, 3), note: base + '　自分の実績記録の表（#leo/jidobetsu）を仕上げたら、「月末チェック」を開いて要修正が0件か見ます。0件なら「済」です。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認を保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　確認の一覧は #leo/kakunin。児童別の実績記録（#leo/jidobetsu）の一番下からも、確認リンクと文面をコピーできます。公式LINEで送ります。ポータルからは送りません。' },
     { kind: 'close', key: 'leo:close:' + ym + ':jippi', title: mm + '月分の実費を請求する（Squareのリンクと公式LINE）', link: '#leo/jippi', due: leoCloseDue(tday, 10), note: base + '　利用料を入れてリンクを作り、文面を公式LINEで送る。入金は「この月の入金を取り込む」。' },
   ];
 }
@@ -1246,6 +1313,22 @@ function leoCheckFromHash() {
   const q = leoHashQuery();
   const mo = (q.get('month') || '').trim();
   if (mo && /^\d{4}-\d{2}$/.test(mo)) { CHECK_MONTH = mo; leoStripHashQuery('leo/check'); }
+}
+function leoNikkiFromHash() {
+  const q = leoHashQuery();
+  const day = (q.get('day') || '').trim();
+  if (day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    NK_DAY = (typeof today === 'function' && day === today()) ? null : day;
+    leoStripHashQuery('leo/nikki');
+  }
+}
+function leoJidoFromHash() {
+  const q = leoHashQuery();
+  const child = (q.get('child') || '').trim();
+  const mo = (q.get('month') || '').trim();
+  if (mo && /^\d{4}-\d{2}$/.test(mo)) JD_MONTH = mo;
+  if (child) { JD_CHILD = child; JD_TOUCHED = true; }
+  if (child || mo) leoStripHashQuery('leo/jidobetsu');
 }
 function leoFocusShirushi() {
   const f = window.LEO_SHIRUSHI_FOCUS;
@@ -1838,6 +1921,8 @@ async function renderLeoView(name) {
     if (name === 'diary') leoDiaryFromHash();
     if (name === 'shirushi') leoShirushiFromHash();
     if (name === 'check') leoCheckFromHash();
+    if (name === 'nikki') leoNikkiFromHash();
+    if (name === 'jidobetsu') leoJidoFromHash();
     const planEdit = name === 'plan' ? leoPlanEditFromHash() : '';
     $('view').innerHTML = `<button class="back" onclick="location.hash='leo'">← レオへ</button>` + await LEO_VIEWS[name]();
     if (name === 'shirushi') leoFocusShirushi();
@@ -2011,7 +2096,7 @@ function leoBuildMonthCheck(pack) {
   yasumi.forEach(p => addShould(p.child, p.day));
   shouldRecord.forEach(p => {
     if (!hasRec(p.child, p.day)) {
-      push('要修正', 'no_record', p.day, p.child, '予定があるのに、日誌も実績もありません', '#leo/diary?day=' + encodeURIComponent(p.day), '日誌を開く');
+      push('注意', 'no_record', p.day, p.child, 'カレンダーには予定がありますが、日誌も実績もありません（カレンダーの消し忘れのことがあります）', '#leo/diary?day=' + encodeURIComponent(p.day), '日誌を開く');
     }
   });
 
@@ -2037,7 +2122,7 @@ function leoBuildMonthCheck(pack) {
     if (!t.attend) return;
     if (!t.start || !t.end) {
       push('要修正', 'no_time', p.day, p.child, '出席なのに、開始または終了が空です',
-        '#leo/jisseki?child=' + encodeURIComponent(p.child) + '&day=' + encodeURIComponent(p.day), '実績を開く');
+        '#leo/nikki?day=' + encodeURIComponent(p.day), '日誌を開く');
     }
   });
 
@@ -2095,7 +2180,7 @@ function leoBuildMonthCheck(pack) {
     const use = o ? o.use.size : 0;
     if (use > Number(k.contract_days)) {
       push('注意', 'over_days', '', k.name, '利用が' + use + '日で、支給量（' + k.contract_days + '日）を超えています',
-        '#leo/jisseki?child=' + encodeURIComponent(k.name), '日数を見る');
+        '#leo/jidobetsu?child=' + encodeURIComponent(k.name) + (month ? '&month=' + encodeURIComponent(month) : ''), '日数を見る');
     }
   });
 
@@ -2108,7 +2193,7 @@ function leoBuildMonthCheck(pack) {
     const hasPlan = planned.some(x => x.day === p.day && leoCheckSame(x.child, p.child));
     if (!hasPlan) {
       push('注意', 'unplanned', p.day, p.child, '予定にない実績があります（飛び入りのことがあります）',
-        '#leo/jisseki?child=' + encodeURIComponent(p.child) + '&day=' + encodeURIComponent(p.day), '実績を開く');
+        '#leo/jidobetsu?child=' + encodeURIComponent(p.child) + (p.day ? '&month=' + encodeURIComponent(p.day.slice(0, 7)) : ''), '表を見る');
     }
   });
 

@@ -134,6 +134,9 @@ assert.ok(!absRow.includes(':'), '欠席の行に時刻を出さない');
 assert.ok(!absRow.includes('○') && !absRow.includes('送迎'), '欠席の行に送迎を出さない');
 assert.ok(!html.includes('kakunin'));
 assert.ok(!html.includes('leo_confirm'));
+const htmlFix = M.leoJidoHtml({ month, child: '児童C', names: ['児童C'], service: '児童発達支援', sheet, dayLink: day => '#leo/nikki?day=' + day });
+assert.ok(htmlFix.includes('class="jd-daylink"') && htmlFix.includes('#leo/nikki?day=' + month + '-'));
+assert.ok(!html.includes('jd-daylink'), '日付リンクは指定したときだけ');
 const htmlA = M.leoJidoHtml({ month, child: '児童A', names: ['児童A', '児童C'], service: '放課後等デイサービス', sheet: sheetA });
 assert.ok(htmlA.includes('1,450円'));
 assert.ok(htmlA.includes('放課後等デイサービス'));
@@ -176,7 +179,7 @@ const zeroJippi = M.leoJidoBetsu('児童C', month, jisseki, nikki, meals, {
 assert.strictEqual(zeroJippi.lunch, 0);
 assert.strictEqual(zeroJippi.snack, 0);
 
-const view = between(leo, 'LEO_VIEWS.jidobetsu', '// 保護者の実績・実費の確認');
+const view = between(leo, 'function leoKakuninLineText', '// 保護者の実績・実費の確認');
 assert.ok(view.includes('leoLoadJissekiMonth'), '実績記録と同じ読み込み');
 assert.ok(view.includes('leoJidoBetsu'));
 assert.ok(view.includes('filingTripDrivers'));
@@ -184,8 +187,10 @@ assert.ok(view.includes('leo_jippi?ym='), '利用者負担は実費請求の金�
 assert.ok(view.includes('leo_jippi_day?ym='), 'お昼代・おやつ代は実費の日別');
 assert.ok(view.includes('jippiDays'), '実費の日別を児童別表示へ渡す');
 assert.ok(!view.includes("status === '出席'"), '日数を画面側で数え直さない');
-assert.ok(!view.includes('kakunin.html'));
-assert.ok(!view.includes('leo_confirm'));
+assert.ok(view.includes('jdConfirmPack') && view.includes('rpc/leo_confirm_make_links'), '確認リンクを既存RPCで作る');
+assert.ok(view.includes('公式LINEにコピーして送ってください。ポータルからは送りません。'));
+assert.ok(view.includes("dayLink: day => '#leo/nikki?day='"));
+assert.ok(view.includes('jdCopyConfirm'));
 assert.ok(between(leo, 'async jisseki()', '// 保護者の実績・実費の確認').includes('leoLoadJissekiMonth'));
 assert.ok(between(leo, 'async jisseki()', 'LEO_VIEWS.kakunin').includes('rpc/leo_record_span'));
 assert.ok(leo.includes('href="#leo/jidobetsu"') && leo.includes('onclick="jdFromJisseki()"'), '実績記録に入口');
@@ -205,10 +210,10 @@ assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホー�
 assert.ok(office.who[0][1].indexOf('サービス提供実績記録') < office.who[0][1].indexOf('受給者証の入力（保護者から）'));
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
-assert.ok(read('index.html').includes('leo.js?v=20261130wait7'));
-assert.ok(read('index.html').includes('leo_meal.js?v=20261130adjust'));
+assert.ok(read('index.html').includes('leo.js?v=20261201jd1'));
+assert.ok(read('index.html').includes('leo_meal.js?v=20261201jd1'));
 assert.ok(read('index.html').includes('pc-scale.js?v=20261128eye'));
-assert.ok(read('index.html').includes('config.js?v=202611171800'));
+assert.ok(read('index.html').includes('config.js?v=20261201jd1'));
 assert.ok(leo.includes('>サービス提供実績記録</a>'), '実績記録の画面の上に入口');
 
 console.log('leo_jidobetsu_test: ok');

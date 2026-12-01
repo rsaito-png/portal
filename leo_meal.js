@@ -274,12 +274,18 @@
     const attrs = sheet
       ? ` data-use="${sheet.use}" data-abs="${sheet.abs}" data-pick="${sheet.pick}" data-drop="${sheet.drop}" data-lunch="${sheet.lunch}" data-snack="${sheet.snack}" data-burden="${sheet.burden}" data-total="${sheet.total}"`
       : '';
+    const dayCell = (d, cls) => {
+      const label = esc(leoJidoMd(d.day));
+      const href = typeof v.dayLink === 'function' ? v.dayLink(d.day) : '';
+      if (!href) return `<td${cls ? ' class="' + cls + '"' : ''}>${label}</td>`;
+      return `<td${cls ? ' class="' + cls + '"' : ''}><a class="jd-daylink" href="${esc(href)}">${label}</a></td>`;
+    };
     const rows = sheet ? sheet.days.map(d => {
       if (d.absent) {
-        return `<tr class="jd-abs"><td class="jd-hot">${esc(leoJidoMd(d.day))}</td><td class="jd-hot">${esc(d.dow)}</td><td class="jd-hot">欠席</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+        return `<tr class="jd-abs">${dayCell(d, 'jd-hot')}<td class="jd-hot">${esc(d.dow)}</td><td class="jd-hot">欠席</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
       }
       const yenCell = n => n ? yen(n) : '';
-      return `<tr><td>${esc(leoJidoMd(d.day))}</td><td>${esc(d.dow)}</td><td>${esc(d.status || '')}</td><td>${esc(d.start)}</td><td>${esc(d.end)}</td><td>${d.pick ? '○' : ''}</td><td>${d.drop ? '○' : ''}</td><td>${yenCell(d.lunch)}</td><td>${yenCell(d.snack)}</td><td class="jd-note">${esc(d.note)}</td></tr>`;
+      return `<tr>${dayCell(d)}<td>${esc(d.dow)}</td><td>${esc(d.status || '')}</td><td>${esc(d.start)}</td><td>${esc(d.end)}</td><td>${d.pick ? '○' : ''}</td><td>${d.drop ? '○' : ''}</td><td>${yenCell(d.lunch)}</td><td>${yenCell(d.snack)}</td><td class="jd-note">${esc(d.note)}</td></tr>`;
     }).join('') : '';
     const table = sheet ? `<div class="jd-scroll"><table class="jd-days"><colgroup><col class="c-date"><col class="c-wd"><col class="c-st"><col class="c-tm"><col class="c-tm"><col class="c-go"><col class="c-go"><col class="c-yen"><col class="c-yen"><col class="c-note"></colgroup><thead><tr><th>日付</th><th>曜日</th><th>状況</th><th>開始</th><th>終了</th><th>送迎（行き）</th><th>送迎（帰り）</th><th>お昼代</th><th>おやつ代</th><th>備考</th></tr></thead><tbody>${rows || '<tr><td colspan="10">この月の記録はまだありません</td></tr>'}</tbody></table></div>` : '';
     return `<div class="jd">${tools}<div class="jd-sheet"${attrs}>
