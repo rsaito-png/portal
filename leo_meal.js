@@ -296,7 +296,7 @@
       ${v.jippiMissing ? '<p class="jd-miss">実費の記録を一部読めません。お昼代・おやつ代は、読めた分だけです。</p>' : (v.missing ? '<p class="jd-miss">食事の記録を一部読めません。備考は、読めた分だけです。</p>' : '')}
       ${table}
     </div>${sheet ? '' : '<p class="note noprint">お子さまを選ぶと、その子の月の実績が上の表に出ます。</p>'}
-    <p class="note jd-staff noprint">職員の確認用です。この画面から保護者へは送りません。</p></div>`;
+    <p class="note jd-staff noprint">上の表は職員の確認用です。保護者へは、下の「保護者へ送る」のコピーから送ります。</p></div>`;
   }
   const api = {
     leoMealNorm, leoClip, leoMealFlag, leoMealPrefill, leoSnackYenValue, leoDayLogBody, leoMealBody,
