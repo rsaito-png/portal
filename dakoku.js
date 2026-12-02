@@ -18,11 +18,12 @@ let DK_LOC_SEQ = 0;
 .dk .monnav b{color:#fffef8;font-size:18px}
 .dk .mon{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:6px}
 .dk table.dkm{width:100%;min-width:280px;border-collapse:collapse;font-size:14px;background:#fffef8;color:#1c140c}
-.dk table.dkm th,.dk table.dkm td{border:2px solid #1a120c;padding:7px 5px;text-align:center;white-space:nowrap}
+.dk table.dkm th,.dk table.dkm td{border:2px solid #1a120c;padding:7px 5px;text-align:center;white-space:nowrap;vertical-align:middle}
 .dk table.dkm th{background:#ead9b4}
 .dk table.dkm .miss{background:#fde8e8;font-weight:700}
+.dk table.dkm tr.miss td{white-space:normal;overflow-wrap:anywhere}
 .dk table.dkm .proxy{display:inline-block;margin-left:4px;font-size:12px;background:#fff6d6;border:2px solid #1a120c;padding:0 4px}
-.dk table.dkm .reqb{display:inline-block;margin-left:4px;font-size:12px;padding:1px 6px;border:2px solid #1a120c;background:#fff4dc;color:#1c140c;box-shadow:2px 2px 0 #1a120c}
+html body .dk table.dkm button.reqb,html body.ui-app main .dk table.dkm button.reqb,html.th-planet body.ui-app main .dk table.dkm button.reqb,html.th-yamen body.portal main .dk table.dkm button.reqb,.dk table.dkm .reqb{display:block;width:auto!important;max-width:100%;min-width:0!important;min-height:0!important;height:auto!important;margin:6px auto 0!important;padding:4px 8px!important;font-size:12px!important;line-height:1.3!important;white-space:normal;background:#fff4dc!important;color:#1c140c!important;border:2px solid #1a120c!important;border-radius:0!important;box-shadow:2px 2px 0 #1a120c!important;background-image:none!important}
 .dk .req label{display:block;margin:8px 0 2px;color:inherit;font-weight:700}.dk .req .rqh{color:inherit;opacity:.85;font-size:15px;margin:8px 0 4px}.dk .req input,.dk .req textarea{font-size:18px;width:100%;box-sizing:border-box;padding:10px;border:3px solid #1a120c;border-radius:0;background:#fffef8;color:#1c140c}
 .dk .req textarea{min-height:70px}.dk .req .send{margin-top:10px}.dk .req .open{background:#fff4dc;color:#1c140c;border:3px solid #1a120c;box-shadow:3px 3px 0 #1a120c}
 .dk .rq{border:2px solid #1a120c;background:#fffef8;color:#1c140c;padding:8px;margin:6px 0;font-size:15px;line-height:1.5}.dk .rq .st{display:inline-block;font-size:12px;border:2px solid #1a120c;padding:0 4px;margin-left:4px}
@@ -434,6 +435,13 @@ async function dkPunch(kind) {
   if (v.mode === 'unregistered' || v.mode === 'noemail') { DK.msg = v.mode === 'unregistered' ? 'ログイン用メールが名簿に未登録です。管理者へ連絡してください。' : 'ログインし直してください。'; DK.bad = true; dkPaint(); return; }
   if (!v.staff) { DK.msg = '職員を特定できません'; DK.bad = true; dkPaint(); return; }
   if (!v.judge.ok) { DK.msg = v.judge.reason || '打刻できません / Não é possível registrar'; DK.bad = true; dkPaint(); return; }
+  const dup = Dakoku.recentSameKind(DK.monthRows, kind);
+  if (dup) {
+    DK.msg = 'さっきの' + kind + 'が記録されています（' + dup.hm + '）。同じ打刻は重ねて記録しません。 / Já registrado (' + dup.hm + ').';
+    DK.bad = false;
+    dkPaint();
+    return;
+  }
   if (DK.sess.demo) {
     const at = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Tokyo' }).replace('T', ' ');
     DK.recent.unshift({ at: at, kind: kind, office: v.office.name, lunch: DK.lunch ? 'はい' : 'いいえ' });

@@ -94,7 +94,7 @@ ok(sql.includes('dakoku_bootstrap') && sql.includes('dakoku_punch') && sql.inclu
 ok(sql.includes('dakoku_month') && sql.includes('自分の打刻だけ見られます'), 'sql month rpc + recent lock');
 ok(!sql.includes('dakoku_ingest_gas'), 'sql has no gas ingest');
 ok(sql.includes("'金斗雲', 'KINTOUN', null, null, null"), 'kintoun seeded without GPS');
-ok(index.includes('portalBuild') && index.includes('dakoku.js?v=20261119desc') && index.includes('dakoku-lib.js?v=20261110req') && index.includes('Cache-Control'), 'index cache-bust');
+ok(index.includes('portalBuild') && index.includes('dakoku.js?v=20261202dup1') && index.includes('dakoku-lib.js?v=20261202dup1') && index.includes('Cache-Control'), 'index cache-bust');
 ok(index.includes("sub === 'approve'") && index.includes('renderDakokuApprove'), 'index routes #dakoku/approve');
 
 ok(Dakoku.currentMonthJst(new Date('2026-11-09T06:00:00Z')) === '2026-11', 'currentMonthJst');
@@ -117,6 +117,35 @@ eq(Dakoku.formatHours(137), '2時間17分', 'formatHours');
 ok(Dakoku.parseJst('2026-11-09 9:14:14') && Dakoku.parseJst('2026-11-09 9:14:14').hm === '09:14', 'parseJst pads hour');
 const missIn = Dakoku.pairMonth([{ at: '2026-11-01 18:00:00', kind: '退勤' }]);
 eq(missIn.pairs[0].missing, '出勤なし', 'missing in');
+
+// 数分以内の同じ種別の連続打刻は二重押しとして1行にまとめる
+const dupOut = Dakoku.pairMonth([
+  { at: '2026-12-02 09:13:16', kind: '出勤' },
+  { at: '2026-12-02 19:59:28', kind: '退勤' },
+  { at: '2026-12-02 19:59:59', kind: '退勤' },
+]);
+eq(dupOut.pairs.length, 1, 'dup out pair count');
+eq(dupOut.pairs[0], { day: '2026-12-02', inAt: '09:13', outAt: '19:59', minutes: 646, proxy: false, req: false, inReq: false, outReq: false, missing: null }, 'dup out hidden');
+eq(dupOut.totalMinutes, 646, 'dup out total');
+const dupIn = Dakoku.pairMonth([
+  { at: '2026-11-25 15:56:26', kind: '出勤' },
+  { at: '2026-11-25 15:56:35', kind: '出勤' },
+  { at: '2026-11-25 18:00:00', kind: '退勤' },
+]);
+eq(dupIn.pairs.length, 1, 'dup in pair count');
+eq(dupIn.pairs[0].inAt, '15:56', 'dup in keeps first');
+eq(dupIn.pairs[0].missing, null, 'dup in not missing');
+const lateOut = Dakoku.pairMonth([
+  { at: '2026-12-02 09:13:16', kind: '出勤' },
+  { at: '2026-12-02 12:00:00', kind: '退勤' },
+  { at: '2026-12-02 16:00:00', kind: '退勤' },
+]);
+eq(lateOut.pairs.length, 2, 'late second out kept');
+eq(lateOut.pairs[1].missing, '出勤なし', 'late second out is missing in');
+const nowDup = new Date('2026-12-02T11:00:20Z'); // JST 20:00
+ok(Dakoku.recentSameKind([{ at: '2026-12-02 19:59:28', kind: '退勤' }], '退勤', nowDup) && Dakoku.recentSameKind([{ at: '2026-12-02 19:59:28', kind: '退勤' }], '退勤', nowDup).hm === '19:59', 'recentSameKind hits');
+ok(!Dakoku.recentSameKind([{ at: '2026-12-02 19:59:28', kind: '退勤' }], '出勤', nowDup), 'recentSameKind other kind');
+ok(!Dakoku.recentSameKind([{ at: '2026-12-02 12:00:00', kind: '退勤' }], '退勤', nowDup), 'recentSameKind old punch');
 
 // 打刻忘れ申告
 ok(Dakoku.isRequestMemo('本人申告（打刻漏れ）／齊藤連承認：押し忘れ') && !Dakoku.isRequestMemo('管理者記録（打刻漏れ）') && !Dakoku.isProxyMemo('本人申告（打刻漏れ）'), 'request memo');
@@ -141,6 +170,8 @@ ok(Dakoku.canRequestDay('2026-11-01', NOW) && !Dakoku.canRequestDay('2026-11-11'
 ok(Dakoku.reqStatusLabel('pending').indexOf('承認待ち') === 0 && Dakoku.reqStatusLabel('rejected').indexOf('却下') === 0, 'status labels');
 ok(ui.includes('rpc/dakoku_request_submit') && ui.includes('rpc/dakoku_request_list') && ui.includes('rpc/dakoku_request_decide'), 'ui request RPCs');
 ok(ui.includes('打刻忘れを申告') && ui.includes('Informar registro esquecido') && ui.includes('req-fill') && ui.includes('申告 / Declarado'), 'ui request form + prefill + label');
+ok(ui.includes('tr.miss td') && ui.includes('button.reqb') && ui.includes('width:auto!important') && ui.includes('recentSameKind'), 'ui compact req button + dup guard');
+
 ok(ui.includes('dkReqAdminHtml') && ui.includes('承認') && ui.includes('却下'), 'ui admin approve/reject');
 ok(ui.includes('function renderDakokuApprove') && ui.includes('function dkPaintApprove') && ui.includes('dkIsApprovePage'), 'approve-only screen');
 const ap = (ui.match(/function dkPaintApprove\([\s\S]*?\nasync function renderDakokuApprove/) || [])[0] || '';

@@ -130,6 +130,23 @@
     if (!m) return null;
     return { day: m[1], hm: String(m[2]).padStart(2,'0') + ':' + m[3], minutes: (+m[2]) * 60 + (+m[3]) };
   }
+  const DUP_MINUTES = 3;
+  function isNearDuplicate(a, b) {
+    return !!(a && b && a.kind === b.kind && Number.isFinite(a.minutes) && Number.isFinite(b.minutes) && Math.abs(a.minutes - b.minutes) <= DUP_MINUTES);
+  }
+  // いまから数分以内に同じ種別の打刻があるか（二重押し防止用）
+  function recentSameKind(rows, kind, now) {
+    const day = todayJst(now);
+    const hm = nowHmJst(now);
+    const minutes = (+hm.slice(0, 2)) * 60 + (+hm.slice(3, 5));
+    let hit = null;
+    (rows || []).forEach(r => {
+      if (r.kind !== kind) return;
+      const p = parseJst(r.at);
+      if (p && p.day === day && Math.abs(p.minutes - minutes) <= DUP_MINUTES) hit = { at: r.at, kind: r.kind, hm: p.hm };
+    });
+    return hit;
+  }
   // 月の打刻を日ごとに出勤→退勤で組む。複数シフト可。未対応は missing。
   function pairMonth(rows) {
     const byDay = {};
@@ -144,7 +161,11 @@
     Object.keys(byDay).sort().forEach(day => {
       const list = byDay[day].slice().sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
       let open = null;
+      let last = null;
       list.forEach(ev => {
+        // 数分以内の同じ種別の連続打刻は二重押しとみなす（2行目の「出勤なし」を出さない）
+        if (last && isNearDuplicate(last, ev)) return;
+        last = ev;
         if (ev.kind === '出勤') {
           if (open) pairs.push({ day: day, inAt: open.hm, outAt: null, minutes: null, proxy: !!open.proxy, req: !!open.req, inReq: !!open.req, outReq: false, missing: '退勤なし' });
           open = ev;
@@ -242,7 +263,7 @@
   const sample = () => JSON.parse(JSON.stringify(SAMPLE));
 
   const api = {
-    R, KINDS, on, num, meters, officeView, staffView, visibleOffices, staffFor, staffByEmail, officesForEmail, resolveStaff, gpsRequired, judge, kindOk, isProxyMemo, isRequestMemo, parseJst, pairMonth, formatHours, shiftMonth, currentMonthJst, todayJst, nowHmJst, addDays, checkRequest, canRequestDay, reqStatusLabel, REQ_MAX_DAYS, sample,
+    R, KINDS, on, num, meters, officeView, staffView, visibleOffices, staffFor, staffByEmail, officesForEmail, resolveStaff, gpsRequired, judge, kindOk, isProxyMemo, isRequestMemo, parseJst, pairMonth, formatHours, shiftMonth, currentMonthJst, todayJst, nowHmJst, addDays, checkRequest, canRequestDay, reqStatusLabel, REQ_MAX_DAYS, DUP_MINUTES, isNearDuplicate, recentSameKind, sample,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Dakoku = api;
