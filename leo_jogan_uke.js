@@ -339,8 +339,12 @@
     try {
       const ms = await sb('leo_jogan_master?side=eq.レオが管理&active=eq.true&order=sort_no');
       const by = {}; ms.forEach(m => (by[m.partner_name] = by[m.partner_name] || { email: m.partner_email, kids: [] }).kids.push(m.child));
-      const names = Object.keys(by).filter(n => !D.offices.some(o => o.name === n));
-      if (!names.length) return alert('取り込む事業所はありません（同じ名前の事業所はもうあります）。');
+      // 名前が同じ事業所があるか、児童がもう全員どこかの事業所につながっていれば取り込まない
+      // （台帳は児童1人に相手先1つなので、分けた事業所・足した事業所を取り込みで元に戻さないため）
+      const cp0 = x => String(x || '').replace(/[\s　]/g, ''), real = new Set(D.offices.filter(o => !o.is_test).map(o => o.id));
+      const linked = k => D.ocs.some(c => c.active && real.has(c.office_id) && cp0(c.child) === cp0(k));
+      const names = Object.keys(by).filter(n => !D.offices.some(o => o.name === n) && !by[n].kids.every(linked));
+      if (!names.length) return alert('取り込む事業所はありません（同じ名前の事業所があるか、児童はもうどこかの事業所につながっています）。');
       if (!confirm(`次の${names.length}事業所を取り込みます（事業所番号は空のまま。先方の書類を見て入れてください）：\n${names.join('\n')}`)) return;
       for (const n of names) {
         const r = await sb('leo_jg_office', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ name: n, contact_email: by[n].email || null, sort_no: D.offices.length + 1 }) });
