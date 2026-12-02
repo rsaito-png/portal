@@ -4,7 +4,7 @@
 // 表と関数は supabase/leo_jogan_uke.sql。計算は jogan_uke_lib.js（JGU）。
 (function () {
   if (typeof LEO_VIEWS === 'undefined') return;
-  const S = { ym: '', open: {}, leoAuto: {}, msg: '' };
+  const S = { ym: '', open: {}, leoAuto: {}, leoHow: {}, msg: '' };
   const D = {};
   const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
   function defYm() { const t = today(); return +t.slice(8, 10) >= 25 ? t.slice(0, 7) : ymAdd(t.slice(0, 7), -1); }
@@ -182,13 +182,13 @@
       const vers = D.results.filter(r => r.child === gr.child && r.is_test === gr.test);
       return `<div class="gd"><b>${esc(gr.child)}</b>${gr.test ? ' <span class="test">見本</span>' : ''}　${last4(ci.jno)}　上限月額 ${ci.cap != null ? JGU.yen(ci.cap) + '円' : '—'}${ci.mushouka ? '　<span class="tag t-w">無償化</span>' : ''}
         <p style="margin:6px 0">レオの総費用額（円）：<input id="jgu_leo_${i}" inputmode="numeric" value="${lv === '' ? '' : esc(String(lv))}" style="width:9em;text-align:right" onchange="jguLeo(${i},this.value)">
-          <small class="note">${auto != null && String(lv) === String(auto) ? '請求CSVと同じ計算（当月の日誌・実績）で出した値です。確かめてから確定してください。' : '手で入れた値です。'}</small></p>
+          <small class="note">${auto != null && String(lv) === String(auto) ? esc(S.leoHow[key] || '') + 'で出した値です。確かめてから確定してください。' : '手で入れた値です。'}</small></p>
         ${problems.length ? `<p class="note" style="color:#b23a2a">まだ確定できません：${problems.map(esc).join('／')}</p>` : ''}${prev}
         ${vers.length ? `<p class="note">確定した版：${vers.map(r => `<button class="jl" onclick="jguSheet(${r.id})">第${r.version}版（${fmtAt(r.created_at)}・結果${r.result_kind}）</button>`).join(' ')}${vers.length > 1 ? ` <button class="jl" onclick="jguCmpRes('${esc(gr.child)}',${gr.test})">前の版と比べる</button>` : ''}</p>` : ''}
         <div id="jgu_rc_${i}"></div></div>`;
     }).join('');
     return `<p class="note">届いた総費用額とレオの当月の総費用額から、管理結果（1〜3）と各事業所の管理後の負担額を出します。負担額＝1割（切り捨て）と上限月額の小さいほう。無償化の子は0円。確定すると版として残り、先方のリンクの画面にも結果と結果票が出ます。</p>
-      <p><button class="jl" onclick="jguLeoAuto()">レオの総費用額を請求CSVと同じ計算で出す（実在の児童のみ）</button></p>${rows}`;
+      <p><button class="jl" onclick="jguLeoAuto()">レオの総費用額を当月の日誌・実績から出す（11月分からは共生型・処遇改善Ⅲ込み。実在の児童のみ）</button></p>${rows}`;
   }
   window.jguLeo = function (i, v) { const gr = resultGroups()[i]; S.open[(gr.test ? 't|' : 'r|') + gr.child] = v; renderLeoView('jogan_uke'); };
   window.jguLeoAuto = async function () {
@@ -201,11 +201,21 @@
       all.forEach(k => K[k.name] = { ...k, contract_start: (k.contract_start || '').replace(/-/g, ''), first_date: (k.first_date || '').replace(/-/g, '') });
       const recs = nikki.map(n => { const f = F[n.day + n.child] || {}; return { day: n.day, child: n.child, status: n.kind === '欠席' ? '欠席' : '出席', start: n.start_time, end: n.end_time,
         pick: isTrip(n.pick_driver), drop: isTrip(n.drop_driver), holiday: f.holiday, absent_support: f.absent_support, kosodate: f.kosodate }; });
-      const r = LeoBilling.build(S.ym.replace('-', ''), JGU.LEO_NO, K, recs, []);
-      let n = 0;
-      resultGroups().filter(g => !g.test).forEach(g => { const b = r.bills.find(x => x.name === g.child); const key = 'r|' + g.child;
-        if (b) { S.leoAuto[key] = b.cost; delete S.open[key]; n++; } });
-      S.msg = `請求CSVと同じ計算で、${n}人分のレオの総費用額を出しました。${r.warn && r.warn.length ? '注意：' + r.warn.map(esc).join('／') : ''}日誌・実績に無い子は空のままです（手で入れてください）。`;
+      let n = 0; const warns = [];
+      if (S.ym >= JGU.KYOSEI_FROM) {
+        // 2026年11月から共生型＋処遇改善Ⅲ（jogan_uke_lib.js leoCostKyosei）
+        resultGroups().filter(g => !g.test).forEach(g => { const key = 'r|' + g.child, mine = recs.filter(x => x.child === g.child);
+          if (!mine.length) return;
+          const c = JGU.leoCostKyosei(K[g.child], mine);
+          c.warn.forEach(w => warns.push(g.child + '：' + w));
+          if (c.cost != null) { S.leoAuto[key] = c.cost; S.leoHow[key] = `共生型・処遇改善Ⅲ込み（所定${c.sub.toLocaleString()}＋処遇改善Ⅲ${c.shogu.toLocaleString()}＝${c.units.toLocaleString()}単位）`; delete S.open[key]; n++; } });
+      } else {
+        const r = LeoBilling.build(S.ym.replace('-', ''), JGU.LEO_NO, K, recs, []);
+        (r.warn || []).forEach(w => warns.push(w));
+        resultGroups().filter(g => !g.test).forEach(g => { const b = r.bills.find(x => x.name === g.child); const key = 'r|' + g.child;
+          if (b) { S.leoAuto[key] = b.cost; S.leoHow[key] = '請求CSVと同じ計算'; delete S.open[key]; n++; } });
+      }
+      S.msg = `当月の日誌・実績から、${n}人分のレオの総費用額を出しました（まだ確定していません）。${warns.length ? '注意：' + warns.map(esc).join('／') + '。' : ''}日誌・実績に無い子は空のままです（手で入れてください）。`;
       renderLeoView('jogan_uke');
     } catch (e) { alert('計算できませんでした：' + e.message); }
   };
@@ -234,7 +244,7 @@
   };
 
   // ===== リンク =====
-  window.jguShift = d => { S.ym = ymAdd(S.ym, d); S.msg = ''; S.open = {}; S.leoAuto = {}; renderLeoView('jogan_uke'); };
+  window.jguShift = d => { S.ym = ymAdd(S.ym, d); S.msg = ''; S.open = {}; S.leoAuto = {}; S.leoHow = {}; renderLeoView('jogan_uke'); };
   window.jguIssueAll = async function () {
     const [, m] = S.ym.split('-').map(Number);
     if (!confirm(`${m}月分のリンクを、全事業所（見本を除く）まとめて発行します。すでにあるリンクは作り直しになり、前のリンクは使えなくなります。よいですか？`)) return;

@@ -66,6 +66,37 @@
     const body = `${officeName}\n${contactName ? contactName + '様' : 'ご担当者様'}\n\n平素より大変お世話になっております。\nレオの齊藤です。\n\n${e.m}月分の上限額管理のため、総費用額のご入力をお願いします。\n下のリンクを開き、貴事業所の事業所番号を入れると入力画面が出ます。\n受給者証番号はこちらで入れてあります。総費用額とご担当者の連絡先だけお願いします。\n\n入力用リンク：${url}\nご入力の締切：${md(deadline)}\nリンクの期限：${md(lastDay(expiresAt))}\n\n管理結果と結果票も、同じリンクから受け取れます。\nご不明な点は ${LEO_CONTACT} までご連絡ください。\n\nどうぞよろしくお願いいたします。\n\n${ORG}\nレオ（事業所番号 ${LEO_NO}）\n齊藤 連\n${LEO_CONTACT}`;
     return { to: email || '', subject, body };
   }
+
+  // ===== レオ自身の総費用額（2026年11月〜 共生型＋処遇改善Ⅲ）=====
+  // 会長指示（2026-12-02）「11月からレオは児発・放デイとも共生型」。上限管理botの検算（/workspace/leo_billing_202611/kyoseigata/make_leo_csv_202611_kyosei.py）と同じ計算。
+  // 共生型児発 682単位/日、共生型放デイ 授業終了後430・休業日507（時間区分なし）。欠席時対応94（月4回まで）・送迎54（片道）。
+  // 処遇改善Ⅲ＝所定単位×率（児発13.9%・放デイ14.2%）を四捨五入。総費用額＝単位×10.36円の切り捨て。体制強化加算は届出がないので入れない。
+  // 請求CSV（leo_billing.js）はこの計算に変えていない（請求CSVボットの担当）。
+  const KYOSEI_FROM = '2026-11';
+  const SHOGU3 = { '61': 139, '63': 142 }; // 千分率
+  const minsOf = (s, e) => { const p = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '').normalize('NFKC').trim()); return m ? +m[1] * 60 + +m[2] : null; }; const a = p(s), b = p(e); return a == null || b == null ? null : b - a; };
+  // kid={kind:'児発'|'放デイ'}、days=[{status:'出席'|'欠席', start, end, pick, drop, holiday, absent_support}]
+  function leoCostKyosei(kid, days) {
+    const k = kid && kid.kind === '児発' ? '61' : (kid && kid.kind === '放デイ' ? '63' : null), warn = [];
+    if (!k) return { cost: null, warn: ['サービス種別（児発・放デイ）が台帳にありません'] };
+    let base = 0, use = 0, absn = 0, trips = 0;
+    [...days].sort((a, b) => String(a.day).localeCompare(String(b.day))).forEach(d => {
+      if (d.status === '出席') {
+        const mn = minsOf(d.start, d.end);
+        if (mn == null) warn.push(`${d.day} 開始・終了の時刻がありません`);
+        else if (mn < 30) warn.push(`${d.day} 30分未満です`);
+        if (k === '63' && d.holiday) { base += 507; if (mn != null && mn < 360) warn.push(`${d.day} 休業日で6時間未満（開所時間減算は入れていません。確かめてください）`); }
+        else base += k === '61' ? 682 : 430;
+        use++; trips += (d.pick ? 1 : 0) + (d.drop ? 1 : 0);
+      } else if (d.absent_support) {
+        if (absn < 4) absn++; else warn.push(`${d.day} 欠席時対応は月4回までなので入れていません`);
+      }
+    });
+    const sub = base + absn * 94 + trips * 54;
+    const shogu = Math.floor((sub * SHOGU3[k] + 500) / 1000); // 四捨五入（整数で計算）
+    const units = sub + shogu;
+    return { k, use, absn, trips, sub, shogu, units, cost: Math.floor(units * 1036 / 100), warn };
+  }
   const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // 結果票（印刷して PDF に保存）。社内メモは載せない
   function sheetHtml(s) {
@@ -100,7 +131,7 @@
     if (!w) { alert('別の画面を開けませんでした。ポップアップを許可してください。'); return; }
     w.document.open(); w.document.write(sheetHtml(s)); w.document.close();
   }
-  const api = { LEO_NO, LEO_NAME, LEO_CONTACT, ORG, KINDS, yen, parseYen, ichiwari, burdenOf, calc, KIND_TEXT, KIND_SHORT, warnings, WARN_TEXT, era, md, lastDay, guide, sheetHtml, openSheet };
+  const api = { KYOSEI_FROM, leoCostKyosei, LEO_NO, LEO_NAME, LEO_CONTACT, ORG, KINDS, yen, parseYen, ichiwari, burdenOf, calc, KIND_TEXT, KIND_SHORT, warnings, WARN_TEXT, era, md, lastDay, guide, sheetHtml, openSheet };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   G.JGU = api;
 })(typeof window !== 'undefined' ? window : globalThis);

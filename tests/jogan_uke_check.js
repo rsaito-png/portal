@@ -27,3 +27,9 @@ assert.ok(!/1割の負担額（円）|ichiwari_yen/.test(html), '先方の画面
 assert.ok(html.includes("leo_jg_open") && !html.includes('/rest/v1/leo_jg_'), '匿名はRPCだけ');
 assert.ok(sql.includes('revoke all on public.leo_jg_office'));
 console.log('jogan_uke ok');
+// 共生型＋処遇改善Ⅲ（平山くんの例：所定1,076＋処遇改善Ⅲ153＝1,229単位＝12,732円になる日数の形）
+{ const d = [];
+  for (let i = 0; i < 2; i++) d.push({ day: `2026-11-1${i}`, status: '出席', start: '14:30', end: '17:00', pick: true, drop: true });
+  const c = J.leoCostKyosei({ kind: '放デイ' }, d); // 430*2+54*4=1076
+  assert.strictEqual(c.sub, 1076); assert.strictEqual(c.shogu, 153); assert.strictEqual(c.units, 1229); assert.strictEqual(c.cost, 12732); }
+console.log('kyosei ok');
