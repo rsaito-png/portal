@@ -15,7 +15,7 @@
 
   async function load() {
     const ym = S.ym, prev = ymAdd(ym, -1);
-    const [offices, ocs, links, subs, flags, results, kids, infos] = await Promise.all([
+    const [offices, ocs, links, subs, flags, results, kids, infos, conf] = await Promise.all([
       sb('leo_jg_office?order=is_test,sort_no,id'),
       sb('leo_jg_office_child?order=sort_no,id'),
       sb(`leo_jg_link?ym=eq.${ym}&order=id`),
@@ -23,8 +23,20 @@
       sb(`leo_jg_numflag?ym=eq.${ym}&order=id`),
       sb(`leo_jg_result?ym=eq.${ym}&order=version`),
       sb('leo_children?select=name,jukyusha_no,city_no,cap_monthly,mushouka,kind&order=name'),
-      sb('leo_child_info?select=name,guardian_name').catch(() => [])]);
-    Object.assign(D, { offices, ocs, links, subs, flags, results, kids, infos, prev });
+      sb('leo_child_info?select=name,guardian_name').catch(() => []),
+      // 保護者の実績確認（leo_kakunin）。その月の回答。読めないときは空（画面は「未回答」になる）
+      sb(`leo_confirm_links?month=eq.${ym}&select=child,leo_confirmations(confirm,comment,submitted_at)`).catch(() => [])]);
+    Object.assign(D, { offices, ocs, links, subs, flags, results, kids, infos, conf, prev });
+  }
+  // 保護者確認：その月のいちばん新しい回答。相違ありは職員が実績を直して保護者が出し直すまで「直し待ち」
+  function confOf(child) {
+    const cp = x => String(x || '').replace(/[\s　]/g, '');
+    const l = (D.conf || []).find(x => cp(x.child) === cp(child));
+    const xs = l ? (l.leo_confirmations || []).slice().sort((a, b) => String(a.submitted_at).localeCompare(String(b.submitted_at))) : [];
+    const c = xs[xs.length - 1];
+    if (!c) return { st: 'none', label: '保護者確認：未回答', cls: 't-w' };
+    if (c.confirm === '相違があります') return { st: 'diff', label: '保護者確認：相違あり（直し待ち）', cls: 't-no', comment: c.comment || '', at: c.submitted_at };
+    return { st: 'ok', label: '保護者確認：相違なし', cls: 't-ok', at: c.submitted_at };
   }
   const officeOf = id => D.offices.find(o => o.id === id);
   const kidOf = name => D.kids.find(k => k.name === name) || {};
@@ -196,10 +208,10 @@
       if (!problems.length && leoT != null && !Number.isNaN(leoT)) {
         const c = JGU.calc({ cap: ci.cap, mushouka: ci.mushouka, leo: { total: leoT }, others });
         prev = `<div class="scroll"><table><tr><th>項番</th><th>事業所</th><th class="n">総費用額</th><th class="n">負担額</th><th class="n">管理後</th></tr>${c.lines.map(l => `<tr><td>${l.no}</td><td>${esc(l.name)}</td><td class="n">${JGU.yen(l.total)}</td><td class="n">${JGU.yen(l.burden)}</td><td class="n"><b>${JGU.yen(l.after)}</b></td></tr>`).join('')}</table></div>
-          <p>管理結果：<b>${esc(JGU.KIND_SHORT[c.kind])}</b>　<button class="j" onclick="jguSave(${i})">確定して結果票を作る${res ? '（新しい版）' : ''}</button></p>`;
+          <p>管理結果：<b>${esc(JGU.KIND_SHORT[c.kind])}</b>　<button class="j" onclick="jguSave(${i})">${!gr.test && confOf(gr.child).st === 'diff' ? '⚠ 保護者確認が相違あり　' : ''}確定して結果票を作る${res ? '（新しい版）' : ''}</button></p>`;
       }
-      const vers = D.results.filter(r => r.child === gr.child && r.is_test === gr.test);
-      return `<div class="gd"><b>${esc(gr.child)}</b>${gr.test ? ' <span class="test">見本</span>' : ''}　${last4(ci.jno)}　上限月額 ${ci.cap != null ? JGU.yen(ci.cap) + '円' : '—'}${ci.mushouka ? '　<span class="tag t-w">無償化</span>' : ''}
+      const vers = D.results.filter(r => r.child === gr.child && r.is_test === gr.test), cf = gr.test ? { st: 'test' } : confOf(gr.child);
+      return `<div class="gd"><b>${esc(gr.child)}</b>${gr.test ? ' <span class="test">見本</span>' : `　<span class="tag ${cf.cls}">${cf.label}</span>`}${cf.st === 'diff' ? `<div class="jc" style="background:#fbe9e6;margin:6px 0;padding:6px 10px"><small>保護者の書いた相違点（${fmtAt(cf.at)}）：${esc(cf.comment || '（記入なし）')}<br>実績を直してから確定してください。</small></div>` : ''}　${last4(ci.jno)}　上限月額 ${ci.cap != null ? JGU.yen(ci.cap) + '円' : '—'}${ci.mushouka ? '　<span class="tag t-w">無償化</span>' : ''}
         <p style="margin:6px 0">レオの総費用額（円）：<input id="jgu_leo_${i}" inputmode="numeric" value="${lv === '' ? '' : esc(String(lv))}" style="width:9em;text-align:right" onchange="jguLeo(${i},this.value)">
           <small class="note">${auto != null && String(lv) === String(auto) ? esc(S.leoHow[key] || '') + 'で出した値です。確かめてから確定してください。' : '手で入れた値です。'}</small></p>
         ${problems.length ? `<p class="note" style="color:#b23a2a">まだ確定できません：${problems.map(esc).join('／')}</p>` : ''}${prev}
@@ -244,6 +256,8 @@
     if (problems.length || v == null || Number.isNaN(v)) return alert('まだ確定できません。');
     const c = JGU.calc({ cap: ci.cap, mushouka: ci.mushouka, leo: { total: v }, others });
     const source = S.leoAuto[key] != null && Number(S.leoAuto[key]) === v ? 'auto' : 'manual';
+    const cf = gr.test ? { st: 'ok' } : confOf(gr.child);
+    if (cf.st === 'diff' && !confirm(`${gr.child}：保護者から「相違があります」と返ってきています（直し待ち）。\n相違点：${cf.comment || '（記入なし）'}\n\n実績を直さないまま確定しますか？`)) return;
     if (!confirm(`${gr.child}：管理結果 ${c.kind}、レオ ${JGU.yen(v)}円で確定します。先方の画面にも出ます。よいですか？`)) return;
     const sheet = { ym: S.ym, city_no: ci.city, jukyusha_no: ci.jno, guardian: ci.guardian, child: gr.child, cap: c.cap, kind: c.kind,
       lines: c.lines, sumTotal: c.sumTotal, sumBurden: c.sumBurden, sumAfter: c.sumAfter, made_on: today() };

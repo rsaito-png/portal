@@ -49,3 +49,7 @@ console.log('proxy ok');
 { const m = fs.readFileSync(path.join(root, 'supabase/leo_jogan_uke_alt_prov.sql'), 'utf8');
   assert.ok(m.includes('office_no_alt') && m.includes('y.provisional') && m.includes("'masked', public.leo_jg_mask(")); }
 console.log('alt/prov ok');
+// 保護者確認の表示（レオ側だけ）
+{ const j = fs.readFileSync(path.join(root, 'leo_jogan_uke.js'), 'utf8'), h = fs.readFileSync(path.join(root, 'jogan_uke.html'), 'utf8');
+  assert.ok(j.includes('leo_confirm_links?month=eq.') && j.includes('相違あり（直し待ち）') && j.includes('実績を直さないまま確定しますか') && !h.includes('leo_confirm')); }
+console.log('kakunin ok');
