@@ -33,7 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <header><h1>上限管理 受付所</h1><small id="hd">レオ（指定事業所番号 2450201047）</small></header>
 <main id="m"><p>読み込み中…</p></main>
 <script src="config.js?v=20261202jgu1"></script>
-<script src="jogan_uke_lib.js?v=20261202b"></script>
+<script src="jogan_uke_lib.js?v=20261202c"></script>
 <script>
 // 他の事業所の方向け：ログインなし。リンクのトークン＋事業所番号を確かめてから、その事業所の分だけを出す。
 // 受給者証番号は下4桁だけ、児童の名前は出さない。1割の欄はない（レオで総費用額から出す）。
@@ -72,7 +72,7 @@ function render(msg) {
   const kinds = [...new Set([kind, ...JGU.KINDS])].map(k => `<option${k === kind ? ' selected' : ''}>${esc(k)}</option>`).join('');
   const rows = D.rows.map(r => {
     const v = lv[r.key] != null ? lv[r.key] : '';
-    return `<tr data-key="${r.key}"><td style="white-space:nowrap">…${esc(r.last4)}</td>
+    return `<tr data-key="${r.key}"><td style="white-space:nowrap"><b>${esc(r.masked || '')}</b><br><span class="note">…${esc(r.last4)}</span></td>
       <td style="width:46%"><input class="num" inputmode="numeric" autocomplete="off" value="${v === '' ? '' : JGU.yen(v)}" placeholder="総費用額" oninput="chk(this)" ${r.flag_open ? 'disabled' : ''}>
         <div class="w"></div></td>
       <td style="text-align:right">${r.flag_open ? '<span class="tag t-no">番号違いを連絡済み</span>' : `<button class="sub" onclick="wrong(${r.key},'${esc(r.last4)}')">番号が違う</button>`}</td></tr>`;
@@ -80,9 +80,9 @@ function render(msg) {
   const resRows = latestResults();
   $('m').innerHTML = `<section class="card"><div class="stamp">${e.m}月分</div>
     <h2>総費用額を入れる</h2>
-    <p class="note" style="padding-right:62px">${e.y}年${e.m}月分。受給者証番号はレオで入れてあります（下4桁だけ表示）。各行に総費用額を入れて「送る」を押してください。1割の負担額はレオで計算します。</p>
+    <p class="note" style="padding-right:62px">${e.y}年${e.m}月分。児童名（伏字）と受給者証番号（下4桁）はレオで入れてあります。各行に総費用額を入れて「送る」を押してください。1割の負担額はレオで計算します。</p>
     <label>サービス種類</label><select id="kind">${kinds}</select>
-    <table style="margin-top:8px"><tr><th>受給者証番号</th><th class="n">総費用額（円）</th><th></th></tr>${rows}</table>
+    <table style="margin-top:8px"><tr><th>児童（伏字）・受給者証番号</th><th class="n">総費用額（円）</th><th></th></tr>${rows}</table>
     <label for="contact">ご担当者の連絡先（お名前・電話またはメール）</label>
     <input id="contact" maxlength="300" value="${esc(last ? last.contact : '')}" placeholder="例 担当 山田 ／ 059-000-0000">
     <div id="msg">${msg || ''}</div>
@@ -91,10 +91,10 @@ function render(msg) {
     ${D.subs.length > 1 ? `<p><button class="lite" onclick="cmpSubs()">前の版と比べる</button></p>` : ''}
   </section>
   <section class="card"><h2>レオからの結果（受け取る）</h2>
-    ${resRows.length ? `<table><tr><th>受給者証</th><th>管理結果</th><th class="n">管理後の負担額</th><th></th></tr>
-      ${resRows.map(r => `<tr><td>…${esc(r.last4)}</td><td>${esc(JGU.KIND_SHORT[r.result_kind])}</td><td class="n">${JGU.yen(r.after_yen)}円</td>
+    ${resRows.length ? `<table><tr><th>児童・受給者証</th><th>管理結果</th><th class="n">管理後の負担額</th><th></th></tr>
+      ${resRows.map(r => `<tr><td>${esc(r.masked || '')}<br><span class="note">…${esc(r.last4)}</span></td><td>${esc(JGU.KIND_SHORT[r.result_kind])}</td><td class="n">${JGU.yen(r.after_yen)}円</td>
         <td style="text-align:right"><button class="lite" onclick="sheet(${r.key},${r.version})">結果票</button></td></tr>`).join('')}</table>
-      <div class="ver">${resRows.map(r => `…${esc(r.last4)}：第${r.version}版（${fmtAt(r.at)}）${r.version > 1 ? ` <a href="javascript:cmpRes(${r.key})">前の版と比べる</a>` : ''}`).join('<br>')}</div>`
+      <div class="ver">${resRows.map(r => `${esc(r.masked || '')}（…${esc(r.last4)}）：第${r.version}版（${fmtAt(r.at)}）${r.version > 1 ? ` <a href="javascript:cmpRes(${r.key})">前の版と比べる</a>` : ''}`).join('<br>')}</div>`
       : '<p class="note">まだ結果はありません。レオで計算が済むと、ここに管理結果と結果票が出ます。</p>'}
   </section>
   <section class="card full" id="cmp" style="display:none"></section>`;
@@ -145,8 +145,8 @@ function cmpSubs() {
   const n = D.subs.length, a = D.subs[n - 2], b = D.subs[n - 1], va = {}, vb = {};
   a.rows.forEach(r => va[r.key] = r.total_yen); b.rows.forEach(r => vb[r.key] = r.total_yen);
   const box = $('cmp'); box.style.display = '';
-  box.innerHTML = `<h2>送った内容の比較（第${a.version}版 ⇔ 第${b.version}版）</h2><table class="cmp"><tr><th>受給者証</th><th class="n">第${a.version}版（${fmtAt(a.at)}）</th><th class="n">第${b.version}版（${fmtAt(b.at)}）</th></tr>
-    ${D.rows.map(r => `<tr><td>…${esc(r.last4)}</td><td class="n">${JGU.yen(va[r.key])}</td><td class="n ${va[r.key] !== vb[r.key] ? 'chg' : ''}">${JGU.yen(vb[r.key])}</td></tr>`).join('')}
+  box.innerHTML = `<h2>送った内容の比較（第${a.version}版 ⇔ 第${b.version}版）</h2><table class="cmp"><tr><th>児童・受給者証</th><th class="n">第${a.version}版（${fmtAt(a.at)}）</th><th class="n">第${b.version}版（${fmtAt(b.at)}）</th></tr>
+    ${D.rows.map(r => `<tr><td>${esc(r.masked || '')}（…${esc(r.last4)}）</td><td class="n">${JGU.yen(va[r.key])}</td><td class="n ${va[r.key] !== vb[r.key] ? 'chg' : ''}">${JGU.yen(vb[r.key])}</td></tr>`).join('')}
     <tr><td>サービス種類</td><td class="n">${esc(a.service_kind)}</td><td class="n ${a.service_kind !== b.service_kind ? 'chg' : ''}">${esc(b.service_kind)}</td></tr>
     <tr><td>連絡先</td><td class="n">${esc(a.contact)}</td><td class="n ${a.contact !== b.contact ? 'chg' : ''}">${esc(b.contact)}</td></tr></table>
     <p class="note">黄色が変わった所です。</p>`;
@@ -155,7 +155,7 @@ function cmpSubs() {
 function cmpRes(key) {
   const vs = D.results.filter(r => r.key === key).sort((x, y) => x.version - y.version), b = vs[vs.length - 1], a = vs[vs.length - 2];
   const la = a.sheet.lines, lb = b.sheet.lines, box = $('cmp'); box.style.display = '';
-  box.innerHTML = `<h2>結果の比較（…${esc(b.last4)}　第${a.version}版 ⇔ 第${b.version}版）</h2>
+  box.innerHTML = `<h2>結果の比較（${esc(b.masked || '')} …${esc(b.last4)}　第${a.version}版 ⇔ 第${b.version}版）</h2>
     <p>管理結果：${a.result_kind} ⇒ <b>${b.result_kind}</b></p>
     <table class="cmp"><tr><th>事業所</th><th class="n">総費用額</th><th class="n">管理後（第${a.version}版）</th><th class="n">総費用額</th><th class="n">管理後（第${b.version}版）</th></tr>
     ${lb.map(l => { const o = la.find(x => x.office_no === l.office_no && x.name === l.name) || {};

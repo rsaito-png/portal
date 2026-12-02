@@ -33,3 +33,7 @@ console.log('jogan_uke ok');
   const c = J.leoCostKyosei({ kind: '放デイ' }, d); // 430*2+54*4=1076
   assert.strictEqual(c.sub, 1076); assert.strictEqual(c.shogu, 153); assert.strictEqual(c.units, 1229); assert.strictEqual(c.cost, 12732); }
 console.log('kyosei ok');
+// 伏字：氏名は RPC（leo_jg_mask）で作り、公開ページは masked だけを使う
+{ const m = fs.readFileSync(path.join(root, 'supabase/leo_jogan_uke_mask.sql'), 'utf8');
+  assert.ok(m.includes("'masked', public.leo_jg_mask(oc.child)") && html.includes('r.masked') && !/\.child\b/.test(html)); }
+console.log('mask ok');
