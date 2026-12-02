@@ -3,7 +3,7 @@
 // ⑤上限額管理先（leo_jogan_master の有無） ⑥アセスメント（リンク発行と回答済）
 // （保護者アンケートは見直し用なので初回利用には出さない。2026-11-13 齊藤さん指定）
 // ⑦個別支援計画（原案・本案・同意）
-// ③の署名済みは leo_doc_log。ポータル署名開始日（LC_PORTAL_SIGN_START）より前の契約・初回利用・退所は紙で署名済みとみなし、未完了にしない。⑥⑦③の発行済みリンクは、案内文とURLを最初から出し、コピーして公式LINEで送る（ポータルは送信しない）。
+// ③の署名済みは leo_doc_log。ポータル署名開始日（LC_PORTAL_SIGN_START）より前の契約・初回利用・退所は、③契約は紙で署名済み、④公式LINEと⑥アセスメントはポータル以外で済みとみなし、未完了にしない。ポータル上の記録があればそちらを優先する。⑥⑦③の発行済みリンクは、案内文とURLを最初から出し、コピーして公式LINEで送る（ポータルは送信しない）。
 const SK_LINE_QR = 'img/leo-line-qr.png';
 // 友だち追加URLは齊藤さんから届いたQR（img/leo-line-qr.png）を読み取ったもの。
 const SK_LINE_ADD_URL = 'https://lin.ee/so8IzX4';
@@ -206,9 +206,9 @@ window.skDouiLink = async function (planId, doc, child) {
 };
 
 LEO_VIEWS.shokai = async function () {
-  const back = `<button class="back" onclick="location.hash='leo'">← レオへ</button>`;
+  // 「← レオへ」は renderLeoView が付ける（ここでは付けない）
   if (typeof canManage === 'function' && !canManage()) {
-    return back + '<p>この画面は児発管・事務・管理者だけが使えます。</p>';
+    return '<p>この画面は児発管・事務・管理者だけが使えます。</p>';
   }
   const todayJ = typeof today === 'function' ? today() : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Tokyo' });
   const now = Date.now();
@@ -257,7 +257,7 @@ LEO_VIEWS.shokai = async function () {
         sb('leo_plan_consent_links?select=token,plan_id,doc,used_at,expires_at,created_at&order=link_id').catch(() => [])
       ]);
     } catch (e) {
-      return back + `<p>${esc(e.message)}</p>`;
+      return `<p>${esc(e.message)}</p>`;
     }
   }
 
@@ -294,16 +294,20 @@ LEO_VIEWS.shokai = async function () {
   const paperEra = typeof lcPaperEra === 'function' && lcPaperEra({ contract_start: start, first_date: kid && kid.first_date, left_on: info && info.left_on });
   const signedOnPortal = docTypes.length > 0 && docTypes.every(t => docOk[t.code]);
   const allSigned = signedOnPortal || !!paperEra;
-  const lineOk = skLineOn(sel);
+  const lineChecked = skLineOn(sel);
+  const lineOk = lineChecked || !!paperEra;
   const lineUrl = SK_LINE_ADD_URL;
+  const offportalLabel = (typeof LC_OFFPORTAL_LABEL === 'string') ? LC_OFFPORTAL_LABEL : 'ポータル以外で済み（ポータル以前）';
 
   const joganRow = (jogan || []).find(j => compact(j.child) === compact(sel) && j.active !== false);
   const hasJogan = !!joganRow;
   const afLink = (afLinks || []).filter(l => compact(l.child) === compact(sel)).pop();
   const afSub = (afSubs || []).find(s => compact(s.child) === compact(sel) && s.status !== 'superseded');
   const hasAssessData = (assessRows || []).some(r => compact(r.name) === compact(sel));
-  const assessIssued = !!afLink;
-  const assessAnswered = !!(afSub || hasAssessData);
+  const assessIssuedPortal = !!afLink;
+  const assessAnsweredPortal = !!(afSub || hasAssessData);
+  const assessIssued = assessIssuedPortal || !!paperEra;
+  const assessAnswered = assessAnsweredPortal || !!paperEra;
   const monTerm = skTermOf(sel, plans, monLinks);
   const monLink = (monLinks || []).find(l => compact(l.child) === compact(sel) && l.term === monTerm)
     || (monLinks || []).find(l => compact(l.child) === compact(sel));
@@ -366,11 +370,13 @@ LEO_VIEWS.shokai = async function () {
   const addLink = lineUrl
     ? `<p><a href="${esc(lineUrl)}" target="_blank" rel="noopener">友だち追加のリンクを開く</a></p>`
     : '<p class="note">友だち追加のURLは、届いたQRから読み取れたときだけここに出します。まだ未設定です（推測では入れていません）。</p>';
+  const step4yes = lineChecked ? '確認済み（手チェック）' : offportalLabel;
   const step4 = `<div class="card"><h4>④ 公式LINE友だち追加</h4>
     <p>保護者の端末で、下のQRを読み取るか、リンクから公式LINEを友だち追加します。ポータルからは追加の有無を判定できないので、確認できたら手でチェックしてください。</p>
     ${qr}${addLink}
-    ${sel ? `<p><label><input type="checkbox" ${lineOk ? 'checked' : ''} onchange="skToggleLine('${skArg(sel)}')"> 友だち追加を確認した（手チェック）</label></p>
-    <p>${skSt(lineOk, '確認済み（手チェック）', 'まだ確認していません')}</p>` : ''}
+    ${sel ? `<p><label><input type="checkbox" ${lineChecked ? 'checked' : ''} onchange="skToggleLine('${skArg(sel)}')"> 友だち追加を確認した（手チェック）</label></p>
+    <p>${skSt(lineOk, step4yes, 'まだ確認していません')}</p>` : ''}
+    ${paperEra && !lineChecked ? '<p class="note">ポータルでの契約署名が始まる前の児童は、公式LINEの友だち追加もポータル以外で済みとして扱います。これから新しく契約する児童は、手でチェックしてください。</p>' : ''}
     </div>`;
 
   const joganDetail = hasJogan
@@ -381,15 +387,17 @@ LEO_VIEWS.shokai = async function () {
     <p class="note">判定は leo_jogan_master に、この児童の行があるかどうかです。</p>
     <p><a href="#leo/jogan">上限額管理を開く</a></p></div>`;
 
-  const assessAnsTxt = assessAnswered
+  const assessIssTxt = assessIssuedPortal ? 'リンクを発行済み' : offportalLabel;
+  const assessAnsTxt = assessAnsweredPortal
     ? (afSub ? '回答済み（' + skWhen(afSub.created_at) + (afSub.status === 'applied' || hasAssessData ? '・利用者情報に反映済み' : '・まだ反映前') + '）' : 'アセスメントのデータあり')
-    : 'まだ回答がありません';
+    : (paperEra ? offportalLabel : 'まだ回答がありません');
   const step6 = `<div class="card"><h4>⑥ アセスメント</h4>
-    <p>${skSt(assessIssued, 'リンクを発行済み', 'リンクはまだ発行していません')}</p>
+    <p>${skSt(assessIssued, assessIssTxt, 'リンクはまだ発行していません')}</p>
     <p>${skSt(assessAnswered, assessAnsTxt, 'まだ回答がありません')}</p>
     ${assessUrl ? skLineBox('sk_msg_assess', 'assess', sel, '', afLink.token, assessUrl, skLastLineSend(sends, 'assess', sel)) : ''}
-    ${!assessUrl && sel ? `<p><button type="button" onclick="skAssessLink('${skArg(sel)}')">アセスメントのリンクを発行</button></p>` : ''}
-    <p class="note">発行と回答の判定は、アセスメント画面と同じ token 方式（leo_af_links / leo_af_subs、反映後は leo_child_assess）です。発行済みなら、上の案内をコピーして公式LINEで送ってください（ポータルからは送りません）。</p>
+    ${!assessUrl && sel && !paperEra ? `<p><button type="button" onclick="skAssessLink('${skArg(sel)}')">アセスメントのリンクを発行</button></p>` : ''}
+    ${!assessUrl && paperEra && !assessAnsweredPortal ? '<p class="note">ポータル以外で済み（ポータル以前）のため、新しいアセスメントのリンクは出していません。これから新しく契約する児童は、ポータルで案内します。</p>' : ''}
+    <p class="note">発行と回答の判定は、アセスメント画面と同じ token 方式（leo_af_links / leo_af_subs、反映後は leo_child_assess）です。ポータル署名開始日前の児童で、ポータル上の記録がまだないときは、ポータル以外で済みとして扱います。発行済みなら、上の案内をコピーして公式LINEで送ってください（ポータルからは送りません）。</p>
     <p><a href="#leo/assess">アセスメント画面を開く</a></p></div>`;
 
   const monAnsTxt = monAnswered
@@ -405,11 +413,15 @@ LEO_VIEWS.shokai = async function () {
 
   const planHead = plan ? `第${plan.term_no}期` : 'まだ計画行がありません';
   const planCreateBtn = !plan
-    ? (assessAnswered && startY && sel ? `<p><button type="button" onclick="skPlanNew('${skArg(sel)}',${startY},${startM})">アセスメントから第1期の計画書を作る</button></p>`
-      : '<p class="note">⑥のアセスメントの返事が届いてから、ここから計画書（原案・本案）を作れます。</p>')
+    ? (assessAnsweredPortal && startY && sel ? `<p><button type="button" onclick="skPlanNew('${skArg(sel)}',${startY},${startM})">アセスメントから第1期の計画書を作る</button></p>`
+      : (paperEra && !assessAnsweredPortal
+        ? '<p class="note">ポータル以外で済み（ポータル以前）のため、ポータル上のアセスメント回答はありません。計画書の本文は、個別支援計画の画面から入れられます。</p>'
+        : '<p class="note">⑥のアセスメントの返事が届いてから、ここから計画書（原案・本案）を作れます。</p>'))
     : (planEmpty
-      ? (assessAnswered && plan.id ? `<p><button type="button" onclick="skPlanFill(${plan.id})">アセスメントから本文を入れる</button></p>`
-        : '<p class="note">⑥のアセスメントの返事が届いてから、ここから計画書の本文を入れられます。</p>')
+      ? (assessAnsweredPortal && plan.id ? `<p><button type="button" onclick="skPlanFill(${plan.id})">アセスメントから本文を入れる</button></p>`
+        : (paperEra && !assessAnsweredPortal
+          ? '<p class="note">ポータル以外で済み（ポータル以前）のため、ポータル上のアセスメント回答はありません。計画書の本文は、個別支援計画の画面から入れられます。</p>'
+          : '<p class="note">⑥のアセスメントの返事が届いてから、ここから計画書の本文を入れられます。</p>'))
       : '');
   const planEditBtns = plan && plan.id ? `<p><button type="button" onclick="typeof planEdit==='function'?planEdit(${plan.id}):(location.hash='leo/plan')">書類を開いて直す</button> <button type="button" onclick="typeof planPrint==='function'?planPrint(${plan.id}):null">印刷する</button></p>` : '';
   const planMadeBtn = plan && plan.id && hasGenan && hasHonan && !planMade ? `<p><button type="button" onclick="skPlanMade(${plan.id})">確認した（計画書作成＝済）</button></p>` : '';
@@ -431,7 +443,7 @@ LEO_VIEWS.shokai = async function () {
     ${planCreateBtn}${planEditBtns}${planMadeBtn}${genanBtn}${genanBox}${honanBtn}${honanBox}${copies}
     <p><a href="#leo/plan">個別支援計画（管理）を開く</a></p></div>`;
 
-  return `${back}<h3>🚪 初回利用</h3>${typeof demoNote === 'function' ? demoNote() : ''}
+  return `<h3>🚪 初回利用</h3>${typeof demoNote === 'function' ? demoNote() : ''}
     <p class="note">新しい児童の手続きを、この画面で順に確認します。各項目はいまの登録内容で判定します。⑥アセスメント・③契約の署名リンク・⑦の同意リンクは、発行済みなら案内文とURLを最初から出します。コピーして公式LINEの1対1トークに貼って送ってください（ポータルからは送りません）。送ったら「LINEで送った」を押すと記録します。公式LINEの友だち追加は手でチェックします。</p>
     ${pick}${sel ? step1 + step2 + step3 + step4 + step5 + step6 + step8 : ''}`;
 };

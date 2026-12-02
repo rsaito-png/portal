@@ -55,5 +55,6 @@ assert.strictEqual(box.lcPaperEra({ first_date: '2026-11-16' }), false, '初回�
 assert.ok(box.lcCellSt([], true).includes('紙で署名済み（ポータル以前）'), '紙のときの表示');
 assert.ok(box.lcCellSt([], false) === '未', '日付なしは未のまま');
 assert.ok(box.lcCellSt([{ method: '保護者', signed_at: '2026-11-12T07:41:00+00:00', signed_on: '2026-11-12' }], true).includes('保護者'), 'ポータル署名があればそれを優先');
+assert.ok(src.includes("const LC_OFFPORTAL_LABEL = 'ポータル以外で済み（ポータル以前）'"), 'ポータル以外の済み表示');
 
 console.log('ok');

@@ -7,6 +7,7 @@ const lcSt = logs => { const l = lcLast(logs); if (l) return `<span style="color
 // この日以降の契約と、日付がまだない新しい児童は、これまでどおりポータルで署名する。
 const LC_PORTAL_SIGN_START = '2026-11-12';
 const LC_PAPER_LABEL = '紙で署名済み（ポータル以前）';
+const LC_OFFPORTAL_LABEL = 'ポータル以外で済み（ポータル以前）';
 function lcYmd(d) {
   const s = String(d || '').slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
