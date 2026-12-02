@@ -60,10 +60,10 @@
   // リンク期限（timestamptz・翌日0時）→ 最終日
   const lastDay = ts => new Date(new Date(ts).getTime() - 1).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
   // 月末に送る案内（齊藤連の名義）。送信はしない：画面に出してコピーするだけ
-  function guide({ ym, officeName, contactName, email, url, deadline, expiresAt }) {
+  function guide({ ym, officeName, contactName, email, url, deadline, expiresAt, byTel }) {
     const e = era(ym);
     const subject = `【レオ】上限額管理 ${e.y}年${e.m}月分 総費用額のご入力のお願い`;
-    const body = `${officeName}\n${contactName ? contactName + '様' : 'ご担当者様'}\n\n平素より大変お世話になっております。\nレオの齊藤です。\n\n${e.m}月分の上限額管理のため、総費用額のご入力をお願いします。\n下のリンクを開き、貴事業所の事業所番号を入れると入力画面が出ます。\n受給者証番号はこちらで入れてあります。総費用額とご担当者の連絡先だけお願いします。\n\n入力用リンク：${url}\nご入力の締切：${md(deadline)}\nリンクの期限：${md(lastDay(expiresAt))}\n\n管理結果と結果票も、同じリンクから受け取れます。\nご不明な点は ${LEO_CONTACT} までご連絡ください。\n\nどうぞよろしくお願いいたします。\n\n${ORG}\nレオ（事業所番号 ${LEO_NO}）\n齊藤 連\n${LEO_CONTACT}`;
+    const body = `${officeName}\n${contactName ? contactName + '様' : 'ご担当者様'}\n\n平素より大変お世話になっております。\nレオの齊藤です。\n\n${e.m}月分の上限額管理のため、総費用額のご入力をお願いします。\n下のリンクを開き、貴事業所の${byTel ? '電話番号の下4桁' : '事業所番号'}を入れると入力画面が出ます。\n受給者証番号はこちらで入れてあります。総費用額とご担当者の連絡先だけお願いします。不備などがあれば備考欄にお書きください。\n\n入力用リンク：${url}\nご入力の締切：${md(deadline)}\nリンクの期限：${md(lastDay(expiresAt))}\n\n管理結果と結果票も、同じリンクから受け取れます。\nご不明な点は ${LEO_CONTACT} までご連絡ください。\n\nどうぞよろしくお願いいたします。\n\n${ORG}\nレオ（事業所番号 ${LEO_NO}）\n齊藤 連\n${LEO_CONTACT}`;
     return { to: email || '', subject, body };
   }
 

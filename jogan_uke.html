@@ -33,7 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <header><h1>上限管理 受付所</h1><small id="hd">レオ（指定事業所番号 2450201047）</small></header>
 <main id="m"><p>読み込み中…</p></main>
 <script src="config.js?v=20261202jgu1"></script>
-<script src="jogan_uke_lib.js?v=20261202d"></script>
+<script src="jogan_uke_lib.js?v=20261202e"></script>
 <script>
 // 他の事業所の方向け：ログインなし。リンクのトークン＋事業所番号を確かめてから、その事業所の分だけを出す。
 // 受給者証番号は下4桁だけ、児童の名前は出さない。1割の欄はない（レオで総費用額から出す）。
@@ -41,27 +41,31 @@ const C = window.PORTAL_CONFIG, q = new URLSearchParams(location.search), T = q.
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rpc = async (fn, body) => { const r = await fetch(C.supabaseUrl + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error('つながりませんでした（' + r.status + '）'); return r.json(); };
-let NO = '', D = null, CMP = null;
+let NO = '', D = null, CMP = null, MODE = null;
 const $ = id => document.getElementById(id);
-function gate(msg) {
-  $('m').innerHTML = `<section class="card gate"><h2>事業所番号の確認</h2>
-    <p class="note">このリンクは、レオからご案内した事業所さま専用です。確認のため、貴事業所の指定事業所番号（10桁）を入れてください。</p>
-    <label for="no">事業所番号（10桁）</label><input id="no" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="例 24XXXXXXXX">
+// 最初に聞くこと：電話番号（下4桁）を登録してある事業所は電話番号、まだの事業所は事業所番号（2026-12-02 齊藤さん）
+async function gate(msg) {
+  if (MODE == null) { try { MODE = await rpc('leo_jg_gate', { p_token: T }); } catch (e) { MODE = 'no'; msg = msg || e.message; } }
+  if (!MODE) { $('m').innerHTML = `<section class="card gate"><h2>リンクを開けません</h2><p class="note">このリンクは期限が切れているか、使えなくなっています。お手数ですが ${esc(JGU.LEO_CONTACT)} までご連絡ください。</p></section>`; return; }
+  const tel = MODE === 'tel';
+  $('m').innerHTML = `<section class="card gate"><h2>${tel ? 'ご本人確認' : '事業所番号の確認'}</h2>
+    <p class="note">このリンクは、レオからご案内した事業所さま専用です。確認のため、${tel ? '貴事業所の電話番号の下4桁' : '貴事業所の指定事業所番号（10桁）'}を入れてください。</p>
+    <label for="no">${tel ? '事業所の電話番号の下4桁' : '事業所番号（10桁）'}</label><input id="no" inputmode="numeric" autocomplete="off" maxlength="${tel ? 4 : 12}" placeholder="${tel ? '例 1234' : '例 24XXXXXXXX'}"${tel ? ' style="max-width:9em;letter-spacing:.3em;text-align:center"' : ''}>
     ${msg ? `<div class="bad">${esc(msg)}</div>` : ''}
-    <button class="main" onclick="enter()">開く</button>
-    <p class="note" style="margin-top:12px">開けないときは ${esc(JGU.LEO_CONTACT)} までご連絡ください。</p></section>`;
+    <button class="main" onclick="enter()">開く</button></section>`;
   const i = $('no'); i.focus(); i.onkeydown = e => { if (e.key === 'Enter') enter(); };
 }
 async function enter() {
   const v = ($('no').value || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\D/g, '');
-  if (!/^\d{10}$/.test(v)) return gate('10桁の数字で入れてください。');
+  if (MODE === 'tel' ? !/^\d{4}$/.test(v) : !/^\d{10}$/.test(v)) return gate(MODE === 'tel' ? '4桁の数字で入れてください。' : '10桁の数字で入れてください。');
   NO = v; await load();
 }
 async function load() {
   try { D = await rpc('leo_jg_open', { p_token: T, p_office_no: NO }); } catch (e) { return gate(e.message); }
-  if (!D || !D.ok) { NO = ''; return gate('事業所番号が違うか、リンクの期限が切れています。'); }
+  if (!D || !D.ok) { NO = ''; MODE = null; return gate(MODE_MSG()); }
   render();
 }
+const MODE_MSG = () => '番号が違うか、リンクの期限が切れています。';
 const latest = () => D.subs.length ? D.subs[D.subs.length - 1] : null;
 function render(msg) {
   const e = JGU.era(D.ym), last = latest(), lv = {};
@@ -75,7 +79,7 @@ function render(msg) {
     return `<tr data-key="${r.key}"><td style="white-space:nowrap"><b>${esc(r.masked || '')}</b><br><span class="note">…${esc(r.last4)}</span></td>
       <td style="width:46%"><input class="num" inputmode="numeric" autocomplete="off" value="${v === '' ? '' : JGU.yen(v)}" placeholder="総費用額" oninput="chk(this)" ${r.flag_open ? 'disabled' : ''}>
         <div class="w"></div></td>
-      <td style="text-align:right">${r.flag_open ? '<span class="tag t-no">番号違いを連絡済み</span>' : `<button class="sub" onclick="wrong(${r.key},'${esc(r.last4)}')">番号が違う</button>`}</td></tr>`;
+      <td style="text-align:right">${r.flag_open ? '<span class="tag t-no">利用者でない旨を連絡済み</span>' : `<button class="sub" onclick="wrong(${r.key},'${esc(r.last4)}')">当事業所の利用者ではありません</button>`}</td></tr>`;
   }).join('');
   const resRows = latestResults();
   $('m').innerHTML = `<section class="card"><div class="stamp">${e.m}月分</div>
@@ -85,6 +89,8 @@ function render(msg) {
     <table style="margin-top:8px"><tr><th>児童（伏字）・受給者証番号</th><th class="n">総費用額（円）</th><th></th></tr>${rows}</table>
     <label for="contact">ご担当者の連絡先（お名前・電話またはメール）</label>
     <input id="contact" maxlength="300" value="${esc(last ? last.contact : '')}" placeholder="例 担当 山田 ／ 059-000-0000">
+    <label for="remarks">備考（不備のご連絡など、何でもお書きください）</label>
+    <textarea id="remarks" maxlength="1000" rows="3" style="width:100%;box-sizing:border-box" placeholder="例 〇月分の受給者証が更新されています／○日の記録を確認中です">${esc(last && last.remarks ? last.remarks : '')}</textarea>
     <div id="msg">${msg || ''}</div>
     <button class="main" onclick="send()">送る</button>
     <div class="ver">${last ? `送った内容：第${last.version}版（${fmtAt(last.at)}）。直して送ると新しい版になります（前の版も残ります）。` : '送った内容は版ごとに残ります（直しても上書きしません）。'}</div>
@@ -125,20 +131,20 @@ async function send() {
   if (!contact) return $('msg').innerHTML = '<div class="bad">ご担当者の連絡先を入れてください。</div>';
   if (warn && !confirm('確かめてほしい金額があります（黄色の表示）。このまま送りますか？')) return;
   try {
-    const r = await rpc('leo_jg_submit', { p_token: T, p_office_no: NO, p_service_kind: $('kind').value, p_contact: contact, p_rows: out });
+    const r = await rpc('leo_jg_submit', { p_token: T, p_office_no: NO, p_service_kind: $('kind').value, p_contact: contact, p_rows: out, p_remarks: ($('remarks').value || '').trim() });
     if (!r.ok) return $('msg').innerHTML = '<div class="bad">送れませんでした。リンクの期限が切れていないか確かめてください。</div>';
     D = await rpc('leo_jg_open', { p_token: T, p_office_no: NO });
     render(`<div class="okmsg">送りました（第${r.version}版）。ありがとうございました。</div>`);
   } catch (e) { $('msg').innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
 }
 async function wrong(key, last4) {
-  const note = prompt(`受給者証番号（下4桁 ${last4}）が違うことをレオに知らせます。\n正しい番号の下4桁など、分かることがあれば書いてください（空でもかまいません）。`, '');
+  const note = prompt(`この行（受給者証番号 下4桁 ${last4}）は貴事業所の利用者ではない、とレオに知らせます。\n受給者証番号の違いなど、分かることがあればお書きください（空でもかまいません）。`, '');
   if (note === null) return;
   try {
     const r = await rpc('leo_jg_flag', { p_token: T, p_office_no: NO, p_key: key, p_note: note });
     if (!r.ok) return alert('送れませんでした。');
     D = await rpc('leo_jg_open', { p_token: T, p_office_no: NO });
-    render('<div class="okmsg">レオに知らせました。番号を確かめるまで、この行の金額は計算に使いません。</div>');
+    render('<div class="okmsg">レオに知らせました。ありがとうございました。</div>');
   } catch (e) { alert(e.message); }
 }
 function cmpSubs() {

@@ -53,3 +53,10 @@ console.log('alt/prov ok');
 { const j = fs.readFileSync(path.join(root, 'leo_jogan_uke.js'), 'utf8'), h = fs.readFileSync(path.join(root, 'jogan_uke.html'), 'utf8');
   assert.ok(j.includes('leo_confirm_links?month=eq.') && j.includes('相違あり（直し待ち）') && j.includes('実績を直さないまま確定しますか') && !h.includes('leo_confirm')); }
 console.log('kakunin ok');
+// 電話番号の下4桁で開く／備考（総合窓口）／「当事業所の利用者ではありません」
+{ const h = fs.readFileSync(path.join(root, 'jogan_uke.html'), 'utf8'), q = fs.readFileSync(path.join(root, 'supabase', 'leo_jogan_uke_tel.sql'), 'utf8'), j = fs.readFileSync(path.join(root, 'leo_jogan_uke.js'), 'utf8');
+  assert.ok(h.includes("rpc('leo_jg_gate'") && h.includes('事業所の電話番号の下4桁') && !h.includes('わからない') && !h.includes('開けないときは'));
+  assert.ok(h.includes('当事業所の利用者ではありません') && !h.includes('>番号が違う<') && h.includes('id="remarks"') && h.includes('p_remarks'));
+  assert.ok(q.includes('leo_jg_tel4') && q.includes("'remarks', s.remarks") && q.includes('／備考：') && !/'tel',\s*o\.tel/.test(q));
+  assert.ok(j.includes('je_tel') && j.includes("meta('remarks'")); }
+console.log('tel/remarks ok');

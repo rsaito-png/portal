@@ -63,7 +63,7 @@
     const res = latestResult(oc.child, o.is_test);
     const resLine = res ? res.lines.find(l => l.office_id === String(o.id)) : null;
     let st;
-    if (f) st = ['番号違い', 't-no'];
+    if (f) st = ['先方から「利用者ではない」と連絡あり', 't-no'];
     else if (total == null) st = [`未提出（締切 ${activeLink(o.id) ? JGU.md(activeLink(o.id).deadline) : '—'}）`, 't-no'];
     else if (res && resLine && resLine.total === total && new Date(res.created_at) >= new Date(sub.submitted_at)) st = ['結果票済', 't-ok'];
     else if (res && resLine) st = ['届いた（結果票の作り直しが要る）', 't-w'];
@@ -107,14 +107,14 @@
     const statusRows = offices.flatMap(o => ocsOf(o).map(oc => {
       const s = rowState(oc);
       return `<tr><td>${esc(o.name)}${o.is_test ? ' <span class="test">見本</span>' : ''}</td><td>${last4(s.ci.jno)}<br><small>${esc(oc.child)}</small></td>
-        <td>${s.sub && s.total != null ? fmtAt(s.sub.submitted_at) + (s.sub.version > 1 ? `<br><small>第${s.sub.version}版</small>` : '') + (s.sub.source === 'leo_proxy_mail' ? '<br><span class="tag t-w">レオが代理入力（メール受領）</span>' : '') : '—'}</td>
+        <td>${s.sub && s.total != null ? fmtAt(s.sub.submitted_at) + (s.sub.version > 1 ? `<br><small>第${s.sub.version}版</small>` : '') + (s.sub.source === 'leo_proxy_mail' ? '<br><span class="tag t-w">レオが代理入力（メール受領）</span>' : '') : '—'}${s.sub && s.sub.remarks ? `<br><small style="color:#b23a2a">備考：${esc(s.sub.remarks)}</small>` : ''}</td>
         <td class="n">${s.total != null ? JGU.yen(s.total) : '—'}</td><td class="n">${s.ichi != null ? JGU.yen(s.ichi) + (s.ci.mushouka ? '<br><small>無償化</small>' : '') : '—'}</td>
-        <td><span class="tag ${s.st[1]}">${esc(s.st[0])}</span>${s.f ? `<br><small>${esc(s.f.note || '')}</small><br><button class="jr" onclick="jguResolve(${s.f.id})">番号を確かめた</button>` : ''}</td></tr>`;
+        <td><span class="tag ${s.st[1]}">${esc(s.st[0])}</span>${s.f ? `<br><small>${esc(s.f.note || '')}</small><br><button class="jr" onclick="jguResolve(${s.f.id})">確かめた</button>` : ''}</td></tr>`;
     })).join('');
     // リンク
     const linkRows = offices.map(o => {
       const l = activeLink(o.id), [ls, lc] = linkState(l), n = ocsOf(o).length;
-      return `<tr><td><b>${esc(o.name)}</b>${o.is_test ? ' <span class="test">見本</span>' : ''}<br><small>${esc(o.office_no || '事業所番号なし')}・${n}人</small></td>
+      return `<tr><td><b>${esc(o.name)}</b>${o.is_test ? ' <span class="test">見本</span>' : ''}<br><small>${esc(o.office_no || '事業所番号なし')}・${n}人<br>開くときの確認：${o.tel ? '電話の下4桁' : '事業所番号'}</small></td>
         <td class="hide-sp"><small>${esc(o.contact_email || 'メール未登録')}</small></td>
         <td><span class="tag ${lc}">${ls}</span>${l ? `<br><small>締切 ${JGU.md(l.deadline)}<br>期限 ${JGU.md(JGU.lastDay(l.expires_at))}<br>${l.opened_at ? '開いた ' + fmtAt(l.opened_at) : 'まだ開かれていない'}</small>` : ''}</td>
         <td style="white-space:nowrap">${o.office_no && n ? `<button class="jl" onclick="jguIssue(${o.id})">${l ? '作り直す' : '発行'}</button>` : '<small class="note">番号と児童を登録すると発行できます</small>'}
@@ -128,7 +128,7 @@
       ${S.msg ? `<div class="jc" style="background:#dcefe4">${S.msg}</div>` : ''}
       <div class="jc"><div class="stamp">${m}月分</div><h4>集まり具合</h4>
         <div class="scroll"><table><tr><th>事業所</th><th>児童</th><th>届いた日</th><th class="n">総費用額</th><th class="n">1割（自動）</th><th>状態</th></tr>${statusRows || '<tr><td colspan="6">事業所が登録されていません（下の事業所マスタで登録）。</td></tr>'}</table></div>
-        <p class="note">1割＝総費用額の1割を切り捨て（無償化の子は0円）。「番号違い」の行は、確かめるまで計算に使いません。</p>
+        <p class="note">1割＝総費用額の1割を切り捨て（無償化の子は0円）。先方が「当事業所の利用者ではありません」を押した行は、確かめるまで計算に使いません。</p>
         <div id="jgu_vers">${versionPicker()}</div></div>
       <div class="jc"><h4>リンク（月末に送る）</h4>
         <p class="note">${m}月の利用分のリンクです。月末に各事業所へ送ります。締切は翌月3日、リンクは翌月末まで使えます（結果の受け取りにも使うため）。作り直すと前のリンクは使えなくなります。メールはここからは送りません。案内文をコピーして使ってください。</p>
@@ -169,9 +169,9 @@
     const subs = D.subs.filter(s => s.office_id === id && s.ym === S.ym), ocs = D.ocs.filter(c => c.office_id === id);
     const head = subs.map(s => `<th class="n">第${s.version}版<br><small>${fmtAt(s.submitted_at)}</small></th>`).join('');
     const body = ocs.map(oc => `<tr><td>${last4(childInfo(oc).jno)}</td>${subs.map((s, i) => { const r = rowOf(s, oc.id), p = i ? rowOf(subs[i - 1], oc.id) : null, v = r ? r.total_yen : null, pv = p ? p.total_yen : null;
-      return `<td class="n ${i && v !== pv ? 'chg' : ''}">${JGU.yen(v)}${r && r.num_wrong ? '<br><small>番号違い</small>' : ''}</td>`; }).join('')}</tr>`).join('');
+      return `<td class="n ${i && v !== pv ? 'chg' : ''}">${JGU.yen(v)}${r && r.num_wrong ? '<br><small>利用者ではない</small>' : ''}</td>`; }).join('')}</tr>`).join('');
     const meta = (k, lab) => `<tr><td>${lab}</td>${subs.map((s, i) => `<td class="n ${i && s[k] !== subs[i - 1][k] ? 'chg' : ''}"><small>${esc(s[k])}</small></td>`).join('')}</tr>`;
-    box.innerHTML = `<div class="scroll"><table><tr><th>受給者証</th>${head}</tr>${body}${meta('service_kind', 'サービス種類')}${meta('contact', '連絡先')}</table></div><p class="note">黄色が前の版から変わった所です。どの版も消さずに残っています。</p>`;
+    box.innerHTML = `<div class="scroll"><table><tr><th>受給者証</th>${head}</tr>${body}${meta('service_kind', 'サービス種類')}${meta('contact', '連絡先')}${meta('remarks', '備考')}</table></div><p class="note">黄色が前の版から変わった所です。どの版も消さずに残っています。</p>`;
   };
 
   // ===== 管理結果 =====
@@ -188,7 +188,7 @@
     const ci = childInfo(gr.items[0]), others = [], problems = [];
     gr.items.forEach(oc => {
       const s = rowState(oc);
-      if (s.f) problems.push(`${s.o.name}：番号違いの確認待ち`);
+      if (s.f) problems.push(`${s.o.name}：「利用者ではない」連絡の確認待ち`);
       else if (s.total == null) problems.push(`${s.o.name}：未提出`);
       else others.push({ office_id: s.o.id, office_no: s.o.office_no, name: s.o.name, total: s.total });
     });
@@ -296,7 +296,7 @@
   };
   window.jguGuide = function (id) {
     const o = officeOf(id), l = activeLink(id); if (!l) return;
-    const g = JGU.guide({ ym: S.ym, officeName: o.name, contactName: o.contact_name, email: o.contact_email, url: linkUrl(l.token), deadline: l.deadline, expiresAt: l.expires_at });
+    const g = JGU.guide({ ym: S.ym, officeName: o.name, contactName: o.contact_name, email: o.contact_email, url: linkUrl(l.token), deadline: l.deadline, expiresAt: l.expires_at, byTel: !!o.tel });
     const box = $('jgu_guide');
     box.innerHTML = `<div class="gd" id="jgu_gd"><b>${esc(o.name)}への案内文</b>（送信はしません。コピーして使ってください）
       <p style="margin:6px 0">宛先：<b>${esc(g.to || 'メール未登録（事業所マスタで登録）')}</b> <button class="jl" onclick="jguCopy('to')">コピー</button></p>
@@ -314,7 +314,7 @@
   window.jguResolve = async function (id) {
     const note = prompt('受給者証の実物・写しで番号を確かめましたか？　確かめた内容を書いてください（台帳の番号を直したときは、利用者情報で直してから押してください）。', '');
     if (note === null) return;
-    try { await rpcSb('leo_jg_resolve', { p_flag_id: id, p_note: note }); S.msg = '番号違いを確かめ済みにしました。この行は計算に使えます。'; renderLeoView('jogan_uke'); } catch (e) { alert(e.message); }
+    try { await rpcSb('leo_jg_resolve', { p_flag_id: id, p_note: note }); S.msg = '「利用者ではない」の連絡を確かめ済みにしました。この行は計算に使えます。'; renderLeoView('jogan_uke'); } catch (e) { alert(e.message); }
   };
 
   // ===== 事業所マスタ =====
@@ -322,11 +322,11 @@
     const kidsOpt = D.kids.map(k => k.name);
     const list = D.offices.map(o => {
       const cs = D.ocs.filter(c => c.office_id === o.id && c.active).map(c => c.child);
-      return `<tr style="${o.active ? '' : 'opacity:.6'}"><td><b>${esc(o.name)}</b>${o.is_test ? ' <span class="test">見本</span>' : ''}<br><small>${esc(o.office_no || '番号未登録')}・${esc(o.service_kind)}</small></td>
+      return `<tr style="${o.active ? '' : 'opacity:.6'}"><td><b>${esc(o.name)}</b>${o.is_test ? ' <span class="test">見本</span>' : ''}<br><small>${esc(o.office_no || '番号未登録')}・${esc(o.service_kind)}<br>電話 ${esc(o.tel || '未登録')}</small></td>
         <td class="hide-sp"><small>${esc(o.contact_name || '')}<br>${esc(o.contact_email || 'メール未登録')}</small></td><td><small>${cs.map(esc).join('、') || '—'}</small></td>
         <td>${o.is_test ? '' : `<button class="jl" onclick="jguEdit(${o.id})">直す</button>`}</td></tr>`;
     }).join('');
-    return `<details class="jc" id="jgu_master"><summary style="cursor:pointer;font-weight:bold">事業所マスタ（相手事業所・担当者メール・対象児童）</summary>
+    return `<details class="jc" id="jgu_master"><summary style="cursor:pointer;font-weight:bold">事業所マスタ（相手事業所・電話・担当者メール・対象児童）</summary>
       <p class="note">事業所番号は先方から届いた書類の番号を正としてください。リンクを開いた人に、この番号を入れてもらって確かめます。</p>
       <p><button class="jl" onclick="jguEdit(0)">＋ 事業所を追加</button> <button class="jl" onclick="jguImport()">上限額管理の対象児童マスタ（レオが管理）から取り込む</button></p>
       <div id="jgu_edit"></div>
@@ -340,6 +340,7 @@
     $('jgu_edit').innerHTML = `<div class="gd"><b>${id ? '事業所を直す' : '事業所を追加'}</b>
       <p>事業所名<br><input id="je_name" maxlength="200" value="${esc(o.name)}" style="width:100%"></p>
       <p>事業所番号（10桁）<br><input id="je_no" inputmode="numeric" maxlength="10" value="${esc(o.office_no || '')}"></p>
+      <p>事業所の電話番号（先方がリンクを開くとき、下4桁を入れてもらいます。空なら事業所番号で確かめます）<br><input id="je_tel" inputmode="tel" maxlength="13" value="${esc(o.tel || '')}" placeholder="例 059-000-0000"></p>
       <p>サービス種類（先方の画面の初期値）<br><select id="je_kind">${kinds}</select></p>
       <p>担当者名<br><input id="je_cn" maxlength="100" value="${esc(o.contact_name || '')}"></p>
       <p>担当者のメールアドレス（案内文の宛先）<br><input id="je_em" type="email" maxlength="200" value="${esc(o.contact_email || '')}" style="width:100%"></p>
@@ -352,11 +353,13 @@
     const no = $('je_no').value.trim(), em = $('je_em').value.trim(), name = $('je_name').value.trim();
     if (!name) return alert('事業所名を入れてください。');
     if (no && !/^\d{10}$/.test(no)) return alert('事業所番号は10桁の数字です。');
+    const tel = $('je_tel').value.trim().replace(/[０-９－]/g, c => c === '－' ? '-' : String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    if (tel && !/^[0-9-]{10,13}$/.test(tel)) return alert('電話番号は数字とハイフンで入れてください（例 059-000-0000）。');
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return alert('メールアドレスの形が違います。');
     const kids = [...new Set($('je_kids').value.split(/\n/).map(s => s.trim()).filter(Boolean))];
     const unknown = kids.filter(k => !D.kids.some(x => x.name === k));
     if (unknown.length) return alert('台帳（利用者情報）に無い名前があります：' + unknown.join('、'));
-    const body = { name, office_no: no || null, service_kind: $('je_kind').value, contact_name: $('je_cn').value.trim() || null, contact_email: em || null, active: $('je_act').checked, updated_at: new Date().toISOString() };
+    const body = { name, office_no: no || null, service_kind: $('je_kind').value, contact_name: $('je_cn').value.trim() || null, contact_email: em || null, tel: tel || null, active: $('je_act').checked, updated_at: new Date().toISOString() };
     try {
       let oid = id;
       if (id) await sb(`leo_jg_office?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) });
