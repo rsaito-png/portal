@@ -148,10 +148,12 @@ end $$;
 revoke all on function public.leo_jg_open(text, text) from public;
 grant execute on function public.leo_jg_open(text, text) to anon, authenticated;
 
--- 電話番号（公開情報で確かめたもの）。さくら四日市は確かめられなかったので入れない（事業所番号で確かめるまま）
+-- 電話番号（公開情報で確かめたもの）。さくら四日市はあとで追記（末尾）
 update public.leo_jg_office set tel = '059-328-4206' where office_no = '2450201161' and tel is null; -- ここから未来へ四日市校（公式サイト kokomira.biz）
 update public.leo_jg_office set tel = '059-335-3630' where office_no = '2450201237' and tel is null; -- みんトモ（WAM NET 公表データ）
 update public.leo_jg_office set tel = '059-325-4121' where office_no = '2450200049' and tel is null; -- あけぼの学園（四日市市サイト・WAM NET）
 update public.leo_jg_office set tel = '059-358-9241' where office_no = '2450201252' and tel is null; -- ウィズ・ユー大矢知（公式サイト・WAM NET）
 update public.leo_jg_office set tel = '059-340-6522' where office_no = '2450200304' and tel is null; -- わかば四日市いくわ（WAM NET 公表データ）
 update public.leo_jg_office set tel = '059-000-1234' where office_no = '9999999901' and is_test and tel is null; -- 見本（架空）
+-- 追記（2026-12-02 齊藤さん「さくらの電話番号ぐぐって調べなさい」）：さくら四日市（houkago-navi.com 四日市市一覧）
+update public.leo_jg_office set tel = '090-6099-2637' where office_no = '2450200957' and tel is null;
