@@ -53,6 +53,7 @@ async function renderBanto() {
   bnFillChips('bn_chips', 'bn_b', 'bn_k');
   const unseen = (rows || []).filter(bnUnread).map(r => r.id);
   if (unseen.length) bnMarkSeen(unseen);
+  if (typeof taBantoOpened === 'function') taBantoOpened(); // 番頭さんの案内の依頼は、この画面を開いたら自動で済（todo_auto.js）
   if ((rows || []).some(r => r.status === 'pending')) bnWatchPending(rows.filter(r => r.status === 'pending').map(r => r.id), 'page');
 }
 function bnFillChips(boxId, taId, kindId) {

@@ -8,6 +8,7 @@ async function srRpc(fn) { const s = JSON.parse(localStorage.getItem('sess') || 
 // 保護者アンケートの返事待ち（レオの今日やることから出た依頼）は、リンクを送ってから7日たつまで「あなたへのお知らせ」「私への依頼」に出さない。
 // 題名の（N日経過）は依頼を出した日のまま止まるので、leo_link_sends（kind=mon）の送った日から今日までの日数を数え直す。
 const SR_WAIT_DAYS = 7;
+const SR_AUTO_NOTE = '「🔄 自動で済」の依頼は、終わったことがポータルのデータで分かると、開いたときに自動で「済」になります（保護者の実績確認・月末チェック・実費請求・個別支援計画・受給者証の日付・ヒヤリハットなど）。ほかの依頼は、終わったら「済」にしてください。';
 const SR_WAIT_RE = /^(.+?)さん[\s　]+保護者アンケートの返事待ち（(\d+)日経過）/;
 const srJstDay = d => new Date(new Date(d).getTime() + 9 * 3600000).toISOString().slice(0, 10);
 const srDayDiff = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
@@ -35,7 +36,10 @@ async function renderReport() {
   $('view').innerHTML = '<p>読み込み中…</p>';
   try {
     const me = srMe(), day = srToday();
-    const [reps, todos] = await Promise.all([sb(`staff_report?staff=eq.${me}&order=day.desc&limit=7`), sb(`staff_todo?assignee=eq.${me}&status=neq.done&order=due.asc.nullslast,created_at`).then(srSurveyWaitFilter)]);
+    const [reps, todos0] = await Promise.all([sb(`staff_report?staff=eq.${me}&order=day.desc&limit=7`), sb(`staff_todo?assignee=eq.${me}&status=neq.done&order=due.asc.nullslast,created_at`)]);
+    const au = typeof taAuto === 'function' ? await taAuto(todos0) : { open: todos0, done: [] }; // 終わりがデータで分かる依頼は自動で済にする（todo_auto.js）
+    const todos = await srSurveyWaitFilter(au.open);
+    const taHtml = typeof taBannerHtml === 'function' ? taBannerHtml(au.done) : '', taRecent = typeof taRecentHtml === 'function' ? await taRecentHtml(me) : '';
     const t = reps.find(r => r.day === day);
     $('view').innerHTML = back + `<div id="chair_msg">${typeof chairMsgHtml === 'function' ? await chairMsgHtml() : ''}</div><h3>今日の報告</h3>
       <div class="card">
@@ -43,10 +47,10 @@ async function renderReport() {
       <p>または1行でOK：<textarea id="sr_b" rows="3" maxlength="2000" style="width:100%;font-size:16px" placeholder="今日やったこと">${esc(t && !t.no_problem ? t.body || '' : '')}</textarea></p>
       <p>困りごと（あれば）：<textarea id="sr_t" rows="2" maxlength="2000" style="width:100%;font-size:16px">${esc(t?.trouble || '')}</textarea></p>
       <button onclick="srSend(false)" style="font-size:18px;padding:10px 24px">送る</button> <span id="sr_m" class="note"></span></div>
-      <h3>私への依頼</h3>${todos.length ? todos.map(x => `<div class="card"><b>${esc(x.title)}</b>${x.link && /^#[\w/-]*$/.test(x.link) ? ` <a href="${x.link}">${x.link.startsWith('#taxcal') ? '→ 税カレンダーで添付・済' : '→ 開いて直す'}</a>` : ''}${x.due ? `<small>　期限 ${esc(x.due)}</small>` : ''}
+      <h3>私への依頼</h3>${taHtml}<p class="note">${SR_AUTO_NOTE}</p>${todos.length ? todos.map(x => `<div class="card"><b>${esc(x.title)}</b>${typeof taAutoCapable === 'function' && taAutoCapable(x.source_key) ? ' <small class="badge" title="終わりがポータルのデータで分かるので、開いたときに自動で済になります">🔄 自動で済</small>' : ''}${x.link && /^#[\w/-]*$/.test(x.link) ? ` <a href="${x.link}">${x.link.startsWith('#taxcal') ? '→ 税カレンダーで添付・済' : '→ 開いて直す'}</a>` : ''}${x.due ? `<small>　期限 ${esc(x.due)}</small>` : ''}${x.note && typeof taNoteText === 'function' ? `<br><small class="note">メモ：${esc(taNoteText(x))}</small>` : ''}
         <p><select id="st_${x.id}" onchange="srTodo(${x.id})">${Object.entries(srST).map(([k, v]) => `<option value="${k}"${k === x.status ? ' selected' : ''}>${v}</option>`).join('')}</select>
         <input id="sn_${x.id}" maxlength="1000" placeholder="一言（任意）" value="${esc(x.note || '')}" style="width:60%" onchange="srTodo(${x.id})"> <span id="sm_${x.id}" class="note"></span></p></div>`).join('') : '<p>いまの指示はありません。</p>'}
-      <h3>最近の報告</h3>${reps.map(r => `<p>${esc(r.day)}　${r.no_problem ? '問題なし' : esc(r.body || '')}${r.trouble ? '　⚠️' + esc(r.trouble) : ''}</p>`).join('') || '<p>まだありません。</p>'}`;
+      ${taRecent}<h3>最近の報告</h3>${reps.map(r => `<p>${esc(r.day)}　${r.no_problem ? '問題なし' : esc(r.body || '')}${r.trouble ? '　⚠️' + esc(r.trouble) : ''}</p>`).join('') || '<p>まだありません。</p>'}`;
   } catch (e) { $('view').innerHTML = back + `<p>${esc(e.message)}</p>`; }
 }
 async function srSend(np) {
@@ -66,7 +70,8 @@ async function renderReportAdmin() {
   $('view').innerHTML = '<p>読み込み中…</p>';
   try {
     const day = srToday(), since = new Date(Date.now() - 14 * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' });
-    const [ros, reps, todos] = await Promise.all([srRpc('staff_roster'), sb(`staff_report?day=gte.${since}&order=day.desc`), sb('staff_todo?status=neq.done&order=due.asc.nullslast,updated_at')]);
+    const [ros, reps, todos0] = await Promise.all([srRpc('staff_roster'), sb(`staff_report?day=gte.${since}&order=day.desc`), sb('staff_todo?status=neq.done&order=due.asc.nullslast,updated_at')]);
+    const todos = typeof taAuto === 'function' ? (await taAuto(todos0)).open : todos0; // 自動で済にできる依頼は済にしてから数える
     const nm = Object.fromEntries(ros.map(r => [r.user_id, r.name])), targets = ros.filter(r => r.daily_report);
     const today = reps.filter(r => r.day === day), have = new Set(today.map(r => r.staff));
     const miss = targets.filter(r => !have.has(r.user_id));
@@ -91,7 +96,7 @@ async function srDel(id) { if (!confirm('このToDoを消しますか')) return;
 // 総合トップの「報告」に、自分宛ての未完了の指示の数を出す
 async function todoBadge() {
   if (DEMO) return;
-  try { const me = srMe(), t = await srSurveyWaitFilter(await sb(`staff_todo?assignee=eq.${me}&status=eq.open&select=id,title,created_at`));
+  try { const me = srMe(); let t0 = await sb(`staff_todo?assignee=eq.${me}&status=eq.open&select=id,title,created_at,source_key,note,status,assignee`); if (typeof taAuto === 'function') t0 = (await taAuto(t0)).open; const t = await srSurveyWaitFilter(t0);
     const a = document.querySelector('a[href="#report"]'); if (a && t.length && !a.querySelector('.badge')) a.insertAdjacentHTML('afterbegin', `<span class="badge">新しい指示 ${t.length}</span>`);
   } catch (e) { }
 }
@@ -99,16 +104,16 @@ async function todoBadge() {
 // レオのホームの上に「私への依頼」（自分宛ての未完了）を出す
 async function myTodoBox() {
   const el = document.getElementById('my_todo'); if (!el || DEMO || typeof sb !== 'function') return;
-  try { const t = await srSurveyWaitFilter(await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status,created_at`));
-    el.innerHTML = t.length ? `<h3 class="nx">📌 私への依頼（${t.length}）</h3>` + t.map(x => { const ok = x.link && /^#[\w/-]*$/.test(x.link);
-      return `<a class="card" href="${ok ? x.link : '#report'}" style="display:block;text-decoration:none;color:#222;border-left:6px solid #d33"><b>${esc(x.title)}</b>${x.due ? `<small>　期限 ${esc(x.due)}</small>` : ''}${x.status === 'doing' ? '<small>　やっている</small>' : ''}</a>`; }).join('') + '<p class="note">終わったら <a href="#report">私への依頼</a> ので「済」にしてください。</p>' : '';
+  try { let t0 = await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status,created_at,source_key,note,assignee`); const au = typeof taAuto === 'function' ? await taAuto(t0) : { open: t0, done: [] }; const t = await srSurveyWaitFilter(au.open);
+    el.innerHTML = (typeof taBannerHtml === 'function' ? taBannerHtml(au.done) : '') + (t.length ? `<h3 class="nx">📌 私への依頼（${t.length}）</h3>` + t.map(x => { const ok = x.link && /^#[\w/-]*$/.test(x.link);
+      return `<a class="card" href="${ok ? x.link : '#report'}" style="display:block;text-decoration:none;color:#222;border-left:6px solid #d33"><b>${esc(x.title)}</b>${typeof taAutoCapable === 'function' && taAutoCapable(x.source_key) ? '<small>　🔄 自動で済</small>' : ''}${x.due ? `<small>　期限 ${esc(x.due)}</small>` : ''}${x.status === 'doing' ? '<small>　やっている</small>' : ''}</a>`; }).join('') + '<p class="note">終わったら <a href="#report">私への依頼</a> で「済」にしてください。<small>「🔄 自動で済」の依頼は、終わると自動で済になります。</small></p>' : '');
   } catch (e) { }
 }
 
 // 総合トップの「あなたへのお知らせ」（旧「私のやること」）：自分宛ての未完了の依頼。未着手(open)は「新」、期限切れ・今日は赤
 // 依頼が0件の人（多くの現場職員）には枠ごと出さない。依頼が1件でもあれば出す（職員への指示はポータルの依頼で出すため）
 // お知らせの各行：押すとその場で中身が開き、「進行中」「済」をその場で押せる（私への依頼の srTodo と同じ staff_todo の status を PATCH）
-const HT = { list: [], open: null, undo: null, today: '', setCount: null, show: null };
+const HT = { list: [], open: null, undo: null, today: '', setCount: null, show: null, auto: [] };
 function htMeta(x) {
   const today = HT.today, od = x.due && x.due <= today;
   return [x.office ? esc(x.office) : '', x.due ? `<span class="${od ? 'ht-over' : ''}">期限 ${esc(x.due.slice(5).split('-').map(Number).join('/'))}${x.due < today ? '（過ぎています）' : x.due === today ? '（今日）' : ''}</span>` : '', x.status === 'doing' ? 'やっている' : '未着手'].filter(Boolean).join('・');
@@ -117,7 +122,7 @@ function htItem(x) {
   const ok = x.link && /^#[\w/-]*$/.test(x.link), on = HT.open === x.id;
   const made = x.created_at ? new Date(new Date(x.created_at).getTime() + 9 * 3600000).toISOString().slice(5, 10).split('-').map(Number).join('/') : '';
   return `<div class="ht-item${on ? ' on' : ''}" id="hti_${x.id}"><div class="ui-list-row ht-row" role="button" tabindex="0" aria-expanded="${on}" onclick="htToggle(${x.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();htToggle(${x.id})}">${x.status === 'open' ? '<span class="ui-badge">新</span>' : ''}<span class="ht-t"><b>${esc(x.title)}</b><small>${htMeta(x)}</small></span><span class="ht-arr" aria-hidden="true">${on ? '⌄' : '›'}</span></div>`
-    + (on ? `<div class="ht-open">${made ? `<p class="ht-sub">${made}に届いた依頼</p>` : ''}${x.note ? `<p class="ht-note">メモ：${esc(x.note)}</p>` : ''}${ok ? `<p class="ht-go"><a href="${x.link}">→ 開いて見る</a></p>` : ''}
+    + (on ? `<div class="ht-open">${made ? `<p class="ht-sub">${made}に届いた依頼</p>` : ''}${x.note ? `<p class="ht-note">メモ：${esc(typeof taNoteText === 'function' ? taNoteText(x) : x.note)}</p>` : ''}${typeof taAutoCapable === 'function' && taAutoCapable(x.source_key) ? '<p class="ht-sub">🔄 終わりがポータルのデータで分かる依頼です。終わると自動で「済」になります。</p>' : ''}${ok ? `<p class="ht-go"><a href="${x.link}">→ 開いて見る</a></p>` : ''}
       <div class="ht-btns"><button type="button" class="ht-b sub" onclick="htSet(${x.id},'doing')"${x.status === 'doing' ? ' disabled' : ''}>進行中</button><button type="button" class="ht-b ht-done" onclick="htSet(${x.id},'done')">済</button></div>
       <p class="ht-sub ht-msg" id="htm_${x.id}"></p><p class="ht-sub ht-all"><a href="#report">私への依頼をぜんぶ見る</a></p></div>` : '') + '</div>';
 }
@@ -126,9 +131,10 @@ function htRender(el) {
   const t = HT.list, nNew = t.filter(x => x.status === 'open').length;
   if (HT.setCount) HT.setCount(t.length);
   const u = HT.undo ? `<p class="ht-sub ht-undo">「${esc(HT.undo.x.title.slice(0, 20))}${HT.undo.x.title.length > 20 ? '…' : ''}」を済にしました。<a href="javascript:void 0" onclick="htUndo();return false">元にもどす</a></p>` : '';
-  if (!t.length) { el.innerHTML = u + '<p class="ht-sub">ぜんぶ終わりました。おつかれさまでした。</p>'; return; }
-  el.innerHTML = u + `<p class="ht-sub">${t.length}件${nNew ? `（うち新しい依頼 ${nNew}件）` : ''}</p>` + t.map(htItem).join('')
-    + '<p class="ht-sub" style="margin-top:8px">行を押すと中身が開きます。終わったら「済」を押してください。</p>';
+  const au = typeof taBannerHtml === 'function' ? taBannerHtml(HT.auto) : '';
+  if (!t.length) { el.innerHTML = au + u + '<p class="ht-sub">ぜんぶ終わりました。おつかれさまでした。</p>'; return; }
+  el.innerHTML = au + u + `<p class="ht-sub">${t.length}件${nNew ? `（うち新しい依頼 ${nNew}件）` : ''}</p>` + t.map(htItem).join('')
+    + '<p class="ht-sub" style="margin-top:8px">行を押すと中身が開きます。終わったら「済」を押してください（「🔄 自動で済」の依頼は、終わると自動で済になります）。</p>';
 }
 function htToggle(id) { HT.open = HT.open === id ? null : id; htRender(); const it = HT.open && document.getElementById('hti_' + id); if (it && it.scrollIntoView) it.scrollIntoView({ block: 'nearest' }); }
 async function htSet(id, st) {
@@ -171,12 +177,14 @@ async function homeTodo() {
   setCount(0);
   if (DEMO || typeof sb !== 'function') return;
   try {
-    const t = await srSurveyWaitFilter(await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status,office,note,created_at`));
+    const t0 = await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status,office,note,created_at,source_key,assignee`);
+    const au = typeof taAuto === 'function' ? await taAuto(t0) : { open: t0, done: [] }; // 終わりがデータで分かる依頼は自動で済（todo_auto.js）
+    const t = await srSurveyWaitFilter(au.open);
     const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-    if (!t.length) { el.innerHTML = ''; return; }
+    if (!t.length && !au.done.length) { el.innerHTML = ''; return; }
     show(true);
     setCount(t.length);
-    HT.list = t; HT.open = null; HT.undo = null; HT.today = today; HT.setCount = setCount; HT.show = show;
+    HT.auto = au.done; HT.list = t; HT.open = null; HT.undo = null; HT.today = today; HT.setCount = setCount; HT.show = show;
     htRender(el);
   } catch (e) { show(true); el.innerHTML = `<p class="ht-sub">読み込めませんでした（${esc(e.message)}）</p>`; }
 }
