@@ -203,7 +203,7 @@
         <p style="margin:6px 0">レオの総費用額（円）：<input id="jgu_leo_${i}" inputmode="numeric" value="${lv === '' ? '' : esc(String(lv))}" style="width:9em;text-align:right" onchange="jguLeo(${i},this.value)">
           <small class="note">${auto != null && String(lv) === String(auto) ? esc(S.leoHow[key] || '') + 'で出した値です。確かめてから確定してください。' : '手で入れた値です。'}</small></p>
         ${problems.length ? `<p class="note" style="color:#b23a2a">まだ確定できません：${problems.map(esc).join('／')}</p>` : ''}${prev}
-        ${vers.length ? `<p class="note">確定した版：${vers.map(r => `<button class="jl" onclick="jguSheet(${r.id})">第${r.version}版（${fmtAt(r.created_at)}・結果${r.result_kind}）</button>`).join(' ')}${vers.length > 1 ? ` <button class="jl" onclick="jguCmpRes('${esc(gr.child)}',${gr.test})">前の版と比べる</button>` : ''}</p>` : ''}
+        ${vers.length ? `<p class="note">確定した版：${vers.map(r => `<button class="jl" onclick="jguSheet(${r.id})">第${r.version}版（${fmtAt(r.created_at)}・結果${r.result_kind}${r.provisional ? '・見込み' : ''}）</button>`).join(' ')}${vers.length > 1 ? ` <button class="jl" onclick="jguCmpRes('${esc(gr.child)}',${gr.test})">前の版と比べる</button>` : ''}</p>` : ''}
         <div id="jgu_rc_${i}"></div></div>`;
     }).join('');
     return `<p class="note">届いた総費用額とレオの当月の総費用額から、管理結果（1〜3）と各事業所の管理後の負担額を出します。負担額＝1割（切り捨て）と上限月額の小さいほう。無償化の子は0円。確定すると版として残り、先方のリンクの画面にも結果と結果票が出ます。</p>

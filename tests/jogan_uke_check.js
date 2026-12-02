@@ -45,3 +45,7 @@ console.log('mask sheet ok');
 { const m = fs.readFileSync(path.join(root, 'supabase/leo_jogan_uke_proxy.sql'), 'utf8'), j = fs.readFileSync(path.join(root, 'leo_jogan_uke.js'), 'utf8');
   assert.ok(m.includes("'leo_proxy_mail'") && m.includes('revoke all on function public.leo_jg_proxy_submit') && j.includes("rpcSb('leo_jg_proxy_submit'") && j.includes('レオが代理入力（メール受領）')); }
 console.log('proxy ok');
+// 事業所番号2つ・見込みの版
+{ const m = fs.readFileSync(path.join(root, 'supabase/leo_jogan_uke_alt_prov.sql'), 'utf8');
+  assert.ok(m.includes('office_no_alt') && m.includes('y.provisional') && m.includes("'masked', public.leo_jg_mask(")); }
+console.log('alt/prov ok');
