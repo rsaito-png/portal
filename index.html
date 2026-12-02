@@ -23,6 +23,11 @@ button{background:var(--main);color:#fff;border:0}
 .grid.leo3.leo6 .tile small{font-size:10px;margin-top:2px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:900px){.grid.leo3.leo6{gap:10px}.grid.leo3.leo6 .tile.big{padding:16px 6px;font-size:16px}.grid.leo3.leo6 .tile span{font-size:36px}.grid.leo3.leo6 .tile small{font-size:12px}}
 @media (max-width:479px){.grid.leo3.leo6{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid.leo3.leo6 .tile.big{padding:14px 4px;font-size:13px}.grid.leo3.leo6 .tile span{font-size:28px}}
+/* 中村友香担当：1行目5個・2行目3個（520〜640pxでも横スクロールなし。狭いときは行内で折り返し） */
+.who-rows{display:flex;flex-direction:column;gap:10px;min-width:0}
+.grid.leo3.who-r5,.grid.leo3.leo6.who-r5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.grid.leo3.who-r3,.grid.leo3.leo6.who-r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:519px){.grid.leo3.who-r5,.grid.leo3.leo6.who-r5{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tile{background:#fff;border-radius:12px;padding:22px 10px;text-align:center;text-decoration:none;color:#222;box-shadow:0 1px 3px #0002;font-size:18px}
 .office{border-left:6px solid var(--c);text-align:left;padding:18px 14px}
 .office small{display:inline;margin-left:6px}
@@ -309,7 +314,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <div id="home" hidden><p id="hi"></p><div id="view"></div>
 <p id="help"></p></div>
 </main>
-<script src="config.js?v=20261201kakunin1"></script>
+<script src="config.js?v=20261202yukawho1"></script>
 <script src="gl.js?v=202610201000"></script>
 <script src="leo_name.js?v=20261028"></script>
 <script src="leo_left.js?v=202610211700"></script>
@@ -376,7 +381,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261201unburden1';
+  var BUILD = '20261202yukawho1';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -542,7 +547,15 @@ function leoHomeBody(o) {
   const who = (o.who || []).map(([title, names]) => {
     if (typeof whoVisible === 'function' && !whoVisible(title)) return '';
     const tiles = (names || []).flatMap(n => vis.filter(t => t[1] === n));
-    return tiles.length ? `<h3 class="nx">${title}</h3><div class="${leoGrid}">${tiles.map(tileBig).join('')}</div>` : '';
+    if (!tiles.length) return '';
+    // 中村友香担当は1行目5個・2行目3個（ゆか先生指定 2026-12-02）。権限で欠けた分は各行の中で詰める
+    if (title === '中村友香担当' && (names || []).length > 5) {
+      const rowOf = ns => (ns || []).flatMap(n => vis.filter(t => t[1] === n));
+      const r1 = rowOf(names.slice(0, 5)), r2 = rowOf(names.slice(5));
+      const grid = (row, n) => row.length ? `<div class="${leoGrid} who-r${n}">${row.map(tileBig).join('')}</div>` : '';
+      return `<h3 class="nx">${title}</h3><div class="who-rows">${grid(r1, 5)}${grid(r2, 3)}</div>`;
+    }
+    return `<h3 class="nx">${title}</h3><div class="${leoGrid}">${tiles.map(tileBig).join('')}</div>`;
   }).join('');
   const dutyName = myDuty() === '事務' ? '情報' : myDuty() + 'の仕事';
   // 事務・計画のフォルダは「事務」の段でシフトの横に置く（ゆか先生指定 2026-11-13）

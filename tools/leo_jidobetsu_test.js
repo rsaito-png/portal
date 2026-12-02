@@ -225,13 +225,13 @@ assert.ok(!office.tiles.some(t => t[1] === 'サービス提供実績記録' && t
 assert.ok(office.groups[1][2].includes('サービス提供実績記録'));
 assert.ok(office.groups[1][2].indexOf('サービス提供実績記録') + 1 === office.groups[1][2].indexOf('実績記録（請求元）'), '請求元のとなり');
 assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホームは中村友香担当');
-assert.ok(office.who[0][1].indexOf('サービス提供実績記録') < office.who[0][1].indexOf('受給者証の入力（保護者から）'));
+assert.ok(office.who[0][1].indexOf('受給者証の入力（保護者から）') < office.who[0][1].indexOf('サービス提供実績記録'), '受給者証は1行目、サービス提供実績記録は2行目');
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
 assert.ok(read('index.html').includes('leo.js?v=20261202kakunin1'));
 assert.ok(read('index.html').includes('leo_meal.js?v=20261201unburden1'));
 assert.ok(read('index.html').includes('pc-scale.js?v=20261128eye'));
-assert.ok(read('index.html').includes('config.js?v=20261201kakunin1'));
+assert.ok(read('index.html').includes('config.js?v=20261202yukawho1'));
 assert.ok(leo.includes('>サービス提供実績記録</a>'), '実績記録の画面の上に入口');
 
 console.log('leo_jidobetsu_test: ok');
