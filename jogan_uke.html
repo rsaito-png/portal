@@ -1,0 +1,172 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>上限管理 受付所｜レオ</title>
+<style>
+:root{--ink:#1d2a3a;--paper:#f6f1e7;--red:#b23a2a;--line:#d8cfbd;--ok:#2f6b4f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--paper);color:var(--ink)}
+header{background:var(--ink);color:#f6f1e7;padding:14px 18px;border-bottom:4px solid var(--red);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;letter-spacing:.1em}header small{opacity:.85;font-size:12px}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start}
+.card{background:#fffdf8;border:1px solid var(--line);border-radius:6px;padding:16px;position:relative}
+.card h2{font-size:15px;margin:0 0 10px;padding-left:10px;border-left:5px solid var(--red)}
+.full{grid-column:1/-1}
+.stamp{position:absolute;top:10px;right:12px;border:2px solid var(--red);color:var(--red);border-radius:50%;width:58px;height:58px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;transform:rotate(-12deg);background:#fffdf8}
+label{display:block;font-size:13px;margin:10px 0 4px;color:#445}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:4px;font-size:16px;background:#fff;color:var(--ink)}
+input.num{text-align:right;font-variant-numeric:tabular-nums}
+button{font-size:15px;padding:11px;background:var(--ink);color:#fff;border:0;border-radius:4px;cursor:pointer}
+button.main{width:100%;margin-top:14px;font-size:16px}button.sub{background:#fff;color:var(--red);border:1px solid var(--red);padding:5px 8px;font-size:12px}
+button.lite{background:#fff;color:var(--ink);border:1px solid var(--line);padding:6px 10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left;vertical-align:middle}th{font-size:12px;color:#667;font-weight:normal}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.warn{background:#fff5d6;border:1px solid #e3c46a;font-size:12.5px;padding:6px 8px;border-radius:4px;margin-top:6px}
+.bad{background:#f6dcd7;border:1px solid #e0a59a;color:var(--red);font-size:12.5px;padding:6px 8px;border-radius:4px;margin-top:6px}
+.okmsg{background:#dcefe4;color:var(--ok);padding:8px;border-radius:4px;margin-top:10px;font-weight:bold}
+.tag{font-size:11px;padding:2px 7px;border-radius:10px;white-space:nowrap}.t-ok{background:#dcefe4;color:var(--ok)}.t-no{background:#f6dcd7;color:var(--red)}.t-w{background:#fff0c2;color:#7a5b00}
+.note{font-size:12.5px;color:#556}.ver{font-size:12.5px;color:#556;margin-top:10px}
+.gate{max-width:460px;margin:30px auto;grid-column:1/-1}
+.cmp td.chg{background:#fff0c2;font-weight:bold}
+.sample{background:#fff3c4;color:#6b5200;text-align:center;font-size:12px;padding:4px}
+@media(max-width:760px){main{grid-template-columns:1fr;padding:10px}.stamp{width:48px;height:48px;font-size:11px}}
+</style></head><body>
+<div id="sample"></div>
+<header><h1>上限管理 受付所</h1><small id="hd">レオ（指定事業所番号 2450201047）</small></header>
+<main id="m"><p>読み込み中…</p></main>
+<script src="config.js?v=20261202jgu1"></script>
+<script src="jogan_uke_lib.js?v=20261202a"></script>
+<script>
+// 他の事業所の方向け：ログインなし。リンクのトークン＋事業所番号を確かめてから、その事業所の分だけを出す。
+// 受給者証番号は下4桁だけ、児童の名前は出さない。1割の欄はない（レオで総費用額から出す）。
+const C = window.PORTAL_CONFIG, q = new URLSearchParams(location.search), T = q.get('t') || '';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const rpc = async (fn, body) => { const r = await fetch(C.supabaseUrl + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('つながりませんでした（' + r.status + '）'); return r.json(); };
+let NO = '', D = null, CMP = null;
+const $ = id => document.getElementById(id);
+function gate(msg) {
+  $('m').innerHTML = `<section class="card gate"><h2>事業所番号の確認</h2>
+    <p class="note">このリンクは、レオからご案内した事業所さま専用です。確認のため、貴事業所の指定事業所番号（10桁）を入れてください。</p>
+    <label for="no">事業所番号（10桁）</label><input id="no" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="例 24XXXXXXXX">
+    ${msg ? `<div class="bad">${esc(msg)}</div>` : ''}
+    <button class="main" onclick="enter()">開く</button>
+    <p class="note" style="margin-top:12px">開けないときは ${esc(JGU.LEO_CONTACT)} までご連絡ください。</p></section>`;
+  const i = $('no'); i.focus(); i.onkeydown = e => { if (e.key === 'Enter') enter(); };
+}
+async function enter() {
+  const v = ($('no').value || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\D/g, '');
+  if (!/^\d{10}$/.test(v)) return gate('10桁の数字で入れてください。');
+  NO = v; await load();
+}
+async function load() {
+  try { D = await rpc('leo_jg_open', { p_token: T, p_office_no: NO }); } catch (e) { return gate(e.message); }
+  if (!D || !D.ok) { NO = ''; return gate('事業所番号が違うか、リンクの期限が切れています。'); }
+  render();
+}
+const latest = () => D.subs.length ? D.subs[D.subs.length - 1] : null;
+function render(msg) {
+  const e = JGU.era(D.ym), last = latest(), lv = {};
+  if (last) last.rows.forEach(r => lv[r.key] = r.total_yen);
+  $('sample').innerHTML = D.is_test ? '<div class="sample">見本用の事業所です（実在しない番号・架空の受給者証番号）</div>' : '';
+  $('hd').textContent = `${D.office_name} 様 ／ ${e.y}年${e.m}月分 ／ 締切 ${JGU.md(D.deadline)} ／ リンク期限 ${JGU.md(JGU.lastDay(D.expires_at))}`;
+  const kind = (last && last.service_kind) || D.service_kind;
+  const kinds = [...new Set([kind, ...JGU.KINDS])].map(k => `<option${k === kind ? ' selected' : ''}>${esc(k)}</option>`).join('');
+  const rows = D.rows.map(r => {
+    const v = lv[r.key] != null ? lv[r.key] : '';
+    return `<tr data-key="${r.key}"><td style="white-space:nowrap">…${esc(r.last4)}</td>
+      <td style="width:46%"><input class="num" inputmode="numeric" autocomplete="off" value="${v === '' ? '' : JGU.yen(v)}" placeholder="総費用額" oninput="chk(this)" ${r.flag_open ? 'disabled' : ''}>
+        <div class="w"></div></td>
+      <td style="text-align:right">${r.flag_open ? '<span class="tag t-no">番号違いを連絡済み</span>' : `<button class="sub" onclick="wrong(${r.key},'${esc(r.last4)}')">番号が違う</button>`}</td></tr>`;
+  }).join('');
+  const resRows = latestResults();
+  $('m').innerHTML = `<section class="card"><div class="stamp">${e.m}月分</div>
+    <h2>総費用額を入れる</h2>
+    <p class="note" style="padding-right:62px">${e.y}年${e.m}月分。受給者証番号はレオで入れてあります（下4桁だけ表示）。各行に総費用額を入れて「送る」を押してください。1割の負担額はレオで計算します。</p>
+    <label>サービス種類</label><select id="kind">${kinds}</select>
+    <table style="margin-top:8px"><tr><th>受給者証番号</th><th class="n">総費用額（円）</th><th></th></tr>${rows}</table>
+    <label for="contact">ご担当者の連絡先（お名前・電話またはメール）</label>
+    <input id="contact" maxlength="300" value="${esc(last ? last.contact : '')}" placeholder="例 担当 山田 ／ 059-000-0000">
+    <div id="msg">${msg || ''}</div>
+    <button class="main" onclick="send()">送る</button>
+    <div class="ver">${last ? `送った内容：第${last.version}版（${fmtAt(last.at)}）。直して送ると新しい版になります（前の版も残ります）。` : '送った内容は版ごとに残ります（直しても上書きしません）。'}</div>
+    ${D.subs.length > 1 ? `<p><button class="lite" onclick="cmpSubs()">前の版と比べる</button></p>` : ''}
+  </section>
+  <section class="card"><h2>レオからの結果（受け取る）</h2>
+    ${resRows.length ? `<table><tr><th>受給者証</th><th>管理結果</th><th class="n">管理後の負担額</th><th></th></tr>
+      ${resRows.map(r => `<tr><td>…${esc(r.last4)}</td><td>${esc(JGU.KIND_SHORT[r.result_kind])}</td><td class="n">${JGU.yen(r.after_yen)}円</td>
+        <td style="text-align:right"><button class="lite" onclick="sheet(${r.key},${r.version})">結果票</button></td></tr>`).join('')}</table>
+      <div class="ver">${resRows.map(r => `…${esc(r.last4)}：第${r.version}版（${fmtAt(r.at)}）${r.version > 1 ? ` <a href="javascript:cmpRes(${r.key})">前の版と比べる</a>` : ''}`).join('<br>')}</div>`
+      : '<p class="note">まだ結果はありません。レオで計算が済むと、ここに管理結果と結果票が出ます。</p>'}
+  </section>
+  <section class="card full" id="cmp" style="display:none"></section>`;
+  document.querySelectorAll('tr[data-key] input.num').forEach(chk);
+}
+const fmtAt = t => new Date(t).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+function latestResults() {
+  const m = {}; D.results.forEach(r => { if (!m[r.key] || m[r.key].version < r.version) m[r.key] = r; });
+  return D.rows.map(r => m[r.key]).filter(Boolean);
+}
+function chk(inp) {
+  const tr = inp.closest('tr'), key = +tr.dataset.key, row = D.rows.find(r => r.key === key), v = JGU.parseYen(inp.value), w = tr.querySelector('.w');
+  if (Number.isNaN(v)) { w.innerHTML = '<div class="bad">数字（円）で入れてください。</div>'; return; }
+  w.innerHTML = JGU.warnings(v, row.prev_total).map(k => `<div class="warn">${JGU.WARN_TEXT[k]}。${e2(k)}</div>`).join('');
+}
+const e2 = k => k === 'same' ? '今月の実績で合っているか確かめてください。' : '金額を確かめてください。';
+async function send() {
+  const contact = $('contact').value.trim(), out = [];
+  let bad = false, warn = 0;
+  document.querySelectorAll('tr[data-key]').forEach(tr => {
+    const inp = tr.querySelector('input.num'); if (inp.disabled) return;
+    const v = JGU.parseYen(inp.value), row = D.rows.find(r => r.key === +tr.dataset.key);
+    if (Number.isNaN(v)) bad = true;
+    if (v != null && !Number.isNaN(v)) { out.push({ key: +tr.dataset.key, total_yen: v }); warn += JGU.warnings(v, row.prev_total).length; }
+  });
+  if (bad) return $('msg').innerHTML = '<div class="bad">数字でない金額があります。</div>';
+  if (!out.length) return $('msg').innerHTML = '<div class="bad">総費用額を1つ以上入れてください。</div>';
+  if (!contact) return $('msg').innerHTML = '<div class="bad">ご担当者の連絡先を入れてください。</div>';
+  if (warn && !confirm('確かめてほしい金額があります（黄色の表示）。このまま送りますか？')) return;
+  try {
+    const r = await rpc('leo_jg_submit', { p_token: T, p_office_no: NO, p_service_kind: $('kind').value, p_contact: contact, p_rows: out });
+    if (!r.ok) return $('msg').innerHTML = '<div class="bad">送れませんでした。リンクの期限が切れていないか確かめてください。</div>';
+    D = await rpc('leo_jg_open', { p_token: T, p_office_no: NO });
+    render(`<div class="okmsg">送りました（第${r.version}版）。ありがとうございました。</div>`);
+  } catch (e) { $('msg').innerHTML = `<div class="bad">${esc(e.message)}</div>`; }
+}
+async function wrong(key, last4) {
+  const note = prompt(`受給者証番号（下4桁 ${last4}）が違うことをレオに知らせます。\n正しい番号の下4桁など、分かることがあれば書いてください（空でもかまいません）。`, '');
+  if (note === null) return;
+  try {
+    const r = await rpc('leo_jg_flag', { p_token: T, p_office_no: NO, p_key: key, p_note: note });
+    if (!r.ok) return alert('送れませんでした。');
+    D = await rpc('leo_jg_open', { p_token: T, p_office_no: NO });
+    render('<div class="okmsg">レオに知らせました。番号を確かめるまで、この行の金額は計算に使いません。</div>');
+  } catch (e) { alert(e.message); }
+}
+function cmpSubs() {
+  const n = D.subs.length, a = D.subs[n - 2], b = D.subs[n - 1], va = {}, vb = {};
+  a.rows.forEach(r => va[r.key] = r.total_yen); b.rows.forEach(r => vb[r.key] = r.total_yen);
+  const box = $('cmp'); box.style.display = '';
+  box.innerHTML = `<h2>送った内容の比較（第${a.version}版 ⇔ 第${b.version}版）</h2><table class="cmp"><tr><th>受給者証</th><th class="n">第${a.version}版（${fmtAt(a.at)}）</th><th class="n">第${b.version}版（${fmtAt(b.at)}）</th></tr>
+    ${D.rows.map(r => `<tr><td>…${esc(r.last4)}</td><td class="n">${JGU.yen(va[r.key])}</td><td class="n ${va[r.key] !== vb[r.key] ? 'chg' : ''}">${JGU.yen(vb[r.key])}</td></tr>`).join('')}
+    <tr><td>サービス種類</td><td class="n">${esc(a.service_kind)}</td><td class="n ${a.service_kind !== b.service_kind ? 'chg' : ''}">${esc(b.service_kind)}</td></tr>
+    <tr><td>連絡先</td><td class="n">${esc(a.contact)}</td><td class="n ${a.contact !== b.contact ? 'chg' : ''}">${esc(b.contact)}</td></tr></table>
+    <p class="note">黄色が変わった所です。</p>`;
+  box.scrollIntoView({ behavior: 'smooth' });
+}
+function cmpRes(key) {
+  const vs = D.results.filter(r => r.key === key).sort((x, y) => x.version - y.version), b = vs[vs.length - 1], a = vs[vs.length - 2];
+  const la = a.sheet.lines, lb = b.sheet.lines, box = $('cmp'); box.style.display = '';
+  box.innerHTML = `<h2>結果の比較（…${esc(b.last4)}　第${a.version}版 ⇔ 第${b.version}版）</h2>
+    <p>管理結果：${a.result_kind} ⇒ <b>${b.result_kind}</b></p>
+    <table class="cmp"><tr><th>事業所</th><th class="n">総費用額</th><th class="n">管理後（第${a.version}版）</th><th class="n">総費用額</th><th class="n">管理後（第${b.version}版）</th></tr>
+    ${lb.map(l => { const o = la.find(x => x.office_no === l.office_no && x.name === l.name) || {};
+      return `<tr><td>${esc(l.name)}</td><td class="n">${JGU.yen(o.total)}</td><td class="n">${JGU.yen(o.after)}</td><td class="n ${o.total !== l.total ? 'chg' : ''}">${JGU.yen(l.total)}</td><td class="n ${o.after !== l.after ? 'chg' : ''}">${JGU.yen(l.after)}</td></tr>`; }).join('')}</table>`;
+  box.scrollIntoView({ behavior: 'smooth' });
+}
+function sheet(key, version) {
+  const r = D.results.find(x => x.key === key && x.version === version);
+  if (r) JGU.openSheet({ ...r.sheet, version: r.version });
+}
+if (!/^[0-9a-f]{40,}$/.test(T)) $('m').innerHTML = '<section class="card gate"><h2>リンクが正しくありません</h2><p class="note">レオからご案内したリンクをそのまま開いてください。</p></section>';
+else gate('');
+</script>
+</body></html>

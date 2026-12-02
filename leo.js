@@ -1969,7 +1969,7 @@ async function saveNikki() {
 
 async function renderLeoView(name) {
   if (typeof sgHubTakeView === 'function' && sgHubTakeView(name)) return;
-  document.body.classList.toggle('wide-sheet', name === 'kata' || name === 'master' || name === 'kinmu' || name === 'monitoring');
+  document.body.classList.toggle('wide-sheet', name === 'kata' || name === 'master' || name === 'kinmu' || name === 'monitoring' || name === 'jogan_uke');
   document.body.classList.toggle('jd-on', name === 'jidobetsu');
   $('view').innerHTML = '<p>読み込み中…</p>';
   await loadDuty();
