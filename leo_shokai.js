@@ -3,7 +3,7 @@
 // ⑤上限額管理先（leo_jogan_master の有無） ⑥アセスメント（リンク発行と回答済）
 // （保護者アンケートは見直し用なので初回利用には出さない。2026-11-13 齊藤さん指定）
 // ⑦個別支援計画（原案・本案・同意）
-// ③の署名済みは leo_doc_log。⑥⑦③の発行済みリンクは、案内文とURLを最初から出し、コピーして公式LINEで送る（ポータルは送信しない）。
+// ③の署名済みは leo_doc_log。ポータル署名開始日（LC_PORTAL_SIGN_START）より前の契約・初回利用・退所は紙で署名済みとみなし、未完了にしない。⑥⑦③の発行済みリンクは、案内文とURLを最初から出し、コピーして公式LINEで送る（ポータルは送信しない）。
 const SK_LINE_QR = 'img/leo-line-qr.png';
 // 友だち追加URLは齊藤さんから届いたQR（img/leo-line-qr.png）を読み取ったもの。
 const SK_LINE_ADD_URL = 'https://lin.ee/so8IzX4';
@@ -155,7 +155,7 @@ window.skDocLink = async function (child) {
   try {
     const [parties, infos, types] = await Promise.all([
       sb('leo_doc_party?select=id,child_name,guardian_name,guardian_relation,guardian_address,contract_start,contract_end').catch(() => []),
-      sb('leo_child_info?select=name,guardian_name').catch(() => []),
+      sb('leo_child_info?select=name,guardian_name,left_on').catch(() => []),
       sb('leo_doc_type?select=code&order=sort').catch(() => [])
     ]);
     const p = (parties || []).find(x => skCompact(x.child_name) === skCompact(child)) || {};
@@ -291,7 +291,9 @@ LEO_VIEWS.shokai = async function () {
   const docTypes = (types && types.length) ? types : [{ code: 'keiyaku', label: '利用契約書' }, { code: 'juyo', label: '重要事項説明書' }];
   const docOk = {};
   docTypes.forEach(t => { docOk[t.code] = skSigned(partyLogs.filter(l => l.doc_code === t.code)); });
-  const allSigned = docTypes.length > 0 && docTypes.every(t => docOk[t.code]);
+  const paperEra = typeof lcPaperEra === 'function' && lcPaperEra({ contract_start: start, first_date: kid && kid.first_date, left_on: info && info.left_on });
+  const signedOnPortal = docTypes.length > 0 && docTypes.every(t => docOk[t.code]);
+  const allSigned = signedOnPortal || !!paperEra;
   const lineOk = skLineOn(sel);
   const lineUrl = SK_LINE_ADD_URL;
 
@@ -344,18 +346,19 @@ LEO_VIEWS.shokai = async function () {
 
   const docRows = docTypes.map(t => {
     const logsT = partyLogs.filter(l => l.doc_code === t.code);
-    const st = typeof lcSt === 'function' && party ? lcSt(logsT) : (docOk[t.code] ? '署名済み' : '未');
+    const st = typeof lcCellSt === 'function' ? lcCellSt(logsT, paperEra) : (docOk[t.code] ? '署名済み' : (paperEra ? (typeof LC_PAPER_LABEL === 'string' ? LC_PAPER_LABEL : '紙で署名済み（ポータル以前）') : '未'));
     const btns = party ? ` <button class="back" type="button" onclick="location.hash='leo/contract'">閲覧・印刷・リンク発行へ</button>` : '';
     return `<tr><td>${esc((t.label || t.code).replace(/（.*/, ''))}</td><td>${st}${btns}</td></tr>`;
   }).join('');
   const step3ok = allSigned;
+  const step3yes = signedOnPortal ? '契約書と重要事項は署名済みです' : '紙で署名済み（ポータル以前）';
   const step3 = `<div class="card"><h4>③ 契約書・重要事項説明書</h4>
-    <p>${skSt(step3ok, '契約書と重要事項は署名済みです', 'まだ署名が揃っていません')}</p>
+    <p>${skSt(step3ok, step3yes, 'まだ署名が揃っていません')}</p>
     <p>契約期間：${skPeriod({ start, end })}</p>
-    ${party ? `<table class="tbl"><tr><th>書類</th><th>署名の状況</th></tr>${docRows}</table>` : '<p>この児童の契約相手はまだありません。下の画面で名前を入れて署名リンクを発行できます。</p>'}
+    ${party ? `<table class="tbl"><tr><th>書類</th><th>署名の状況</th></tr>${docRows}</table>` : (paperEra ? '<p>紙で署名済み（ポータル以前）です。ポータル上の署名記録はありません。</p>' : '<p>この児童の契約相手はまだありません。下の画面で名前を入れて署名リンクを発行できます。</p>')}
     ${docUrl ? skLineBox('sk_msg_doc', 'doc', sel, '', liveDoc.token, docUrl, skLastLineSend(sends, 'doc', sel)) : ''}
     ${!docUrl && sel && !allSigned ? `<p><button type="button" onclick="skDocLink('${skArg(sel)}')">署名リンクを発行</button></p>` : ''}
-    ${!docUrl && allSigned ? '<p class="note">署名済みのため、新しい署名リンクは出していません。</p>' : ''}
+    ${!docUrl && allSigned ? (paperEra && !signedOnPortal ? '<p class="note">紙で署名済み（ポータル以前）のため、新しい署名リンクは出していません。これから新しく契約する児童は、ポータルで署名します。</p>' : '<p class="note">署名済みのため、新しい署名リンクは出していません。</p>') : ''}
     <p class="note">署名リンクの発行、署名の状況、署名済み書類の閲覧・印刷、契約期間の入力は、既存の契約画面でも行えます。発行済みのリンクがあれば、上の案内をコピーして公式LINEで送ってください（ポータルからは送りません）。</p>
     <p><a href="#leo/contract">利用契約書・重要事項説明書を開く</a>　<a href="#leo/userinfo">契約期間を利用者情報で直す</a></p></div>`;
 

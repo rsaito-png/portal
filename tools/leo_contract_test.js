@@ -45,4 +45,15 @@ assert.ok(!sql.includes('kin_doc_') && !sql.includes('sui_doc_'), '既存の契�
 const body = fs.readFileSync(path.join(root, 'supabase/leo_contract_body.sql'), 'utf8');
 assert.ok(body.includes('2450201047') || body.includes('２４５０２０１０４７'));
 assert.ok(body.includes('{保護者}') && body.includes('{児童}'));
+assert.strictEqual(box.lcPaperEra({ contract_start: '2026-05-08' }), true, '契約開始が開始日前なら紙');
+assert.strictEqual(box.lcPaperEra({ contract_start: '2026-11-12' }), false, '開始日当日はポータル');
+assert.strictEqual(box.lcPaperEra({ contract_start: '2026-11-16' }), false, '開始日より後はポータル');
+assert.strictEqual(box.lcPaperEra({}), false, '日付なしの新しい児童はポータル');
+assert.strictEqual(box.lcPaperEra({ left_on: '2026-06-05' }), true, '退所日が開始日前なら紙');
+assert.strictEqual(box.lcPaperEra({ first_date: '2027-03-02', contract_start: '2026-02-01' }), true, '契約開始が前なら初回利用日が後でも紙');
+assert.strictEqual(box.lcPaperEra({ first_date: '2026-11-16' }), false, '初回利用日が開始日以降ならポータル');
+assert.ok(box.lcCellSt([], true).includes('紙で署名済み（ポータル以前）'), '紙のときの表示');
+assert.ok(box.lcCellSt([], false) === '未', '日付なしは未のまま');
+assert.ok(box.lcCellSt([{ method: '保護者', signed_at: '2026-11-12T07:41:00+00:00', signed_on: '2026-11-12' }], true).includes('保護者'), 'ポータル署名があればそれを優先');
+
 console.log('ok');

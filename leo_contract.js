@@ -3,6 +3,23 @@ const LC = { link: null };
 const LC_URL = t => location.origin + location.pathname.replace(/[^/]*$/, '') + 'leo_contract_sign.html?t=' + t;
 const lcLast = logs => (logs || []).filter(x => x.method !== 'あとで署名').sort((a, b) => b.signed_at.localeCompare(a.signed_at))[0];
 const lcSt = logs => { const l = lcLast(logs); if (l) return `<span style="color:#2e6b4f">✅ ${esc(l.method)}${l.agent_name ? '（' + esc(l.agent_name) + '・' + esc(l.agent_relation || '') + '）' : ''} ${esc(l.signed_on || new Date(l.signed_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }))}${l.reason ? '（理由：' + esc(l.reason) + '）' : ''}</span>`; return (logs || []).length ? '⏳ あとで署名' : '未'; };
+// ポータルでの契約署名が始まった日。この日より前に契約開始・初回利用・退所した児童は、紙で署名済みとみなす。
+// この日以降の契約と、日付がまだない新しい児童は、これまでどおりポータルで署名する。
+const LC_PORTAL_SIGN_START = '2026-11-12';
+const LC_PAPER_LABEL = '紙で署名済み（ポータル以前）';
+function lcYmd(d) {
+  const s = String(d || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+function lcPaperEra(row) {
+  const ys = [row && row.contract_start, row && row.first_date, row && row.left_on].map(lcYmd).filter(Boolean);
+  return ys.length > 0 && ys.sort()[0] < LC_PORTAL_SIGN_START;
+}
+function lcPaperSt() { return `<span style="color:#2e6b4f">✅ ${esc(LC_PAPER_LABEL)}</span>`; }
+function lcCellSt(logs, paperEra) {
+  if (lcLast(logs)) return lcSt(logs);
+  return paperEra ? lcPaperSt() : lcSt(logs);
+}
 const lcWareki = iso => { if (!iso) return '　　年　　月　　日'; const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number); if (!y || !m || !d) return '　　年　　月　　日'; return `令和${y - 2018}年${m}月${d}日`; };
 const lcFill = (body, p) => String(body || '').split('{保護者}').join(p.guardian || '＿＿＿＿＿＿').split('{児童}').join(p.child || '＿＿＿＿＿＿').split('{契約開始}').join(lcWareki(p.contract_start)).split('{契約終了}').join(lcWareki(p.contract_end)).split('{契約締結日}').join(lcWareki(p.signed_on || p.contract_start)).split('{説明日}').join(lcWareki(p.explained_on || p.signed_on)).split('{説明職員}').join(p.explainer || '＿＿＿＿＿＿').split('{保護者住所}').join(p.address || '＿＿＿＿＿＿＿＿＿＿').split('{続柄}').join(p.relation || '＿＿＿＿');
 const lcInline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
@@ -45,8 +62,8 @@ async function renderLeoContract() {
       sb('leo_doc_type?select=code,label,version,body&order=sort'),
       sb('leo_doc_party?select=id,child_name,guardian_name,guardian_relation,guardian_address,contract_start,contract_end&order=child_name'),
       sb('leo_doc_log?select=id,party_id,doc_code,method,agent_name,agent_relation,reason,signed_on,signed_at,signature,explainer_name,version&order=signed_at'),
-      sb('leo_children?select=name,contract_start,contract_end&order=name').catch(() => []),
-      sb('leo_child_info?select=name,guardian_name').catch(() => []),
+      sb('leo_children?select=name,contract_start,contract_end,first_date&order=name').catch(() => []),
+      sb('leo_child_info?select=name,guardian_name,left_on').catch(() => []),
       (typeof loadLeftIndex === 'function' ? loadLeftIndex().catch(() => ({})) : {}),
       (typeof dvList === 'function' ? dvList('レオ') : null)
     ]);
@@ -64,11 +81,11 @@ async function renderLeoContract() {
       if (isLeft(c.name) && !p) return;
       const inf = infoOf[c.name] || infoByC[compact(c.name)];
       const g = (p && p.guardian_name) || (inf && inf.guardian_name) || '';
-      rows.push({ party: p, child: c.name, guardian: g, start: (p && p.contract_start) || c.contract_start, end: (p && p.contract_end) || c.contract_end, registered: true });
+      rows.push({ party: p, child: c.name, guardian: g, start: (p && p.contract_start) || c.contract_start, end: (p && p.contract_end) || c.contract_end, registered: true, paperEra: lcPaperEra({ contract_start: (p && p.contract_start) || c.contract_start, first_date: c.first_date, left_on: inf && inf.left_on }) });
     });
     parties.forEach(p => {
       if (rows.some(r => compact(r.child) === compact(p.child_name))) return;
-      rows.push({ party: p, child: p.child_name, guardian: p.guardian_name, start: p.contract_start, end: p.contract_end, registered: false });
+      rows.push({ party: p, child: p.child_name, guardian: p.guardian_name, start: p.contract_start, end: p.contract_end, registered: false, paperEra: lcPaperEra({ contract_start: p.contract_start }) });
     });
     const nm = n => esc(n).replace(/'/g, '');
     const li = LC.link ? `<div class="card" style="border:2px solid #e8833a"><b>${esc(LC.link.child)} さん（保護者：${esc(LC.link.guardian)}）の署名リンク</b>（1回限り・1週間）<br><input id="lc_url" readonly value="${esc(LC.link.url)}" style="width:100%" onclick="this.select()"><p><button onclick="const i=$('lc_url');i.select();navigator.clipboard&&navigator.clipboard.writeText(i.value);$('lc_m').textContent='コピーしました'">コピー</button> <span id="lc_m"></span> <a href="${esc(LC.link.url)}" target="_blank" rel="noopener"><button>この端末で署名画面を開く（タブレットを渡す）</button></a> <button class="back" onclick="LC.link=null;renderLeoContract()">閉じる</button></p><p class="note">その場で署名するときは「この端末で署名画面を開く」を押してタブレットを渡します。URLをコピーして保護者の端末で開くこともできます。新しく発行すると、この人の古い未使用リンクは使えなくなります。</p></div>` : '';
@@ -93,7 +110,7 @@ async function renderLeoContract() {
       <p><button onclick="lcIssueVisit()">署名リンクを発行</button></p>
     </div>
     <div class="card">${rows.length ? `<table class="tbl"><tr><th>児童</th><th>保護者</th>${types.map(t => `<th>${esc(t.label.replace(/（.*/, ''))}</th>`).join('')}<th>契約期間</th><th></th></tr>
-    ${rows.map(r => `<tr><td>${esc(r.child)}${r.registered ? '' : ' <span class="note">未登録</span>'}</td><td>${esc(r.guardian)}</td>${types.map(t => `<td>${r.party ? lcSt(logs.filter(l => l.party_id === r.party.id && l.doc_code === t.code)) : '未'}${r.party ? `<br><button class="back" onclick="lcPaper(${r.party.id},'${t.code}','${nm(r.child)}','${nm(t.label)}')">紙で署名済み</button> <button class="back" onclick="lcPrint(${r.party.id},'${t.code}')">印刷</button>` : ''}</td>`).join('')}<td>${period(r)}</td>
+    ${rows.map(r => `<tr><td>${esc(r.child)}${r.registered ? '' : ' <span class="note">未登録</span>'}</td><td>${esc(r.guardian)}</td>${types.map(t => `<td>${lcCellSt(r.party ? logs.filter(l => l.party_id === r.party.id && l.doc_code === t.code) : [], r.paperEra)}${r.party ? `<br><button class="back" onclick="lcPaper(${r.party.id},'${t.code}','${nm(r.child)}','${nm(t.label)}')">紙で署名済み</button> <button class="back" onclick="lcPrint(${r.party.id},'${t.code}')">印刷</button>` : ''}</td>`).join('')}<td>${period(r)}</td>
       <td><button onclick="lcIssueChild('${nm(r.child)}')">署名リンク発行</button>${typeof dvCell === 'function' ? dvCell('レオ', r.child, r.child) : ''}</td></tr>`).join('')}</table>` : '<p>利用者がまだいません。上の欄で見学者の名前を入れて発行できます。</p>'}</div>
     <div class="card"><h4>文面</h4><p>${types.map(t => `<button class="back" onclick="lcEdit('${t.code}')">${esc(t.label)} を見る・編集</button>`).join(' ')}</p><div id="lc_body"></div></div>`;
   } catch (e) { $('view').innerHTML = back + `<p>${esc(e.message)}</p>`; }
