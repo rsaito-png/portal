@@ -1,6 +1,7 @@
 -- 上限管理 受付所：先方の画面に児童氏名を伏字で出す（2026-12-02 齊藤さん「慣例に則って〇山〇男みたいに」）
 -- 姓・名それぞれ、1文字目から1つおきに〇にする（山田 太男→〇田〇男、2文字→〇X、1文字→〇）。
 -- 伏字はこの関数（サーバー側）で作り、匿名の画面には氏名をそのまま渡さない。
+-- 結果票（sheet）も伏字・受給者証番号は下4桁にして渡す。レオ側（ログイン）の結果票は実名のまま。
 create or replace function public.leo_jg_mask(p_name text) returns text
 language sql immutable set search_path = public as $$
   select coalesce(string_agg(
@@ -39,7 +40,13 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('key', oc.id, 'last4', right(coalesce(public.leo_jg_jno(oc, o.is_test), ''), 4), 'masked', public.leo_jg_mask(oc.child),
       'version', x.version, 'at', x.created_at, 'result_kind', x.result_kind,
       'after_yen', (select (ln->>'after')::int from jsonb_array_elements(x.lines) ln where ln->>'office_id' = o.id::text limit 1),
-      'sheet', x.sheet) order by oc.sort_no, x.version), '[]'::jsonb) into res
+      -- 結果票も先方には伏字で渡す（2026-12-02 齊藤さん「結果票も伏字にして」）。決まった項目だけを詰め直し、氏名・番号の全桁は入れない
+      'sheet', jsonb_build_object('ym', x.sheet->'ym', 'city_no', x.sheet->'city_no', 'cap', x.sheet->'cap', 'kind', x.sheet->'kind',
+        'lines', x.sheet->'lines', 'sumTotal', x.sheet->'sumTotal', 'sumBurden', x.sheet->'sumBurden', 'sumAfter', x.sheet->'sumAfter',
+        'made_on', x.sheet->'made_on', 'masked', true,
+        'child', public.leo_jg_mask(coalesce(x.sheet->>'child', oc.child)),
+        'guardian', public.leo_jg_mask(x.sheet->>'guardian'),
+        'jukyusha_no', '…' || right(coalesce(public.leo_jg_jno(oc, o.is_test), x.sheet->>'jukyusha_no', ''), 4))) order by oc.sort_no, x.version), '[]'::jsonb) into res
   from public.leo_jg_office_child oc join public.leo_jg_result x on x.child = oc.child and x.ym = l.ym and x.is_test = o.is_test
   where oc.office_id = o.id and oc.active
     and exists (select 1 from jsonb_array_elements(x.lines) ln where ln->>'office_id' = o.id::text);

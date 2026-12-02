@@ -123,7 +123,7 @@
       <div class="res"><b>利用者負担上限額管理結果　【 ${s.kind} 】</b>${opts}</div>
       <table><tr><th>項番</th><th>事業所番号</th><th>事業所名称</th><th>総費用額</th><th>利用者負担額</th><th>管理結果後利用者負担額</th></tr>${rows}
       <tr><td colspan="3" style="text-align:center">合計</td><td class="n">${yen(s.sumTotal)}</td><td class="n">${yen(s.sumBurden)}</td><td class="n">${yen(s.sumAfter)}</td></tr></table>
-      <div class="ver">第${s.version || 1}版　作成日 ${escH(String(s.made_on || '').replace(/-/g, '/'))}</div>
+      ${s.masked ? '<div class="ver">児童名・保護者名は伏字、受給者証番号は下4桁で表示しています（正式な内容はレオで保管しています）。</div>' : ''}<div class="ver">第${s.version || 1}版　作成日 ${escH(String(s.made_on || '').replace(/-/g, '/'))}</div>
     </body></html>`;
   }
   function openSheet(s) {

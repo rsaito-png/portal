@@ -37,3 +37,7 @@ console.log('kyosei ok');
 { const m = fs.readFileSync(path.join(root, 'supabase/leo_jogan_uke_mask.sql'), 'utf8');
   assert.ok(m.includes("'masked', public.leo_jg_mask(oc.child)") && html.includes('r.masked') && !/\.child\b/.test(html)); }
 console.log('mask ok');
+// 結果票も先方には伏字（決まった項目だけ詰め直す）
+{ const m = fs.readFileSync(path.join(root, 'supabase/leo_jogan_uke_mask.sql'), 'utf8');
+  assert.ok(m.includes("'guardian', public.leo_jg_mask(") && m.includes("'jukyusha_no', '…' || right(") && !m.includes("'sheet', x.sheet)")); }
+console.log('mask sheet ok');
