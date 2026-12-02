@@ -95,7 +95,7 @@
     const statusRows = offices.flatMap(o => ocsOf(o).map(oc => {
       const s = rowState(oc);
       return `<tr><td>${esc(o.name)}${o.is_test ? ' <span class="test">見本</span>' : ''}</td><td>${last4(s.ci.jno)}<br><small>${esc(oc.child)}</small></td>
-        <td>${s.sub && s.total != null ? fmtAt(s.sub.submitted_at) + (s.sub.version > 1 ? `<br><small>第${s.sub.version}版</small>` : '') : '—'}</td>
+        <td>${s.sub && s.total != null ? fmtAt(s.sub.submitted_at) + (s.sub.version > 1 ? `<br><small>第${s.sub.version}版</small>` : '') + (s.sub.source === 'leo_proxy_mail' ? '<br><span class="tag t-w">レオが代理入力（メール受領）</span>' : '') : '—'}</td>
         <td class="n">${s.total != null ? JGU.yen(s.total) : '—'}</td><td class="n">${s.ichi != null ? JGU.yen(s.ichi) + (s.ci.mushouka ? '<br><small>無償化</small>' : '') : '—'}</td>
         <td><span class="tag ${s.st[1]}">${esc(s.st[0])}</span>${s.f ? `<br><small>${esc(s.f.note || '')}</small><br><button class="jr" onclick="jguResolve(${s.f.id})">番号を確かめた</button>` : ''}</td></tr>`;
     })).join('');
@@ -106,6 +106,7 @@
         <td class="hide-sp"><small>${esc(o.contact_email || 'メール未登録')}</small></td>
         <td><span class="tag ${lc}">${ls}</span>${l ? `<br><small>締切 ${JGU.md(l.deadline)}<br>期限 ${JGU.md(JGU.lastDay(l.expires_at))}<br>${l.opened_at ? '開いた ' + fmtAt(l.opened_at) : 'まだ開かれていない'}</small>` : ''}</td>
         <td style="white-space:nowrap">${o.office_no && n ? `<button class="jl" onclick="jguIssue(${o.id})">${l ? '作り直す' : '発行'}</button>` : '<small class="note">番号と児童を登録すると発行できます</small>'}
+          ${n ? `<br><button class="jl" onclick="jguProxy(${o.id})">メールで届いた分を入れる</button>` : ''}
           ${l ? `<br><button class="jl" onclick="jguGuide(${o.id})">案内文</button><br><button class="jr" onclick="jguRevoke(${l.id})">無効にする</button>` : ''}</td></tr>`;
     }).join('');
     return `<div class="jgu sheet-scroll">${css()}
@@ -125,6 +126,24 @@
       <div class="jc"><h4>管理結果を確定して結果票を作る</h4>${resultSection()}</div>
       ${masterSection()}
     </div>`;
+  };
+
+  // メールで一覧表をくれた事業所の分を、レオが代理入力する（リンクは送らない）。新しい版として積む
+  window.jguProxy = async function (id) {
+    const o = officeOf(id), ocs = D.ocs.filter(c => c.office_id === id && c.active), rows = [];
+    for (const oc of ocs) {
+      const v = prompt(`${o.name}／${oc.child}（${last4(childInfo(oc).jno).replace(/<[^>]+>/g, '')}）\n届いた一覧表の総費用額（円）。載っていなければ空のまま OK`, '');
+      if (v === null) return;
+      const t = JGU.parseYen(v);
+      if (String(v).trim() !== '' && (t == null || Number.isNaN(t))) return alert('金額の形が違います：' + v);
+      if (String(v).trim() !== '') rows.push({ oc_id: oc.id, total_yen: t });
+    }
+    if (!rows.length) return alert('金額が1つもありません。');
+    const note = prompt('メモ（例：12/1 メールで受領）', '') ?? '';
+    if (!confirm(`${o.name}の${S.ym.replace('-', '年')}月分として、レオが代理入力（メール受領）します。前の版は消えません。よいですか？`)) return;
+    try { const v = await rpcSb('leo_jg_proxy_submit', { p_ym: S.ym, p_office_id: id, p_service_kind: o.service_kind, p_rows: rows, p_note: note });
+      S.msg = `${o.name}：代理入力を第${v}版として保存しました。`; renderLeoView('jogan_uke');
+    } catch (e) { alert('保存できませんでした：' + e.message); }
   };
 
   // ===== 版の比較（先方の入力） =====

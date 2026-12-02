@@ -41,3 +41,7 @@ console.log('mask ok');
 { const m = fs.readFileSync(path.join(root, 'supabase/leo_jogan_uke_mask.sql'), 'utf8');
   assert.ok(m.includes("'guardian', public.leo_jg_mask(") && m.includes("'jukyusha_no', '…' || right(") && !m.includes("'sheet', x.sheet)")); }
 console.log('mask sheet ok');
+// 代理入力（メール受領）
+{ const m = fs.readFileSync(path.join(root, 'supabase/leo_jogan_uke_proxy.sql'), 'utf8'), j = fs.readFileSync(path.join(root, 'leo_jogan_uke.js'), 'utf8');
+  assert.ok(m.includes("'leo_proxy_mail'") && m.includes('revoke all on function public.leo_jg_proxy_submit') && j.includes("rpcSb('leo_jg_proxy_submit'") && j.includes('レオが代理入力（メール受領）')); }
+console.log('proxy ok');
