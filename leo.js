@@ -4015,11 +4015,13 @@ async function saveLine(child, id, did) {
   if (DEMO) { m.textContent = '見本モードなので保存しません。'; return; }
   try { const name = await myName();
     if (did) await sb(`leo_line_drafts?id=eq.${did}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ body, updated_at: new Date().toISOString() }) });
-    else await sb('leo_line_drafts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ day: LINE_DAY, child, body, author_name: name }) });
+    else { const r = await sb('leo_line_drafts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ day: LINE_DAY, child, body, author_name: name }) }); if (r && r[0] && r[0].id) LINE_NEW_ID[id] = r[0].id; }
     await sb('rpc/leo_activity_from_drafts', { method: 'POST', body: JSON.stringify({ p_day: LINE_DAY }) });
     m.textContent = '保存し、日誌の活動記録へ転記しました。'; } catch (e) { m.textContent = e.message; }
 }
+const LINE_NEW_ID = {}; // 保存したばかりの下書きのid（再読み込み前でもコピーで送信済みの印をつけるため）
 async function copyLine(id, child, did) {
+  did = did || LINE_NEW_ID[id];
   const m = $(id + '_m'); try { await navigator.clipboard.writeText($(id).value); m.textContent = 'コピーしました。公式LINEのトークに貼って送ってください。'; } catch (e) { m.textContent = 'コピーできませんでした。長押しで選んでコピーしてください。'; }
   if (!DEMO && did) try { await sb(`leo_line_drafts?id=eq.${did}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ sent_line: true }) }); } catch (e) { }
 }
@@ -4147,7 +4149,7 @@ async function ldSave(child, id, did) {
   try {
     const author = await myName();
     if (did) await sb(`leo_line_drafts?id=eq.${did}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ body, updated_at: new Date().toISOString() }) });
-    else await sb('leo_line_drafts', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ day: LD_DAY, child, body, author_name: author }) });
+    else { const r = await sb('leo_line_drafts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ day: LD_DAY, child, body, author_name: author }) }); if (r && r[0] && r[0].id) LINE_NEW_ID[id] = r[0].id; }
     // 旧画面・日誌（児童ごと）と共有するため diary_draft にも残す（無くても転記は進む）
     try { await sb('leo_diary_draft?on_conflict=child,day', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ child, day: LD_DAY, body, author, updated_at: new Date().toISOString() }) }); } catch (e) { }
     await sb('rpc/leo_activity_from_drafts', { method: 'POST', body: JSON.stringify({ p_day: LD_DAY }) });
@@ -4157,6 +4159,7 @@ async function ldSave(child, id, did) {
   } catch (e) { m.style.color = '#c00'; m.textContent = '保存できません：' + e.message; }
 }
 async function ldCopy(id, did) {
+  did = did || LINE_NEW_ID[id];
   const cm = $(id + '_cm'), b = $(id + '_c');
   try { await navigator.clipboard.writeText($(id).value); cm.style.color = '#080'; cm.textContent = 'コピーしました'; b.textContent = 'コピーしました ✔'; }
   catch (e) { cm.style.color = '#c00'; cm.textContent = 'コピーできません。文字を長押しで選んでコピーしてください'; return; }
