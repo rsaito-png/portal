@@ -2431,6 +2431,18 @@ const DEMO_ASSESS = [{ name: '児童A', source: '見本', updated_at: '2026-10-0
 
 const WD = ['月', '火', '水', '木', '金', '土', '日'], TMODE = ['送迎あり', '迎えのみ', '送りのみ', '保護者送迎', 'なし'];
 const INFO_F = [['guardian_name', '保護者氏名'], ['guardian_phone', '保護者 電話'], ['guardian_phone2', '予備の電話'], ['emergency_contact', '緊急連絡先（続柄・電話）'], ['home_address', '自宅住所']];
+// leo_child_info / leo_child_care の文字数上限（DBの CHECK と同じ）。超えると保存が 400 になる
+const INFO_LIM = { guardian_name: 100, guardian_phone: 60, guardian_phone2: 60, emergency_contact: 200, home_address: 200, pickup_place: 200, dropoff_place: 200, transport_note: 500, note: 1000, soudan_office: 100, soudan_person: 60 };
+const INFO_LIM_L = { guardian_name: '保護者氏名', guardian_phone: '保護者 電話', guardian_phone2: '予備の電話', emergency_contact: '緊急連絡先', home_address: '自宅住所', pickup_place: '乗る場所', dropoff_place: '降りる場所', transport_note: '送迎のメモ', note: 'メモ', soudan_office: '相談支援事業所名', soudan_person: '担当の相談支援専門員' };
+const CARE_NOTE_LIM = 1000;
+function uiTooLong(o, lim, lab) {
+  for (const f of Object.keys(lim)) {
+    const v = o && o[f] != null ? String(o[f]) : '';
+    const n = [...v].length;
+    if (n > lim[f]) return `${lab[f] || f}は${lim[f]}文字以内で入れてください（今は${n}文字です）。`;
+  }
+  return '';
+}
 const UI_NAME_TABLES = [['leo_child_plan', 'name'], ['leo_child_assess', 'name'], ['leo_child_info', 'name'], ['leo_child_care', 'child'], ['leo_children', 'name']];
 function uiCanon(s) {
   return typeof canonChildName === 'function' ? canonChildName(s) : String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -2662,10 +2674,10 @@ LEO_VIEWS.userinfo = async function () {
       <label><span>送迎の種類</span><select data-t="info" data-f="transport_mode" ${ro}><option value=""></option>${TMODE.map(o => `<option ${o === i.transport_mode ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
       <label class="wide"><span>送迎の曜日</span>${WD.map(w => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" class="ui_wd" value="${w}" ${(i.transport_days || []).includes(w) ? 'checked' : ''} ${ro}> ${w}</label>`).join('')}</label>
       ${kin('pickup_place', '乗る場所（迎え）', i.pickup_place)}${kin('dropoff_place', '降りる場所（送り）', i.dropoff_place)}
-      <label class="wide"><span>送迎の配慮（座席・チャイルドシート・引き渡し相手・アレルギー等）※送迎画面にも出ます</span><textarea data-t="care" data-f="note" rows="3" ${ro}>${esc(C[nm] || '')}</textarea></label>
-      <label class="wide"><span>送迎のメモ</span><textarea data-t="info" data-f="transport_note" rows="2" ${ro}>${esc(i.transport_note || '')}</textarea></label></div></div>
+      <label class="wide"><span>送迎の配慮（座席・チャイルドシート・引き渡し相手・アレルギー等）※送迎画面にも出ます（1000文字まで）</span><textarea data-t="care" data-f="note" rows="3" ${ro}>${esc(C[nm] || '')}</textarea></label>
+      <label class="wide"><span>送迎のメモ（500文字まで）</span><textarea data-t="info" data-f="transport_note" rows="2" ${ro}>${esc(i.transport_note || '')}</textarea></label></div></div>
     <div class="uic"><h4>② 保護者・連絡先</h4><div class="uig">${INFO_F.map(([f, l]) => kin(f, l, i[f])).join('')}</div></div>
-    <div class="uic"><h4>③ Googleフォト・メモ</h4><div class="uig">${kin('album_url', '共有アルバムのリンク（https://…）', i.album_url, 'type="url"')}<label class="wide"><span>メモ</span><textarea data-t="info" data-f="note" rows="3" ${ro}>${esc(i.note || '')}</textarea></label></div></div>
+    <div class="uic"><h4>③ Googleフォト・メモ</h4><div class="uig">${kin('album_url', '共有アルバムのリンク（https://…）', i.album_url, 'type="url"')}<label class="wide"><span>メモ（1000文字まで）</span><textarea data-t="info" data-f="note" rows="3" ${ro}>${esc(i.note || '')}</textarea></label></div></div>
     ${leaveBox}
     </div>${mg ? `<button onclick="uiSave()">保存</button> <span id="ui_msg"></span>` : ''}${mg && nm ? `<p style="margin-top:28px"><button onclick="uiDelete()" style="color:#c00;border-color:#c00">この児童を削除</button></p>` : ''}`;
 };
@@ -2748,6 +2760,8 @@ async function uiSaveJk() {   // 「受給者証」タブの保存：受給者�
   if (childWrite.error) { m.textContent = childWrite.error; return; }
   const hasInfo = 'soudan_office' in info || 'soudan_person' in info;
   if (hasInfo) { info.name = name; Object.keys(info).forEach(f => { if (info[f] === '') info[f] = null; }); }
+  const tooJk = uiTooLong(info, INFO_LIM, INFO_LIM_L);
+  if (tooJk) { m.textContent = tooJk; return; }
   if (DEMO) { m.textContent = '見本モードなので保存しません。'; return; }
   const up = (t, k, r) => sb(`${t}?on_conflict=${k}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([r]) });
   try {
@@ -2772,6 +2786,8 @@ async function uiSave() {
   info.name = name; info.transport_days = [...w.querySelectorAll('.ui_wd:checked')].map(x => x.value);
   Object.keys(info).forEach(f => { if (info[f] === '') info[f] = null; }); info.transport_days = info.transport_days || [];
   if (info.album_url && !/^https:\/\//.test(info.album_url)) { m.textContent = 'アルバムのリンクは https:// で始まるものを入れてください。'; return; }
+  const too = uiTooLong(info, INFO_LIM, INFO_LIM_L) || (care.note && [...care.note].length > CARE_NOTE_LIM ? `送迎の配慮は${CARE_NOTE_LIM}文字以内で入れてください（今は${[...care.note].length}文字です）。` : '');
+  if (too) { m.textContent = too; return; }
   if (DEMO) { m.textContent = '見本モードなので保存しません。'; return; }
   const up = (t, k, r) => sb(`${t}?on_conflict=${k}`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([r]) });
   try {
