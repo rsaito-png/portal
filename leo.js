@@ -3203,7 +3203,7 @@ async function planPrint(id) {
 // リンクのコピー：結果をボタンのすぐ下に必ず表示（成功＝緑、失敗＝URL欄を出して手でコピー）
 // 個別支援計画の保護者向け案内（来月の利用予定と同じく、文章＋リンクをまとめてコピーする）
 /* plan-line:start */
-const PLAN_LINE_SIGN = '中村　友香';
+const PLAN_LINE_SIGN = 'レオ';
 function planLineDue(fromYmd) {
   const base = fromYmd || (typeof today === 'function' ? today() : new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }));
   const p = String(base).split('-').map(Number);
