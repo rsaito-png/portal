@@ -2432,8 +2432,8 @@ const DEMO_ASSESS = [{ name: '児童A', source: '見本', updated_at: '2026-10-0
 const WD = ['月', '火', '水', '木', '金', '土', '日'], TMODE = ['送迎あり', '迎えのみ', '送りのみ', '保護者送迎', 'なし'];
 const INFO_F = [['guardian_name', '保護者氏名'], ['guardian_phone', '保護者 電話'], ['guardian_phone2', '予備の電話'], ['emergency_contact', '緊急連絡先（続柄・電話）'], ['home_address', '自宅住所']];
 // leo_child_info / leo_child_care の文字数上限（DBの CHECK と同じ）。超えると保存が 400 になる
-const INFO_LIM = { guardian_name: 100, guardian_phone: 60, guardian_phone2: 60, emergency_contact: 200, home_address: 200, pickup_place: 200, dropoff_place: 200, transport_note: 500, note: 1000, soudan_office: 100, soudan_person: 60 };
-const INFO_LIM_L = { guardian_name: '保護者氏名', guardian_phone: '保護者 電話', guardian_phone2: '予備の電話', emergency_contact: '緊急連絡先', home_address: '自宅住所', pickup_place: '乗る場所', dropoff_place: '降りる場所', transport_note: '送迎のメモ', note: 'メモ', soudan_office: '相談支援事業所名', soudan_person: '担当の相談支援専門員' };
+const INFO_LIM = { guardian_name: 100, guardian_phone: 60, guardian_phone2: 60, emergency_contact: 200, home_address: 200, pickup_place: 200, dropoff_place: 200, transport_note: 500, soudan_office: 100, soudan_person: 60 };
+const INFO_LIM_L = { guardian_name: '保護者氏名', guardian_phone: '保護者 電話', guardian_phone2: '予備の電話', emergency_contact: '緊急連絡先', home_address: '自宅住所', pickup_place: '乗る場所', dropoff_place: '降りる場所', transport_note: '送迎のメモ', soudan_office: '相談支援事業所名', soudan_person: '担当の相談支援専門員' };
 const CARE_NOTE_LIM = 1000;
 function uiTooLong(o, lim, lab) {
   for (const f of Object.keys(lim)) {
@@ -2677,7 +2677,7 @@ LEO_VIEWS.userinfo = async function () {
       <label class="wide"><span>送迎の配慮（座席・チャイルドシート・引き渡し相手・アレルギー等）※送迎画面にも出ます（1000文字まで）</span><textarea data-t="care" data-f="note" rows="3" ${ro}>${esc(C[nm] || '')}</textarea></label>
       <label class="wide"><span>送迎のメモ（500文字まで）</span><textarea data-t="info" data-f="transport_note" rows="2" ${ro}>${esc(i.transport_note || '')}</textarea></label></div></div>
     <div class="uic"><h4>② 保護者・連絡先</h4><div class="uig">${INFO_F.map(([f, l]) => kin(f, l, i[f])).join('')}</div></div>
-    <div class="uic"><h4>③ Googleフォト・メモ</h4><div class="uig">${kin('album_url', '共有アルバムのリンク（https://…）', i.album_url, 'type="url"')}<label class="wide"><span>メモ（1000文字まで）</span><textarea data-t="info" data-f="note" rows="3" ${ro}>${esc(i.note || '')}</textarea></label></div></div>
+    <div class="uic"><h4>③ Googleフォト・メモ</h4><div class="uig">${kin('album_url', '共有アルバムのリンク（https://…）', i.album_url, 'type="url"')}<label class="wide"><span>メモ</span><textarea data-t="info" data-f="note" rows="3" ${ro}>${esc(i.note || '')}</textarea></label></div></div>
     ${leaveBox}
     </div>${mg ? `<button onclick="uiSave()">保存</button> <span id="ui_msg"></span>` : ''}${mg && nm ? `<p style="margin-top:28px"><button onclick="uiDelete()" style="color:#c00;border-color:#c00">この児童を削除</button></p>` : ''}`;
 };
