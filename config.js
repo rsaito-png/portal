@@ -115,13 +115,13 @@ window.PORTAL_CONFIG = {
     { id: 'kintoun', logo: 'img/logo/kintoun.webp', name: '金斗雲', kind: '居宅介護', color: '#c9a227',
       pt: { '打刻': 'Ponto', '記録記入': 'Preencher registro', 'スケジュール表': 'Escala / agenda', '今月の記録': 'Registros deste mês', '利用者・契約': 'Usuários e contratos', '請求情報': 'Informações de cobrança', 'その他': 'Outros',
         '土日スケジュール': 'Agenda de sábado e domingo', '支給量と土曜の予定': 'Cota mensal e visitas de sábado', '利用契約書・重要事項説明書': 'Contrato e explicação de itens importantes', '居宅介護計画の同意': 'Consentimento do plano de cuidados', 'サービス提供実績記録表': 'Registro de serviços prestados', '記録・署名チェック': 'Verificar registros e assinaturas', '台帳': 'Livro de registros', 'アセスメント・会議録': 'Avaliação e atas de reunião', 'ヒヤリハット': 'Quase-acidentes', '受付': 'Recepção (pedidos/relatos)', '書類': 'Documentos' },
-      // GAS・印刷タイルは外し、ポータル記録中心。請求CSV専用画面(#kintoun/seikyu)は未作成→実績記録表に請求用JSONあり
+      // GAS・印刷タイルは外し、ポータル記録中心。請求CSV画面は #kintoun/seikyu（kin_billing.js）
       groups: [
         ['📝', '記録記入', ['記録記入']],
         ['📅', '土日スケジュール', ['土日スケジュール', '支給量と土曜の予定']],
         ['📋', '今月の記録', ['今月の記録']],
         ['👤', '利用者・契約', ['利用契約書・重要事項説明書', '居宅介護計画の同意']],
-        ['💴', '請求情報', ['サービス提供実績記録表', '記録・署名チェック', '台帳']],
+        ['💴', '請求情報', ['サービス提供実績記録表', '国保連請求（請求CSV）', '記録・署名チェック', '台帳']],
         ['⚠️', 'ヒヤリハット', ['ヒヤリハット']] ],
       tiles: [
       ['📝', '記録記入', '#kintoun/write', 'サービス実施記録。通常・同じ建物で連続・まとめて署名', 'main'],
@@ -131,6 +131,7 @@ window.PORTAL_CONFIG = {
       ['📄', '利用契約書・重要事項説明書', '#kintoun/contract', '契約書・重要事項説明書・計画書の署名状況／署名リンク発行'],
       ['📝', '居宅介護計画の同意', '#kintoun/consent', '計画を見て、iPadで同意（Googleフォームの代わり）'],
       ['🧾', 'サービス提供実績記録表', '#kintoun/jisseki', '月次集計（算定コード・単位）／請求CSV用データ'],
+      ['💴', '国保連請求（請求CSV）', '#kintoun/seikyu', '請求CSV（J111・J121・J611）を作る。送信はしない／事務・管理者向け'],
       ['✅', '記録・署名チェック', '#kintoun/check', '署名待ち・職員名空・二重記録・記録漏れ／署名リンク発行'],
       ['📒', '台帳', '#kintoun/ledger', '利用者・支給と利用・事業所設定・書類履歴'],
       ['🔍', 'アセスメント・会議録', '', 'Bot下書き（依頼制）・要確認'],

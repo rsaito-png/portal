@@ -1225,7 +1225,7 @@ function leoCloseItems(tday, manualUrl) {
   return [
     { kind: 'close', key: 'leo:close:' + ym + ':nikki', title: mm + '月分の実績に漏れがないか確かめる', link: '#leo/check', due: leoCloseDue(tday, 3), note: base + '　自分の実績記録の表（#leo/jidobetsu）を仕上げたら、「月末チェック」を開いて要修正が0件か見ます。0件なら「済」です。' },
     { kind: 'close', key: 'leo:close:' + ym + ':kakunin', title: mm + '月分の実績確認を保護者に送る', link: '#leo/kakunin', due: leoCloseDue(tday, 5), note: base + '　児童別の実績記録（#leo/jidobetsu）の一番下の「コピー」を押すと、実績確認の文がコピーされ、「送りました（返事待ち）」になります。保護者が確認すると「確認済み」です。隣の「公式LINEを開く」から公式LINEに移り、貼って送ってください。お昼代・おやつ代は確認画面に出ます。利用料の請求は、上限管理のあとの別の依頼です。' },
-    { kind: 'close', key: 'leo:close:' + ym + ':jippi', title: mm + '月分の実費を請求する（Squareのリンクと公式LINE）', link: '#leo/jippi', due: leoCloseDue(tday, 10), note: base + '　齊藤さんの上限管理が終わってから送る。利用料実費請求（#leo/jippi）でリンクを作り、文面を公式LINEで送る。入金は「この月の入金を取り込む」。' },
+    { kind: 'close', key: 'leo:close:' + ym + ':jippi', title: mm + '月分の実費を請求する（Squareのリンクと公式LINE）', link: '#leo/jippi', due: leoCloseDue(tday, 10), note: base + '　安藤さんの上限管理が終わってから送る。利用料実費請求（#leo/jippi）でリンクを作り、文面を公式LINEで送る。入金は「この月の入金を取り込む」。' },
   ];
 }
 function leoKakuninOpenCount(links, confs) {
@@ -2397,8 +2397,8 @@ LEO_VIEWS.check = async function () {
   const warnRows = show.filter(r => r.sev === '注意');
   const chairRows = show.filter(r => r.sev === '会長');
   const foot = done
-    ? `<div class="card" style="background:#e8f3ec"><b>要修正は0件です。</b>私への依頼で「済」を押してください。齊藤さんへ「上限管理を始められます」と届きます。</div>`
-    : `<div class="card" style="background:#f3e0d4"><b>0件になったら「済」です。</b>齊藤さんへ「上限管理を始められます」と届きます。</div>`;
+    ? `<div class="card" style="background:#e8f3ec"><b>要修正は0件です。</b>私への依頼で「済」を押してください。安藤さんへ「上限管理を始められます」と届きます。</div>`
+    : `<div class="card" style="background:#f3e0d4"><b>0件になったら「済」です。</b>安藤さんへ「上限管理を始められます」と届きます。</div>`;
   return `<h3>${y}年${m}月分の月末チェック</h3>${demoNote()}
     <p class="ptabs"><button type="button" onclick="leoCheckShift(-1)">← 前の月</button> <b>${y}年${m}月</b>${chip} <button type="button" onclick="leoCheckShift(1)">次の月 →</button></p>
     <p class="note">問題がある行だけを出しています。ボタンを押して直し、戻ってくると件数が更新されます。全部直して要修正が0件になったら、私への依頼で「済」を押します。</p>

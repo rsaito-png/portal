@@ -1,7 +1,7 @@
 // レオ 上限額管理（#leo/jogan）：対象児童の月次・総費用額を入れて、相手事業所へのメール下書きを開く。
 // 区分（レオが管理／他所が管理）が違っても、送る文面は同じ＝その月の利用金額（総費用額）。送信はしない。
 (function (g) {
-  const JOGAN_SIGN = 'レオ　宮本';
+  const JOGAN_SIGN = 'レオ　安藤';
   const JOGAN_SIDES = ['レオが管理', '他所が管理'];
 
   function joganParseYen(raw) {
@@ -279,7 +279,7 @@
       return cards || '<p class="note">この区分の対象はいません。</p>';
     };
     return `<h3>上限額管理</h3>${demoNote()}
-      <p class="note">上限額管理がある児童だけです（無償化・レオのみ・不要は出しません）。区分が違っても、メールの文面は同じです。その月の利用金額（総費用額）を相手事業所へ下書きします。ポータルからは送りません。開いた下書きを、soumu@（宮本）のメールで確認してから送ってください。署名は「${JOGAN_SIGN}」です。対象児童・相手先は下の「対象児童マスタ」で手で直せます。</p>
+      <p class="note">上限額管理がある児童だけです（無償化・レオのみ・不要は出しません）。区分が違っても、メールの文面は同じです。その月の利用金額（総費用額）を相手事業所へ下書きします。ポータルからは送りません。開いた下書きを、soumu@のメールの下書きを、安藤さんが確認してから送ってください。署名は「${JOGAN_SIGN}」です。対象児童・相手先は下の「対象児童マスタ」で手で直せます。</p>
       <p class="ptabs"><button type="button" onclick="joganShift(-1)">← 前の月</button> <b>${y}年${m}月分</b> <button type="button" onclick="joganShift(1)">次の月 →</button></p>
       <p><input type="month" value="${JG_MONTH}" onchange="joganMonth(this.value)" style="width:auto"></p>
       ${missing || (JG_ROWS.length ? `<p>対象 ${JG_ROWS.length}人・下書きできる ${ready}人${noMail ? `・送信不可（メール未設定） ${noMail}人` : ''}</p>` : '<p>有効な対象児童がありません。下のマスタから追加してください。</p>')}

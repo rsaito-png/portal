@@ -337,6 +337,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="kin_contract.js?v=20261117docs"></script>
 <script src="kin_print.js?v=202610162340"></script>
 <script src="kin_jisseki.js?v=202610162340"></script>
+<script src="kin_billing.js?v=202612041"></script>
 <script src="todo_auto.js?v=20261202todoauto1"></script>
 <script src="report.js?v=20261202todoauto1"></script>
 <script src="ht.js?v=20261201comm"></script>
@@ -650,6 +651,7 @@ async function render() {
   if (id === 'kintoun' && sub === 'contract') return renderKinContract();
   if (id === 'kintoun' && sub === 'print') return renderKinPrint();
   if (id === 'kintoun' && sub === 'jisseki') return renderKinJisseki();
+  if (id === 'kintoun' && sub === 'seikyu') return renderKinSeikyu();
   if (id === 'kintoun' && sub === 'check') return renderKinCheck();
   if (id === 'kintoun' && sub === 'visit') { KV.id = null; return renderKinVisit(); }
   if (id === 'kintoun' && sub === 'write') return renderKinWrite();
