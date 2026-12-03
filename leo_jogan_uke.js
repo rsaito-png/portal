@@ -123,7 +123,8 @@
     }).join('');
     return `<div class="jgu sheet-scroll">${css()}
       <h3>上限管理 受付所（レオが管理事業所の分）</h3>
-      <p class="note">他の事業所に専用リンクを送り、総費用額を入れてもらいます。レオから実績を報告する分（他社が管理）は、これまでどおりメールです（<a href="#leo/jogan">上限額管理</a>）。</p>
+      <p class="nav"><a href="#leo/jogan_list">上限管理の一覧（誰がどこの管理か）</a>　<a href="#leo/jogan">金額入力・メール下書き</a></p>
+      <p class="note">他の事業所に専用リンクを送り、総費用額を入れてもらいます。レオから実績を報告する分（他社が管理）は、これまでどおりメールです（<a href="#leo/jogan">上限額管理</a>）。誰がどこの管理かは<a href="#leo/jogan_list">上限管理の一覧</a>で見られます。</p>
       <p class="ptabs"><button onclick="jguShift(-1)">← 前の月</button> <b>${y}年${m}月分</b> <button onclick="jguShift(1)">次の月 →</button></p>
       ${S.msg ? `<div class="jc" style="background:#dcefe4">${S.msg}</div>` : ''}
       <div class="jc"><div class="stamp">${m}月分</div><h4>集まり具合</h4>

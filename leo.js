@@ -1058,7 +1058,7 @@ let BILLING = false;
 // 請求・上限管理の担当フラグ（role「事務」とは別。経理・口座・マイナンバーの権限は付かない）
 const canSeikyu = () => canManage() || !!BILLING;
 const isSeikyuClerk = () => !!BILLING && !canManage() && !IS_CHAIR && ROLE !== '事務';
-const SEIKYU_PATHS = { leo: ['jogan', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] };
+const SEIKYU_PATHS = { leo: ['jogan', 'jogan_list', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] };
 function seikyuAllowedTile(o, t) {
   const href = String((t && t[2]) || ''), allow = o && SEIKYU_PATHS[o.id];
   return !!(allow && allow.some(sub => href === '#' + o.id + '/' + sub));
@@ -1989,7 +1989,7 @@ async function saveNikki() {
 
 async function renderLeoView(name) {
   if (typeof sgHubTakeView === 'function' && sgHubTakeView(name)) return;
-  document.body.classList.toggle('wide-sheet', name === 'kata' || name === 'master' || name === 'kinmu' || name === 'monitoring' || name === 'jogan_uke');
+  document.body.classList.toggle('wide-sheet', name === 'kata' || name === 'master' || name === 'kinmu' || name === 'monitoring' || name === 'jogan_uke' || name === 'jogan_list');
   document.body.classList.toggle('jd-on', name === 'jidobetsu');
   $('view').innerHTML = '<p>読み込み中…</p>';
   await loadDuty();

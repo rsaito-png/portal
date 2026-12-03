@@ -5,7 +5,7 @@ const leo = fs.readFileSync(__dirname + '/../leo.js', 'utf8');
 assert.ok(leo.includes("const canManage = () => ROLE === '事務' || ['管理者', '児発管'].includes(DUTY);"));
 assert.ok(leo.includes('const canSeikyu = () => canManage() || !!BILLING;'));
 assert.ok(leo.includes("const isSeikyuClerk = () => !!BILLING && !canManage() && !IS_CHAIR && ROLE !== '事務';"));
-assert.ok(leo.includes("const SEIKYU_PATHS = { leo: ['jogan', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] }"));
+assert.ok(leo.includes("const SEIKYU_PATHS = { leo: ['jogan', 'jogan_list', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] }"));
 assert.ok(leo.includes('function seikyuClerkBlocked(id, sub)'));
 assert.ok(leo.includes("names.add('金斗雲'); names.add('茶夢')"));
 assert.ok(leo.includes('leoMyProfileQ(\'duty,office,nicchu,is_chair,extra_offices,full_name,nikki_name,billing\')'));
@@ -14,7 +14,7 @@ let ROLE = '職員', DUTY = '事務', BILLING = true, IS_CHAIR = false;
 const canManage = () => ROLE === '事務' || ['管理者', '児発管'].includes(DUTY);
 const canSeikyu = () => canManage() || !!BILLING;
 const isSeikyuClerk = () => !!BILLING && !canManage() && !IS_CHAIR && ROLE !== '事務';
-const SEIKYU_PATHS = { leo: ['jogan', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] };
+const SEIKYU_PATHS = { leo: ['jogan', 'jogan_list', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] };
 function seikyuAllowedTile(o, t) {
   const href = String((t && t[2]) || ''), allow = o && SEIKYU_PATHS[o.id];
   return !!(allow && allow.some(sub => href === '#' + o.id + '/' + sub));
@@ -40,6 +40,7 @@ assert.strictEqual(seikyuClerkBlocked('chamu', 'journal'), true, '茶夢の日�
 assert.strictEqual(seikyuClerkBlocked('chamu', 'users'), true);
 assert.strictEqual(seikyuClerkBlocked('leo', 'jogan'), false);
 assert.strictEqual(seikyuClerkBlocked('leo', 'jogan_uke'), false);
+assert.strictEqual(seikyuClerkBlocked('leo', 'jogan_list'), false);
 assert.strictEqual(seikyuClerkBlocked('leo', 'seikyu'), false);
 assert.strictEqual(seikyuClerkBlocked('leo', 'jippi'), false, 'レオの他画面は所属職員としてルーターでは閉じない（canManage側で閉じる）');
 assert.strictEqual(seikyuClerkBlocked('leo', ''), false);

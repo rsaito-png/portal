@@ -279,6 +279,7 @@
       return cards || '<p class="note">この区分の対象はいません。</p>';
     };
     return `<h3>上限額管理</h3>${demoNote()}
+      <p class="nav"><a href="#leo/jogan_list">上限管理の一覧（誰がどこの管理か）</a>　<a href="#leo/jogan_uke">上限管理 受付所</a></p>
       <p class="note">上限額管理がある児童だけです（無償化・レオのみ・不要は出しません）。区分が違っても、メールの文面は同じです。その月の利用金額（総費用額）を相手事業所へ下書きします。ポータルからは送りません。開いた下書きを、soumu@のメールの下書きを、安藤さんが確認してから送ってください。署名は「${JOGAN_SIGN}」です。対象児童・相手先は下の「対象児童マスタ」で手で直せます。</p>
       <p class="ptabs"><button type="button" onclick="joganShift(-1)">← 前の月</button> <b>${y}年${m}月分</b> <button type="button" onclick="joganShift(1)">次の月 →</button></p>
       <p><input type="month" value="${JG_MONTH}" onchange="joganMonth(this.value)" style="width:auto"></p>
