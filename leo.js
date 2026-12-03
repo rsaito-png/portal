@@ -4153,12 +4153,18 @@ LEO_VIEWS.linedraft = async function () {
     ${noTable ? '<p style="color:#c00">保存場所の準備ができていません（管理者が leo_line_drafts / leo_activity_from_drafts を用意してください）。</p>' : ''}
     ${leoLineKidsNote(kidSource)}
     ${kids.map(k => { const d = D[ldNN(k)], a = A[ldNN(k)], id = ldId(k), did = d && d.lineId != null ? d.lineId : 'null';
-      return `<div class="card"><b style="font-size:17px">■${esc(k)}</b>　<span id="${id}_s">${d ? (d.sent_line ? '✅ LINE送信済' : '✅ 書いた') : '⬜ まだ'}</span>${d && d.author ? `<small>　${esc(d.author)}</small>` : ''}${a ? `　<small id="${id}_a">／日誌 ${esc(a.source)}</small>` : `<small id="${id}_a"></small>`}
-        <textarea id="${id}" rows="30" style="width:100%;font-size:16px;box-sizing:border-box;margin-top:6px" ${noTable ? 'disabled' : ''} oninput="ldDirty('${id}')">${esc(d ? d.body : '')}</textarea>
+      return `<div class="card"><b style="font-size:17px">■${esc(k)}</b>　<span id="${id}_s">${d ? (d.sent_line ? '✅ LINE送信済' : '✅ 書いた') : '⬜ まだ'}</span>${d && d.author ? `<small>　${esc(d.author)}</small>` : ''}${a ? `　<small id="${id}_a">／日誌 ${esc(a.source)}</small>` : `<small id="${id}_a"></small>`} <button id="${id}_open" style="display:none" onclick="ldFold('${id}',false)">開く</button>
+        <div id="${id}_w"><textarea id="${id}" rows="30" style="width:100%;font-size:16px;box-sizing:border-box;margin-top:6px" ${noTable ? 'disabled' : ''} oninput="ldDirty('${id}')">${esc(d ? d.body : '')}</textarea>
         <button ${noTable ? 'disabled' : ''} onclick="ldSave('${esc(k)}','${id}',${did})">保存</button>
         <button id="${id}_c" onclick="ldCopy('${id}',${did})">コピー</button> <span id="${id}_cm" style="color:#080"></span> <span id="${id}_m"></span>
-        ${a ? `<details style="margin-top:8px"><summary>日誌の活動記録（${esc(a.source)}）</summary><p style="white-space:pre-wrap">${esc(a.text)}</p></details>` : ''}</div>`; }).join('')}`;
+        <div style="margin-top:6px"><button onclick="ldFold('${id}',true)">閉じる</button></div>
+        ${a ? `<details style="margin-top:8px"><summary>日誌の活動記録（${esc(a.source)}）</summary><p style="white-space:pre-wrap">${esc(a.text)}</p></details>` : ''}</div></div>`; }).join('')}`;
 };
+// 児童ごとの下書きをたたむ／開く（画面の表示だけ。保存はしない）
+function ldFold(id, close) {
+  const w = $(id + '_w'), o = $(id + '_open'); if (!w || !o) return;
+  w.style.display = close ? 'none' : ''; o.style.display = close ? '' : 'none';
+}
 // 「Threads下書き作成」: Supabase の Edge Function notify-threads-draft へ。秘密はブラウザに置かない
 async function ldNotifyThreads(retried) {
   const b = $('ld_thr_b'), m = $('ld_thr_m'); if (!b || b.disabled) return;
