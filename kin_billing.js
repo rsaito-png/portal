@@ -104,7 +104,7 @@ const KB_AREA = { '1級地': '01', '2級地': '02', '3級地': '03', '4級地': 
 async function renderKinSeikyu() {
   const back = `<button class="back noprint" onclick="location.hash='kintoun'">← 金斗雲へ</button>`;
   if (typeof DEMO !== 'undefined' && DEMO) { $('view').innerHTML = back + '<p>見本モードでは表示しません（ログイン後に開きます）。</p>'; return; }
-  if (typeof canManage === 'function' && !canManage()) { $('view').innerHTML = back + '<p>この画面は事務・管理者・児発管のかたが使います。</p>'; return; }
+  if (typeof canSeikyu === 'function' ? !canSeikyu() : (typeof canManage === 'function' && !canManage())) { $('view').innerHTML = back + '<p>この画面は事務・管理者・児発管・請求担当のかたが使います。</p>'; return; }
   $('view').innerHTML = back + '<p>読み込み中…</p>';
   try {
     const m = KB.month;

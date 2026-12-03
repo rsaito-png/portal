@@ -21,6 +21,7 @@ async function kjRebuild(all) { try { const us = await sb('kin_user?select=id&or
 async function renderKinJisseki() {
   const back = `<button class="back noprint" onclick="location.hash='kintoun'">← 金斗雲へ</button>`;
   if (DEMO) { $('view').innerHTML = back + '<p>見本モードでは表示しません（ログイン後に開きます）。</p>'; return; }
+  if (typeof canSeikyu === 'function' && !canSeikyu() && !(typeof MY_OFFICE !== 'undefined' && MY_OFFICE === '金斗雲')) { $('view').innerHTML = back + '<p>この画面は金斗雲の職員と、事務・管理者・請求担当のかたが使います。</p>'; return; }
   $('view').innerHTML = '<p>読み込み中…</p>';
   try {
     const m = KJ.month, [us, ms, ls, vc] = await Promise.all([sb('kin_user?select=id,name,jukyusha_no&order=name'), sb(`kin_jisseki_month?month=eq.${m}&select=*`), sb(`kin_jisseki_line?month=eq.${m}&select=*&order=service_date,start_time`), sb(`kin_visit?visit_date=gte.${m}-01&visit_date=lt.${new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10)}&select=user_id,sign_status,staff_name`)]);

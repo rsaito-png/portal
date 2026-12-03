@@ -1054,6 +1054,24 @@ let NICCHU = false;
 let IS_CHAIR = false;
 let EXTRA_OFFICES = [];
 const canManage = () => ROLE === '事務' || ['管理者', '児発管'].includes(DUTY);
+let BILLING = false;
+// 請求・上限管理の担当フラグ（role「事務」とは別。経理・口座・マイナンバーの権限は付かない）
+const canSeikyu = () => canManage() || !!BILLING;
+const isSeikyuClerk = () => !!BILLING && !canManage() && !IS_CHAIR && ROLE !== '事務';
+const SEIKYU_PATHS = { leo: ['jogan', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] };
+function seikyuAllowedTile(o, t) {
+  const href = String((t && t[2]) || ''), allow = o && SEIKYU_PATHS[o.id];
+  return !!(allow && allow.some(sub => href === '#' + o.id + '/' + sub));
+}
+// 金斗雲・茶夢は請求に必要な画面だけ。レオの現場画面は従来どおり（所属職員のため）
+function seikyuClerkBlocked(id, sub) {
+  if (!isSeikyuClerk()) return false;
+  if (id !== 'kintoun' && id !== 'chamu') return false; // レオは所属職員の画面を残す（管理画面は canManage で閉じる）
+  const allow = SEIKYU_PATHS[id];
+  const s = sub || '';
+  if (!s) return false;
+  return !allow.includes(s);
+}
 let MY_FULL_NAME = '';
 const canLeoHomeTodo = () => canManage() || IS_CHAIR || ['安藤尚子', '加藤幸弘'].includes(MY_FULL_NAME);
 function extraOfficeList(v) {
@@ -1068,6 +1086,7 @@ function visibleOffices() {
   if (MY_OFFICE) names.add(MY_OFFICE);
   if (NICCHU) names.add('日中一時支援');
   extraOfficeList(EXTRA_OFFICES).forEach(n => names.add(n));
+  if (typeof canSeikyu === 'function' && canSeikyu()) { names.add('金斗雲'); names.add('茶夢'); }
   const list = C.offices.filter(o => names.has(o.name));
   return list.length ? list : C.offices.filter(o => o.name === MY_OFFICE);
 }
@@ -1080,17 +1099,18 @@ function canOpenOffice(o) {
 async function loadDuty() {
   if (DEMO) {
     DUTY = new URLSearchParams(location.search).get('duty') || (ROLE === '事務' ? '管理者' : '現場支援員');
-    MY_OFFICE = ''; NICCHU = false; IS_CHAIR = false; EXTRA_OFFICES = [];
+    MY_OFFICE = ''; NICCHU = false; IS_CHAIR = false; EXTRA_OFFICES = []; BILLING = false;
     MY_FULL_NAME = (new URLSearchParams(location.search).get('name') || '').replace(/[\s　]/g, '');
     return;
   }
   try {
-    const p = await sb(leoMyProfileQ('duty,office,nicchu,is_chair,extra_offices,full_name,nikki_name'));
+    const p = await sb(leoMyProfileQ('duty,office,nicchu,is_chair,extra_offices,full_name,nikki_name,billing'));
     DUTY = p[0]?.duty || '現場支援員';
     MY_OFFICE = p[0]?.office || '';
     NICCHU = !!p[0]?.nicchu;
     IS_CHAIR = !!p[0]?.is_chair;
     EXTRA_OFFICES = extraOfficeList(p[0]?.extra_offices);
+    BILLING = !!p[0]?.billing;
     MY_FULL_NAME = String(p[0]?.full_name || p[0]?.nikki_name || '').replace(/[\s　]/g, '');
   } catch (e) { }
 }
@@ -2413,7 +2433,7 @@ const KID_F = [['name', '児童名（日誌と同じ）'], ['kana', '児童フ�
   ['mushouka', '無償化'], ['contract_days', '契約支給量（日）'], ['contract_start', '契約開始日'], ['contract_end', '受給者証の有効期限（終了日）'], ['first_date', '初回利用日（この契約で最初に来た日）'], ['kinyu_no', '事業者記入欄番号'], ['gensan', '計画未作成の減算']];
 const OFFICE_GENSAN = [['支減', '支援プログラム未公表'], ['評価減', '自己評価結果等未公表'], ['開所減1', '開所時間減算（4時間未満）'], ['開所減2', '開所時間減算（4〜6時間）']];
 LEO_VIEWS.seikyu = async function () {
-  if (!canManage()) return '<p>この画面は事務・管理者・児発管だけです。</p>';
+  if (!canSeikyu()) return '<p>この画面は事務・管理者・児発管・請求担当だけです。</p>';
   const kids = DEMO ? DEMO_BILL.kids : await sb('leo_children?order=name'), { nikki } = await billData();
   const names = [...new Set(nikki.map(n => n.child))], known = new Set(kids.map(k => k.name)), missing = names.filter(n => !known.has(n));
   return `<h3>請求CSVを作る（事務）</h3>${demoNote()}

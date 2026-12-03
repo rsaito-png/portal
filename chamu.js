@@ -606,7 +606,7 @@ const cmV = id => { const e = document.getElementById(id); return e ? e.value : 
 const cmC = id => { const e = document.getElementById(id); return !!(e && e.checked); };
 const cmShow = html => { const v = document.getElementById('view'); if (v) v.innerHTML = html; };
 const cmBack = () => '<button class="back noprint" onclick="location.hash=\'chamu\'">← 茶夢へ</button>';
-const cmNav = cur => `<div class="cm-nav noprint">${CM_NAV.filter(([k]) => k !== 'billing' || CM.bill).map(([k, l]) => {
+const cmNav = cur => `<div class="cm-nav noprint">${CM_NAV.filter(([k]) => (CM.can === true || k === 'billing') && (k !== 'billing' || CM.bill)).map(([k, l]) => {
   const on = k === cur && !(k === 'logs' && CM.st.logDate) ? 'on' : '';
   const click = k === 'logs' ? ' onclick="if(CM.st.logDate){CM.st.logDate=null;if(location.hash===\'#chamu/logs\'){renderChamu(\'logs\');event.preventDefault();}}"' : '';
   return `<a href="#chamu/${k}" class="${on}"${click}>${l}</a>`;
@@ -835,7 +835,10 @@ async function renderChamu(sub) {
     CM.can = await cmRpc('chamu_can');
     CM.bill = await cmRpc('chamu_can_bill');
   } catch (e) { return cmShow(cmBack() + `<div class="card"><p>${cmEsc(e.message || e)}</p><p class="note">茶夢の表がまだないときは、supabase/chamu.sql を適用してください。</p></div>`); }
-  if (CM.can !== true) return cmShow(cmBack() + '<div class="card"><p>茶夢の記録は、茶夢の職員と、事務・会長が使えます。</p><p class="note">茶夢の職員として使うには、管理者に所属（staff_profiles の office）か兼務（extra_offices）へ「茶夢」を入れてもらってください。</p></div>');
+  if (CM.can !== true) {
+    if (sub === 'billing' && CM.bill === true) { try { await cmBilling(); } catch (e) { cmShow(cmBack() + `<div class="card"><p>${cmEsc(e.message || e)}</p></div>`); } return; }
+    return cmShow(cmBack() + '<div class="card"><p>茶夢の記録は、茶夢の職員と、事務・会長が使えます。</p><p class="note">茶夢の職員として使うには、管理者に所属（staff_profiles の office）か兼務（extra_offices）へ「茶夢」を入れてもらってください。</p></div>');
+  }
   try { CM.canPlan = (await cmRpc('chamu_can_plan')) === true; }
   catch (e) { CM.canPlan = false; }
   if (sub === 'billing' && CM.bill !== true) return cmFrame('billing', '<div class="card"><p>国保連CSVは、事務・茶夢の管理者・会長だけが作れます。</p></div>');

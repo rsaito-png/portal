@@ -247,7 +247,7 @@
   g.joganMasterToggle = joganMasterToggle; g.joganMasterDelete = joganMasterDelete;
 
   LEO_VIEWS.jogan = async function () {
-    if (!canManage()) return '<p>この画面は児発管・管理者・事務の方だけが使えます。</p>';
+    if (!(typeof canSeikyu === 'function' ? canSeikyu() : canManage())) return '<p>この画面は児発管・管理者・事務・請求担当の方だけが使えます。</p>';
     joganEnsureMonth();
     let missing = '';
     if (typeof DEMO !== 'undefined' && DEMO) {
