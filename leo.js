@@ -4149,7 +4149,7 @@ LEO_VIEWS.linedraft = async function () {
     <p class="ptabs"><button onclick="LD_DAY=addDays(LD_DAY,-1);renderLeoView('linedraft')">← 前の日</button> <input type="date" value="${LD_DAY}" onchange="if(this.value){LD_DAY=this.value;renderLeoView('linedraft')}" style="font-size:16px"> <button onclick="LD_DAY=addDays(LD_DAY,1);renderLeoView('linedraft')">次の日 →</button> <button onclick="LD_DAY=today();renderLeoView('linedraft')">今日</button></p>
     <p style="font-size:18px"><b>${fmtDay(LD_DAY)}：${done} / ${kids.length}人 書けました</b>${kids.length - done ? `（まだ：${kids.filter(k => !D[ldNN(k)]).map(esc).join('、')}）` : kids.length ? ' ✅ 全員書けました' : ''}</p>
     <div style="margin:8px 0">
-      <button id="ld_thr_b" onclick="ldNotifyThreads()" style="font-size:17px;font-weight:bold;padding:10px 16px;margin-top:6px">🧵 Threads下書き作成（中村さん確認用）</button> <span id="ld_thr_m"></span></div>
+      <button id="ld_thr_b" onclick="ldNotifyThreads()" style="font-size:17px;font-weight:bold;padding:10px 16px;margin-top:6px">🧵 Threads・インスタ・Googleマップ下書き作成（中村さん確認用）</button> <span id="ld_thr_m"></span></div>
     ${noTable ? '<p style="color:#c00">保存場所の準備ができていません（管理者が leo_line_drafts / leo_activity_from_drafts を用意してください）。</p>' : ''}
     ${leoLineKidsNote(kidSource)}
     ${kids.map(k => { const d = D[ldNN(k)], a = A[ldNN(k)], id = ldId(k), did = d && d.lineId != null ? d.lineId : 'null';
@@ -4179,7 +4179,7 @@ async function ldNotifyThreads(retried) {
       body: JSON.stringify({ date: LD_DAY }) });
     if (r.status === 401 && !retried && await refreshSess()) { b.disabled = false; return ldNotifyThreads(true); }
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { ok = true; m.style.color = '#080'; m.textContent = '✔ 送信しました。下書きはleo@に届きます'; }
+    if (r.ok && j.ok) { ok = true; m.style.color = j.warning ? '#c60' : '#080'; m.textContent = j.warning ? ('△ ' + j.warning) : '✔ 送信しました。下書きはleo@に届きます'; }
     else { m.style.color = '#c00'; m.textContent = j.error || ('送信できませんでした（' + r.status + '）'); }
   } catch (e) { m.style.color = '#c00'; m.textContent = '送信に接続できませんでした。もう一度押してください'; }
   setTimeout(() => { b.disabled = false; }, ok ? 8000 : 3000);
