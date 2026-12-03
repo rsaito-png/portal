@@ -1,6 +1,6 @@
 // レオ「Threads下書き作成」ボタン: 保護者LINEの下書きが書き終わったことを Grok Bot の webhook ルーチンへ知らせる。
 // ログイン JWT を検証し、my_office()='レオ' または can_manage() の人だけ通す。anon キーでは通せない。
-// webhook の秘密（THREADS_DRAFT_WEBHOOK_SECRET）は Function secret にだけ置く。ブラウザには出さない。
+// webhook の秘密は Function secret THREADS_DRAFT_WEBHOOK_SECRET、無ければ private_config の threads_draft_webhook_secret。ブラウザには出さない。
 // 送るのは source/event/date/office だけ。児童名などの個人情報は送らない。
 // verify_jwt は既定の true（config.toml に節を足さない）。単体で動くよう共有ファイルには頼らない。
 
@@ -61,7 +61,14 @@ Deno.serve(async (req) => {
   }
   if (office !== "レオ" && manage !== true) return json({ error: "この操作の権限がありません" }, 403);
 
-  const secret = env("THREADS_DRAFT_WEBHOOK_SECRET");
+  let secret = env("THREADS_DRAFT_WEBHOOK_SECRET");
+  if (!secret) {
+    const srk = env("SUPABASE_SERVICE_ROLE_KEY");
+    const r = await fetch(env("SUPABASE_URL") + "/rest/v1/private_config?k=eq.threads_draft_webhook_secret&select=v", {
+      headers: { apikey: srk, Authorization: "Bearer " + srk },
+    });
+    secret = r.ok ? ((await r.json())?.[0]?.v || "") : "";
+  }
   if (!secret) return json({ error: "送信の準備ができていません" }, 501);
 
   let date = todayJst();

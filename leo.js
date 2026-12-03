@@ -4133,6 +4133,8 @@ LEO_VIEWS.linedraft = async function () {
     <p class="ptabs"><button onclick="LD_DAY=addDays(LD_DAY,-1);renderLeoView('linedraft')">← 前の日</button> <input type="date" value="${LD_DAY}" onchange="if(this.value){LD_DAY=this.value;renderLeoView('linedraft')}" style="font-size:16px"> <button onclick="LD_DAY=addDays(LD_DAY,1);renderLeoView('linedraft')">次の日 →</button> <button onclick="LD_DAY=today();renderLeoView('linedraft')">今日</button></p>
     <p style="font-size:18px"><b>${fmtDay(LD_DAY)}：${done} / ${kids.length}人 書けました</b>${kids.length - done ? `（まだ：${kids.filter(k => !D[ldNN(k)]).map(esc).join('、')}）` : kids.length ? ' ✅ 全員書けました' : ''}</p>
     <p class="note">です・ます調で書いて「保存」すると、日誌の活動記録にも自動で入ります。「コピー」して公式LINEの1対1トークに貼って送ってください。</p>
+    <div class="card" style="background:#f4f0ff;border:1px solid #c9b8f5"><b>🧵 Threads下書き</b><br><span class="note">全員の下書きを書いて「保存」したあとに押してください。選んでいる日（${fmtDay(LD_DAY)}）の分をもとに、Threadsの下書きが作られ、leo@に届きます（中村さんの確認用。この操作では投稿されません）。</span><br>
+      <button id="ld_thr_b" onclick="ldNotifyThreads()" style="font-size:17px;font-weight:bold;padding:10px 16px;margin-top:6px">🧵 Threads下書き作成（中村さん確認用）</button> <span id="ld_thr_m"></span></div>
     ${noTable ? '<p style="color:#c00">保存場所の準備ができていません（管理者が leo_line_drafts / leo_activity_from_drafts を用意してください）。</p>' : ''}
     ${leoLineKidsNote(kidSource)}
     ${kids.map(k => { const d = D[ldNN(k)], a = A[ldNN(k)], id = ldId(k), did = d && d.lineId != null ? d.lineId : 'null';
@@ -4142,6 +4144,25 @@ LEO_VIEWS.linedraft = async function () {
         <button id="${id}_c" onclick="ldCopy('${id}',${did})">コピー</button> <span id="${id}_cm" style="color:#080"></span> <span id="${id}_m"></span>
         ${a ? `<details style="margin-top:8px"><summary>日誌の活動記録（${esc(a.source)}）</summary><p style="white-space:pre-wrap">${esc(a.text)}</p></details>` : ''}</div>`; }).join('')}`;
 };
+// 「Threads下書き作成」: Supabase の Edge Function notify-threads-draft へ。秘密はブラウザに置かない
+async function ldNotifyThreads(retried) {
+  const b = $('ld_thr_b'), m = $('ld_thr_m'); if (!b || b.disabled) return;
+  if (DEMO) { m.style.color = '#c60'; m.textContent = '見本モードなので送りません。'; return; }
+  b.disabled = true; m.style.color = '#666'; m.textContent = '送信中…';
+  let ok = false;
+  try {
+    let s = JSON.parse(localStorage.getItem('sess') || '{}');
+    if (s.exp && s.exp < Date.now() + 30000 && !retried) { if (await refreshSess()) s = JSON.parse(localStorage.getItem('sess') || '{}'); }
+    const r = await fetch(C.supabaseUrl + '/functions/v1/notify-threads-draft', { method: 'POST',
+      headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + (s.token || ''), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: LD_DAY }) });
+    if (r.status === 401 && !retried && await refreshSess()) { b.disabled = false; return ldNotifyThreads(true); }
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) { ok = true; m.style.color = '#080'; m.textContent = '✔ 送信しました。下書きはleo@に届きます'; }
+    else { m.style.color = '#c00'; m.textContent = j.error || ('送信できませんでした（' + r.status + '）'); }
+  } catch (e) { m.style.color = '#c00'; m.textContent = '送信に接続できませんでした。もう一度押してください'; }
+  setTimeout(() => { b.disabled = false; }, ok ? 8000 : 3000);
+}
 function ldDirty(id) { const m = $(id + '_m'); m.style.color = '#c60'; m.textContent = '● 未保存'; }
 async function ldSave(child, id, did) {
   const body = $(id).value.trim(), m = $(id + '_m'); if (!body) { m.style.color = '#c00'; m.textContent = '本文を書いてください。'; return; }
