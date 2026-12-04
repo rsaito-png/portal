@@ -1471,8 +1471,19 @@ async function cmBilling() {
     ${input.warnings.map(b => `<div class="wn">${cmEsc(b)}</div>`).join('')}
     ${input.agg.length ? '' : '<p>この月に署名済みの記録がありません。</p>'}
     <p>${blocked ? '' : `<button class="inl" onclick="cmDownload('j111')">請求書・明細書（${cmEsc(files.j111.name)}）</button> <button class="inl" onclick="cmDownload('j611')">実績記録票（${cmEsc(files.j611.name)}）</button>`}</p>
-    <p class="note">時間帯×障害支援区分で基本報酬（定員11-20・医師未配置のときは医減コード）、食事は対象者の提供日だけ、送迎は往復=2回・片道=1回、処遇改善は所定単位×加算率です。</p></div>${setForm}`);
+    ${cmSeikyuSendHtml(month, files, blocked)}
+    <p class="note">時間帯×障害支援区分で基本報酬（定員11-20・医師未配置のときは医減コード）、食事は対象者の提供日だけ、送迎は往復=2回・片道=1回、処遇改善は所定単位×加算率です。そろったら「会長へ送る」を押してください。国保連への送信は会長が行います。</p></div>${setForm}`);
 }
+function cmSeikyuSendHtml(month, files, blocked) {
+  if (blocked || (typeof DEMO !== 'undefined' && DEMO) || typeof seikyuSendBtnHtml !== 'function' || !files || !files.j111 || !files.j611) return '';
+  window.SEIKYU_READY = window.SEIKYU_READY || {};
+  window.SEIKYU_READY['chamu:' + month] = [
+    { name: files.j111.name, blob: new Blob([files.j111.bytes], { type: 'text/csv' }) },
+    { name: files.j611.name, blob: new Blob([files.j611.bytes], { type: 'text/csv' }) }
+  ];
+  return seikyuSendBtnHtml('chamu', month);
+}
+
 function cmDownload(which) {
   const f = CM.files && CM.files[which]; if (!f) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([f.bytes], { type: 'text/csv' })); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();

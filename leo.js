@@ -1066,7 +1066,8 @@ function seikyuAllowedTile(o, t) {
 // 金斗雲・茶夢は請求に必要な画面だけ。レオの現場画面は従来どおり（所属職員のため）
 function seikyuClerkBlocked(id, sub) {
   if (!isSeikyuClerk()) return false;
-  if (id !== 'kintoun' && id !== 'chamu') return false; // レオは所属職員の画面を残す（管理画面は canManage で閉じる）
+  if (id === 'kintoun') return true; // 請求はレオと茶夢だけ。金斗雲は会長が開く
+  if (id !== 'chamu') return false; // レオは所属職員の画面を残す（管理画面は canManage で閉じる）
   const allow = SEIKYU_PATHS[id];
   const s = sub || '';
   if (!s) return false;
@@ -1086,7 +1087,7 @@ function visibleOffices() {
   if (MY_OFFICE) names.add(MY_OFFICE);
   if (NICCHU) names.add('日中一時支援');
   extraOfficeList(EXTRA_OFFICES).forEach(n => names.add(n));
-  if (typeof canSeikyu === 'function' && canSeikyu()) { names.add('金斗雲'); names.add('茶夢'); }
+  if (typeof canSeikyu === 'function' && canSeikyu()) { if (!isSeikyuClerk()) names.add('金斗雲'); names.add('茶夢'); }
   const list = C.offices.filter(o => names.has(o.name));
   return list.length ? list : C.offices.filter(o => o.name === MY_OFFICE);
 }
@@ -2436,8 +2437,16 @@ LEO_VIEWS.seikyu = async function () {
   if (!canSeikyu()) return '<p>この画面は事務・管理者・児発管・請求担当だけです。</p>';
   const kids = DEMO ? DEMO_BILL.kids : await sb('leo_children?order=name'), { nikki } = await billData();
   const names = [...new Set(nikki.map(n => n.child))], known = new Set(kids.map(k => k.name)), missing = names.filter(n => !known.has(n));
+  const gaps0 = kids.map(k => {
+    const miss = [];
+    if (!k.jukyusha_no) miss.push('受給者証番号');
+    if (!k.city_no) miss.push('市町村番号');
+    if (!k.kana) miss.push('氏名カナ');
+    return miss.length ? esc(k.name) + '：' + miss.join('、') : '';
+  }).filter(Boolean);
   return `<h3>請求CSVを作る（事務）</h3>${demoNote()}
-    <p class="note">ここで作るのはファイルだけです。国保連への送信は今まで通り「取込送信ソフト」で、中身を確かめてから行ってください。単価は6級地 10.36円（児発・放デイ／センター以外）。</p>
+    <p class="note">ここで作るのはファイルだけです。「請求CSVを作る」のあと、「会長へ送る」を押すと、会長の「私への依頼」に渡ります。国保連への送信は会長が行います。単価は6級地 10.36円（児発・放デイ／センター以外）。</p>
+    ${gaps0.length ? '<p class="note" style="color:#c00">先に直す項目：' + gaps0.join('／') + '（<a href="#leo/userinfo">利用者情報</a>）</p>' : ''}
     <h4>1. 児童情報</h4><p class="note">受給者証・送迎・連絡先などの児童情報は、<a href="#leo/userinfo">利用者情報</a>で入力します（ここでは入力しません）。登録済み：${kids.length}人。${missing.length ? `<span style="color:#c00">この月の日誌にいて、未登録の児童：${missing.map(esc).join('、')}（<a href="#leo/userinfo">利用者情報</a>で追加）</span>` : ''}</p>
     <h4>2. ファイルを作る</h4>${monthTabs('seikyu')}<p class="note">上の月が、請求の対象月です。</p>
     <p class="note">事業所全体にかかる減算（今はなし。かかった月だけ印を付けます。基本報酬のサービスコードが減算用のコードに変わります）：
@@ -2833,13 +2842,27 @@ async function makeCsv() {
     const ym = BILL_MONTH.replace('-', ''), r = LeoBilling.build(ym, office, K, recs, og), chk = await billChecks(nikki, flags);
     const nm = [...new Set(nikki.map(n => n.child))].filter(n => !K[n]);
     const exp = Object.values(K).filter(k => k.contract_end && nikki.some(n => n.child === k.name) && String(k.contract_end).replace(/-/g, '').slice(0, 6) < ym).map(k => `${k.name}：受給者証の有効期限（${k.contract_end}）が対象月より前です。新しい受給者証の内容に更新してください`);
-    const file = (rows, name) => { const b = new Blob([new Uint8Array(Encoding.convert(Encoding.stringToCode(LeoBilling.toCsv(rows)), { to: 'SJIS', from: 'UNICODE' }))], { type: 'text/csv' });
-      return `<a class="card" style="display:inline-block" href="${URL.createObjectURL(b)}" download="${name}">⬇ ${name}</a>`; };
+    const blobOf = (rows) => new Blob([new Uint8Array(Encoding.convert(Encoding.stringToCode(LeoBilling.toCsv(rows)), { to: 'SJIS', from: 'UNICODE' }))], { type: 'text/csv' });
+    const file = (rows, name) => { const b = blobOf(rows); return `<a class="card" style="display:inline-block" href="${URL.createObjectURL(b)}" download="${name}">⬇ ${name}</a>`; };
     const yen = n => n.toLocaleString('ja-JP');
-    out.innerHTML = `${file(r.claim, `K112${ym.slice(2)}.CSV`)} ${file(r.jisseki, `K611${ym.slice(2)}.CSV`)}
+    const used = [...new Set(nikki.map(n => n.child))];
+    const gaps = used.map(n => {
+      const k = K[n]; if (!k) return n + '：マスタがないので入れていません';
+      const miss = [];
+      if (!k.jukyusha_no) miss.push('受給者証番号');
+      if (!k.city_no) miss.push('市町村番号');
+      if (!k.kana) miss.push('氏名カナ');
+      return miss.length ? n + '：' + miss.join('、') + 'がない（利用者情報で入れてください）' : '';
+    }).filter(Boolean);
+    const n112 = 'K112' + ym.slice(2) + '.CSV', n611 = 'K611' + ym.slice(2) + '.CSV';
+    if (typeof SEIKYU_READY !== 'undefined') SEIKYU_READY['leo:' + BILL_MONTH] = [{ name: n112, blob: blobOf(r.claim) }, { name: n611, blob: blobOf(r.jisseki) }];
+    const send = (typeof seikyuSendBtnHtml === 'function' && !(typeof DEMO !== 'undefined' && DEMO)) ? seikyuSendBtnHtml('leo', BILL_MONTH) : '';
+    out.innerHTML = `${file(r.claim, n112)} ${file(r.jisseki, n611)}
+      ${send}
       <table class="tbl"><tr><th>児童</th><th>利用日数</th><th>送迎(片道)</th><th>単位</th><th>費用</th><th>利用者負担</th><th>給付費</th></tr>${r.bills.map(b => `<tr><td>${esc(b.name)}</td><td>${b.use}</td><td>${b.trips}</td><td>${yen(b.units)}</td><td>${yen(b.cost)}</td><td>${yen(b.burden)}</td><td>${yen(b.benefit)}</td></tr>`).join('')}</table>
+      <h4>足りない項目</h4>${gaps.length ? gaps.map(w => `<p class="note" style="color:#c00">⚠ ${esc(w)}</p>`).join('') : '<p>受給者証番号・市町村番号・氏名カナはそろっています。</p>'}
       <h4>要件チェック</h4>${chk.length ? '' : '<p>気になる点はありません。</p>'}${[...nm.map(n => `${n}：マスタがないので入れていません`), ...r.warn, ...exp, ...chk].map(w => `<p class="note" style="color:#c00">⚠ ${esc(w)}</p>`).join('')}
-      <p class="note">作ったファイルは、取込送信ソフトで読み込んで、エラーと金額を確かめてください（送信はまだしないでください）。</p>`; }
+      <p class="note">作ったファイルは、取込送信ソフトで読み込んで、エラーと金額を確かめてください（国保連への送信は会長が行います）。そろったら「会長へ送る」を押してください。</p>`; }
   catch (e) { out.textContent = e.message; }
 }
 

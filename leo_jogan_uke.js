@@ -121,8 +121,11 @@
           ${n ? `<br><button class="jl" onclick="jguProxy(${o.id})">メールで届いた分を入れる</button>` : ''}
           ${l ? `<br><button class="jl" onclick="jguGuide(${o.id})">案内文</button><br><button class="jr" onclick="jguRevoke(${l.id})">無効にする</button>` : ''}</td></tr>`;
     }).join('');
+    let board = '';
+    try { if (typeof LEO_JG_KANRI !== 'undefined' && LEO_JG_KANRI.bannerFor) { const b = await LEO_JG_KANRI.bannerFor(S.ym); board = b.html || ''; } } catch (e) {}
     return `<div class="jgu sheet-scroll">${css()}
       <h3>上限管理 受付所（レオが管理事業所の分）</h3>
+      ${board}
       <p class="nav"><a href="#leo/jogan_list">上限管理の一覧（誰がどこの管理か）</a>　<a href="#leo/jogan">金額入力・メール下書き</a></p>
       <p class="note">他の事業所に専用リンクを送り、総費用額を入れてもらいます。レオから実績を報告する分（他社が管理）は、これまでどおりメールです（<a href="#leo/jogan">上限額管理</a>）。誰がどこの管理かは<a href="#leo/jogan_list">上限管理の一覧</a>で見られます。</p>
       <p class="ptabs"><button onclick="jguShift(-1)">← 前の月</button> <b>${y}年${m}月分</b> <button onclick="jguShift(1)">次の月 →</button></p>

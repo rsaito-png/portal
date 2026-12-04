@@ -1,5 +1,9 @@
 // レオ 上限管理の一覧（#leo/jogan_list）
 // 児童ごとに、上限管理はどこがやっているかを一目で見る・手で直す。メールは送らない。
+// 送信ボタンの差し込み口（leo_jogan_send.js 用。こちらでは送らない）:
+//   #jg_progress（進み具合） / #jg_month_actions（月まとめの送信。data-ym）
+//   td.jg-send-slot / id=jg_send_*（行ごとの空セル。data-child, data-pattern, data-ym）
+//   window.jgOnListRendered({ ym, rows, el }) 一覧描画の直後
 (function (g) {
   const PATTERNS = {
     unknown: { key: 'unknown', label: '要確認', group: '要確認', action: '管理先がまだ分かっていません。確かめてから直してください。', order: 0, bg: '#fff4e5', border: '#d97706', fg: '#9a3412' },
@@ -76,6 +80,71 @@
     });
     return out.length ? out.join(' ／ ') : '—';
   }
+  function ymNext(ym) {
+    const [y, m] = String(ym || '').split('-').map(Number);
+    const d = new Date(y, m, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function deadlines(ym) {
+    const n = ymNext(ym);
+    return { due6: n + '-06', due10: n + '-10', due6s: n.replace('-', '年') + '月6日', due10s: n.replace('-', '年') + '月10日' };
+  }
+  function isLate(day) {
+    const t = (typeof today === 'function' ? today() : new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }));
+    return t > day;
+  }
+  function sendSlotId(name) { return 'jg_send_' + encodeURIComponent(String(name || '')).replace(/%/g, '_'); }
+  // ひと目用の状態。パターンA＝レオ管理、B＝他社管理、none＝手続き不要
+  function progressState(row, uke, amounts, links, ym) {
+    const dl = deadlines(ym);
+    if (row.pattern === 'none') return { key: 'none', label: '手続き不要', done: null, cls: 'none' };
+    if (row.pattern === 'unknown') return { key: 'ask', label: '要確認', done: false, cls: 'ask' };
+    if (row.pattern === 'B') {
+      const month = row.month || {};
+      const st = String(month.status || '');
+      if (/利用なし|手続き不要/.test(st)) return { key: 'none', label: '当月不要', done: null, cls: 'none' };
+      if (month.result_kind || /結果票受領|管理結果/.test(st)) return { key: 'ready', label: '結果票受領', done: true, cls: 'ok' };
+      const a = amounts && amounts[row.name];
+      if ((a && a.total_yen != null) || /一覧表/.test(st)) return { key: 'ready', label: '金額入力済み', done: true, cls: 'ok' };
+      return { key: 'todo', label: '金額未入力', done: false, cls: isLate(dl.due6) ? 'late' : 'wait' };
+    }
+    const offices = ((uke && uke.offices) || []).filter(o => o && !o.is_test);
+    const byId = {}; offices.forEach(o => { byId[o.id] = o; });
+    const ocs = ((uke && uke.ocs) || []).filter(c => c.active && c.child === row.name && byId[c.office_id]);
+    const flags = ((uke && uke.flags) || []).filter(f => !f.resolved_at && ocs.some(c => c.id === f.oc_id));
+    if (flags.length) return { key: 'flag', label: '要確認（先方の申告）', done: false, cls: 'ask' };
+    const results = ((uke && uke.results) || []).filter(r => r.child === row.name && !r.is_test);
+    const res = results.sort((a, b) => (a.version || 0) - (b.version || 0)).pop();
+    let arrived = 0, pending = 0;
+    ocs.forEach(oc => {
+      const hit = ((uke && uke.subs) || []).some(s => s.office_id === oc.office_id && (s.leo_jg_sub_row || []).some(r => (r.oc_id === oc.id || r.child === row.name) && r.total_yen != null));
+      if (hit) arrived++; else pending++;
+    });
+    const issued = ocs.some(oc => (links || []).some(l => l.office_id === oc.office_id && !l.revoked_at));
+    if (res && res.result_kind && !pending) return { key: 'ready', label: '確定（国保連へ出せる）', done: true, cls: 'ok' };
+    if (res && res.result_kind && pending) return { key: 'part', label: '一部確定・未着あり', done: false, cls: 'warn' };
+    if (arrived && pending) return { key: 'part', label: '一部受領', done: false, cls: 'warn' };
+    if (arrived) return { key: 'got', label: '受領（結果票待ち）', done: false, cls: 'got' };
+    if (issued || ocs.length) return { key: isLate(dl.due6) ? 'late' : 'wait', label: isLate(dl.due6) ? '未着' : '依頼中', done: false, cls: isLate(dl.due6) ? 'late' : 'wait' };
+    return { key: 'todo', label: '未着手', done: false, cls: 'wait' };
+  }
+  function attachProgress(rows, uke, amounts, links, ym) {
+    return (rows || []).map(r => Object.assign({}, r, { st: progressState(r, uke, amounts, links, ym) }));
+  }
+  function progressBannerHtml(ym, rows) {
+    const dl = deadlines(ym);
+    const work = (rows || []).filter(r => r.st && r.st.done !== null);
+    const done = work.filter(r => r.st.done).length, all = work.length, pct = all ? Math.round(done * 100 / all) : 0;
+    const [y, m] = ym.split('-').map(Number);
+    return `<div class="jgb" id="jg_progress">
+      <h4>${y}年${m}月分の進み具合</h4>
+      <p class="sum">全体 ${all}件中 ${done}件完了（${pct}%）</p>
+      <div class="bar" aria-label="進み具合"><i style="width:${pct}%"></i></div>
+      <p class="dues">上限管理の目安：<b class="${isLate(dl.due6) ? 'late' : ''}">${dl.due6s}</b>　／　国保連の締め切り：<b class="${isLate(dl.due10) ? 'late' : ''}">${dl.due10s}</b></p>
+      <div id="jg_month_actions" class="jg-month-actions" data-ym="${ym}"></div>
+    </div>`;
+  }
+
   function buildRows(kids, infos, kanri, months, uke) {
     const kmap = {};
     (kanri || []).forEach(r => { kmap[r.child] = r; });
@@ -115,9 +184,31 @@
     });
   }
 
-  const api = { PATTERNS, patternOf, yenCap, formatOffice, currentChildren, mergeStatus, ukeBits, buildRows };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  const api = { PATTERNS, patternOf, yenCap, formatOffice, currentChildren, mergeStatus, ukeBits, buildRows, progressState, attachProgress, progressBannerHtml, deadlines, sendSlotId };
+  api.bannerFor = async function (ym) {
+    try {
+      const [kids, infos, kanri, months, offices, ocs, subs, flags, results, amounts, links] = await Promise.all([
+        sb('leo_children?select=name,jukyusha_no,cap_monthly,mushouka,kind,contract_end&order=name'),
+        sb('leo_child_info?select=name,left_on,sort_order'),
+        sb('leo_jg_kanri?order=sort_no,child'),
+        sb('leo_jg_kanri_month?ym=eq.' + ym + '&order=child').catch(() => []),
+        sb('leo_jg_office?select=id,name,office_no,office_no_alt,is_test,active&order=sort_no,id'),
+        sb('leo_jg_office_child?select=id,office_id,child,active&order=id'),
+        sb('leo_jg_sub?ym=eq.' + ym + '&select=id,office_id,version,source,submitted_at,leo_jg_sub_row(oc_id,child,total_yen,num_wrong)&order=version'),
+        sb('leo_jg_numflag?ym=eq.' + ym + '&select=office_id,oc_id,child,note,resolved_at'),
+        sb('leo_jg_result?ym=eq.' + ym + '&is_test=eq.false&select=child,version,result_kind,provisional,note,is_test,created_at&order=version'),
+        sb('leo_jogan_amount?ym=eq.' + ym + '&select=child,total_yen').catch(() => []),
+        sb('leo_jg_link?ym=eq.' + ym + '&select=office_id,revoked_at,deadline,expires_at').catch(() => [])
+      ]);
+      const uke = { offices: offices || [], ocs: ocs || [], subs: subs || [], flags: flags || [], results: results || [] };
+      const amt = {}; (amounts || []).forEach(a => { amt[a.child] = a; });
+      const rows = attachProgress(buildRows(kids || [], infos || [], kanri || [], months || [], uke), uke, amt, links || [], ym);
+      const banner = progressBannerHtml(ym, rows) + '<p class="note"><a href="#leo/jogan_list">一覧で詳しく見る</a></p>';
+      return { ym, rows, html: css() + banner, done: rows.filter(r => r.st.done === true).length, all: rows.filter(r => r.st.done !== null).length };
+    } catch (e) { return { ym, rows: [], html: '', error: e.message }; }
+  };
   Object.assign(g, { LEO_JG_KANRI: api });
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof LEO_VIEWS === 'undefined') return;
 
   const S = { ym: '', msg: '', edit: null, adding: false };
@@ -140,13 +231,28 @@
       .jgk .nav a{margin-right:12px}
       .jgk textarea,.jgk input,.jgk select{width:100%;max-width:28em}
       .jgk .form{background:#fff;border:1px solid #cbd5e1;border-left:4px solid #2563eb;border-radius:8px;padding:12px;margin:10px 0}
+      .jgb{background:#f7f4ee;border:1px solid #d4cdbe;border-radius:4px;padding:12px 14px;margin:8px 0 16px;color:#1f2a22}
+      .jgb h4{margin:0 0 8px;font-size:17px;border-left:6px solid #3d6b4f;padding-left:8px}
+      .jgb .sum{font-size:18px;font-weight:bold;margin:4px 0 8px}
+      .jgb .bar{height:16px;background:#e6e1d6;border:1px solid #c9c2b3;border-radius:2px;overflow:hidden;margin:0 0 8px}
+      .jgb .bar>i{display:block;height:100%;background:#3d6b4f}
+      .jgb .dues{margin:0 0 10px;font-size:14px}
+      .jgb .dues b.late{color:#b23a2a}
+      .jgb .st{display:inline-block;min-width:7em;text-align:center;border-radius:3px;padding:2px 8px;font-weight:bold;font-size:13px;color:#fff}
+      .jgb .st.ok,.jgk .st.ok{background:#3d6b4f}.jgb .st.got,.jgk .st.got{background:#2b7a8a}
+      .jgb .st.warn,.jgk .st.warn{background:#c98416}.jgb .st.wait,.jgk .st.wait{background:#6b7280}
+      .jgb .st.late,.jgk .st.late{background:#b23a2a}.jgb .st.ask,.jgk .st.ask{background:#c0561a}
+      .jgb .st.none,.jgk .st.none{background:#9aa09a}
+      .jg-month-actions{min-height:8px;margin:4px 0 0}
+      .jg-send-slot{white-space:nowrap;min-width:4.5em}
+      .jgk .st{display:inline-block;min-width:7em;text-align:center;border-radius:3px;padding:2px 8px;font-weight:bold;font-size:13px;color:#fff}
       @media(min-width:960px){.jgk{font-size:20px}.jgk th{font-size:16px}.jgk td{font-size:18px}.jgk .note{font-size:17px}}
     </style>`;
   }
 
   async function load() {
     const ym = S.ym;
-    const [kids, infos, kanri, months, offices, ocs, subs, flags, results] = await Promise.all([
+    const [kids, infos, kanri, months, offices, ocs, subs, flags, results, amounts, links] = await Promise.all([
       sb('leo_children?select=name,jukyusha_no,cap_monthly,mushouka,kind,contract_end&order=name'),
       sb('leo_child_info?select=name,left_on,sort_order'),
       sb('leo_jg_kanri?order=sort_no,child'),
@@ -155,10 +261,14 @@
       sb('leo_jg_office_child?select=id,office_id,child,active&order=id'),
       sb('leo_jg_sub?ym=eq.' + ym + '&select=id,office_id,version,source,submitted_at,leo_jg_sub_row(oc_id,child,total_yen,num_wrong)&order=version'),
       sb('leo_jg_numflag?ym=eq.' + ym + '&select=office_id,oc_id,child,note,resolved_at'),
-      sb('leo_jg_result?ym=eq.' + ym + '&is_test=eq.false&select=child,version,result_kind,provisional,note,is_test,created_at&order=version')
+      sb('leo_jg_result?ym=eq.' + ym + '&is_test=eq.false&select=child,version,result_kind,provisional,note,is_test,created_at&order=version'),
+      sb('leo_jogan_amount?ym=eq.' + ym + '&select=child,total_yen').catch(() => []),
+      sb('leo_jg_link?ym=eq.' + ym + '&select=office_id,revoked_at,deadline,expires_at').catch(() => [])
     ]);
     D.kids = kids || []; D.infos = infos || []; D.kanri = kanri || []; D.months = months || [];
     D.uke = { offices: offices || [], ocs: ocs || [], subs: subs || [], flags: flags || [], results: results || [] };
+    D.amounts = {}; (amounts || []).forEach(a => { D.amounts[a.child] = a; });
+    D.links = links || [];
   }
 
   function groupHtml(rows) {
@@ -174,14 +284,15 @@
         const cap = yenCap(r.cap_monthly, r.mushouka);
         const other = r.other_offices ? esc(r.other_offices) : '—';
         const note = r.note ? `<div class="note">${esc(r.note)}</div>` : '';
+        const st = r.st || { label: r.statusText || '—', cls: 'wait' };
         return `<tr${ask}>
           <td><b>${esc(r.name)}</b></td>
           <td>${esc(r.jukyusha_no || '—')}</td>
           <td>${esc(cap)}</td>
           <td><b>${esc(r.officeLabel)}</b></td>
           <td>${other}</td>
-          <td>${esc(r.meta.action)}</td>
-          <td>${esc(r.statusText)}${note}</td>
+          <td><span class="st ${esc(st.cls)}">${esc(st.label)}</span>${note}</td>
+          <td class="jg-send-slot" id="${sendSlotId(r.name)}" data-child="${esc(r.name)}" data-pattern="${esc(r.pattern)}" data-ym="${esc(S.ym)}"></td>
           <td style="white-space:nowrap"><button type="button" class="back" onclick="jgkEdit('${keyOf(r.name)}')">直す</button></td>
         </tr>`;
       }).join('');
@@ -189,7 +300,7 @@
         <h4 style="margin:0 0 8px;color:${g0.meta.fg}">${esc(g0.meta.group)}（${g0.rows.length}人）</h4>
         <p class="note" style="margin:0 0 8px">${esc(g0.meta.action)}</p>
         <div class="sheet-scroll"><table>
-          <tr><th>児童</th><th>受給者証番号</th><th>上限月額</th><th>管理事業所</th><th>レオ以外に使っている事業所</th><th>レオがやること</th><th>当月の状況</th><th></th></tr>
+          <tr><th>児童</th><th>受給者証番号</th><th>上限月額</th><th>管理事業所</th><th>レオ以外に使っている事業所</th><th>状態</th><th>送信</th><th></th></tr>
           ${body}
         </table></div>
       </div>`;
@@ -320,12 +431,14 @@
     if (typeof DEMO !== 'undefined' && DEMO) return '<p>見本モードでは使えません。ログインして開いてください。</p>';
     try { await load(); } catch (e) { return `<p>この画面は児発管・管理者・事務・請求担当の方だけが使えます。（${esc(e.message)}）</p>`; }
     const [y, m] = S.ym.split('-').map(Number);
-    const rows = buildRows(D.kids, D.infos, D.kanri, D.months, D.uke);
+    const rows = attachProgress(buildRows(D.kids, D.infos, D.kanri, D.months, D.uke), D.uke, D.amounts || {}, D.links || [], S.ym);
     const ask = rows.filter(r => r.pattern === 'unknown');
     const editing = S.adding ? formHtml(null, true)
       : (S.edit ? formHtml(rows.find(r => r.name === S.edit) || { name: S.edit, pattern: 'unknown' }, false) : '');
+    setTimeout(() => { if (typeof g.jgOnListRendered === 'function') try { g.jgOnListRendered({ ym: S.ym, rows, el: document.getElementById('jg_progress') }); } catch (e) {} }, 0);
     return `<div class="jgk sheet-scroll">${css()}
       <h3>上限管理の一覧（誰がどこの管理か）</h3>
+      ${progressBannerHtml(S.ym, rows)}
       <p class="note">在籍の児童を、管理のパターンごとに分けています。受付所の集まり具合（レオ管理の分）も当月の状況に足します。テスト用の事業所は出しません。メールはここからは送りません。</p>
       <p class="nav"><a href="#leo/jogan_uke">上限管理 受付所（レオが管理する分）</a><a href="#leo/jogan">金額入力・メール下書き</a></p>
       <p class="ptabs"><button type="button" onclick="jgkShift(-1)">← 前の月</button> <b>${y}年${m}月分</b> <button type="button" onclick="jgkShift(1)">次の月 →</button>

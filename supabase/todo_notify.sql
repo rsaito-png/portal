@@ -4,7 +4,7 @@
 create or replace function public.trg_notify_todo() returns trigger language plpgsql security definer set search_path = public as $$
 declare n text;
 begin
-  if new.source_key is not null and (new.source_key like 'leo:%' or new.source_key like 'ht:%' or new.source_key like 'dakoku:%' or new.source_key like 'banto:%') then
+  if new.source_key is not null and (new.source_key like 'leo:%' or new.source_key like 'ht:%' or new.source_key like 'dakoku:%' or new.source_key like 'banto:%' or new.source_key like 'seikyu:%') then
     return new;
   end if;
   select coalesce(nullif(full_name,''), nikki_name, '') into n from staff_profiles where user_id = new.assignee;

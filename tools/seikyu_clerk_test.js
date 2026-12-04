@@ -7,7 +7,7 @@ assert.ok(leo.includes('const canSeikyu = () => canManage() || !!BILLING;'));
 assert.ok(leo.includes("const isSeikyuClerk = () => !!BILLING && !canManage() && !IS_CHAIR && ROLE !== '事務';"));
 assert.ok(leo.includes("const SEIKYU_PATHS = { leo: ['jogan', 'jogan_list', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] }"));
 assert.ok(leo.includes('function seikyuClerkBlocked(id, sub)'));
-assert.ok(leo.includes("names.add('金斗雲'); names.add('茶夢')"));
+assert.ok(leo.includes("if (!isSeikyuClerk()) names.add('金斗雲'); names.add('茶夢')"));
 assert.ok(leo.includes('leoMyProfileQ(\'duty,office,nicchu,is_chair,extra_offices,full_name,nikki_name,billing\')'));
 
 let ROLE = '職員', DUTY = '事務', BILLING = true, IS_CHAIR = false;
@@ -21,7 +21,8 @@ function seikyuAllowedTile(o, t) {
 }
 function seikyuClerkBlocked(id, sub) {
   if (!isSeikyuClerk()) return false;
-  if (id !== 'kintoun' && id !== 'chamu') return false;
+  if (id === 'kintoun') return true;
+  if (id !== 'chamu') return false;
   const allow = SEIKYU_PATHS[id];
   const s = sub || '';
   if (!s) return false;
@@ -31,8 +32,8 @@ function seikyuClerkBlocked(id, sub) {
 assert.strictEqual(canManage(), false, 'role職員・duty事務では canManage にならない');
 assert.strictEqual(canSeikyu(), true);
 assert.strictEqual(isSeikyuClerk(), true);
-assert.strictEqual(seikyuClerkBlocked('kintoun', 'seikyu'), false);
-assert.strictEqual(seikyuClerkBlocked('kintoun', 'jisseki'), false);
+assert.strictEqual(seikyuClerkBlocked('kintoun', 'seikyu'), true, '金斗雲の請求は請求担当のメニューから外す');
+assert.strictEqual(seikyuClerkBlocked('kintoun', 'jisseki'), true);
 assert.strictEqual(seikyuClerkBlocked('kintoun', 'ledger'), true, '台帳は不可');
 assert.strictEqual(seikyuClerkBlocked('kintoun', 'write'), true, '記録記入は不可');
 assert.strictEqual(seikyuClerkBlocked('chamu', 'billing'), false);
@@ -64,6 +65,7 @@ const canDef = sql.split('create or replace function public.leo_jg_staff')[0];
 assert.ok(!canDef.includes('can_manage()') && !canDef.includes('can_bill()'), 'can_seikyu 本体に can_manage / can_bill を混ぜない');
 assert.ok(sql.includes('kin_visit_seikyu'));
 assert.ok(sql.includes('chamu_set_read_seikyu'));
+assert.ok(sql.includes('leo_jg_kanri_seikyu'));
 assert.ok(!sql.includes('on public.leo_jippi'), '実費請求の表は広げない');
 assert.ok(!sql.includes('staff_bank_accounts'));
 assert.ok(!sql.includes('staff_my_numbers'));
@@ -72,4 +74,13 @@ const index = fs.readFileSync(__dirname + '/../index.html', 'utf8');
 assert.ok(index.includes("(t[6] === '児発管' && canManage())"));
 assert.ok(index.includes('seikyuClerkBlocked'));
 assert.ok(index.includes('isSeikyuClerk()'));
+assert.ok(index.includes('seikyu_send.js'));
+assert.ok(index.includes("id === 'seikyu' && sub === 'recv'"));
+const send = fs.readFileSync(__dirname + '/../seikyu_send.js', 'utf8');
+assert.ok(send.includes('function seikyuSendBtnHtml'));
+assert.ok(send.includes('async function renderSeikyuRecv'));
+assert.ok(send.includes('rpc/seikyu_send_to_chair'));
+assert.ok(leo.includes('seikyuSendBtnHtml') && leo.includes("SEIKYU_READY['leo:'"));
+const chamu = fs.readFileSync(__dirname + '/../chamu.js', 'utf8');
+assert.ok(chamu.includes('function cmSeikyuSendHtml'));
 console.log('ok');

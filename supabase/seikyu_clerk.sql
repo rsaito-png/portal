@@ -94,3 +94,16 @@ create policy chamu_users_seikyu on public.chamu_users
 drop policy if exists chamu_record_seikyu on public.chamu_service_records;
 create policy chamu_record_seikyu on public.chamu_service_records
   for select to authenticated using (public.chamu_can_bill());
+
+-- 上限管理の一覧（#leo/jogan_list）。請求担当も進捗を見られるようにする。
+drop policy if exists leo_jg_kanri_seikyu on public.leo_jg_kanri;
+create policy leo_jg_kanri_seikyu on public.leo_jg_kanri
+  for all to authenticated using (public.can_seikyu()) with check (public.can_seikyu());
+drop policy if exists leo_jg_kanri_month_seikyu on public.leo_jg_kanri_month;
+create policy leo_jg_kanri_month_seikyu on public.leo_jg_kanri_month
+  for all to authenticated using (public.can_seikyu()) with check (public.can_seikyu());
+
+-- 一覧の在籍判定（left_on）に使う。読むだけ。
+drop policy if exists lci_seikyu on public.leo_child_info;
+create policy lci_seikyu on public.leo_child_info
+  for select to authenticated using (public.can_seikyu());

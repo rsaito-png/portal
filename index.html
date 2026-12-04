@@ -321,7 +321,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_driver.js?v=20261111staff"></script>
 <script src="leo_meal.js?v=20261201unburden1"></script>
 <script src="assess_lib.js?v=20261030assess"></script>
-<script src="leo.js?v=20261204kanri1"></script>
+<script src="leo.js?v=20261204ando2"></script>
 <script src="kin.js?v=20261117docs2"></script>
 <script src="kin_ledger.js?v=20261112sat"></script>
 <script src="kin_visit.js?v=20261117tr"></script>
@@ -353,15 +353,16 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_sougei_hub.js?v=20261113sougeihub"></script>
 <script src="leo_shift.js?v=20261125nashi"></script>
 <script src="leo_jippi.js?v=20261201unburden1"></script>
-<script src="leo_jogan.js?v=20261204kanri1"></script>
+<script src="leo_jogan.js?v=20261204ando2"></script>
 <script src="jogan_uke_lib.js?v=20261202e"></script>
-<script src="leo_jogan_uke.js?v=20261204kanri1"></script>
-<script src="leo_jg_kanri.js?v=20261204kanri1"></script>
+<script src="leo_jogan_uke.js?v=20261204ando2"></script>
+<script src="leo_jg_kanri.js?v=20261204ando2"></script>
+<script src="seikyu_send.js?v=20261204ando2"></script>
 <script src="leo_jissekihyo.js?v=20261112rec"></script>
 <script src="uketsuke.js?v=20261113sougeihub"></script>
 <script src="esign.js?v=20261030home1"></script>
 <script src="rydeen.js?v=20261102wage"></script>
-<script src="chamu.js?v=20261204seikyu1"></script>
+<script src="chamu.js?v=20261204ando2"></script>
 <script src="ryozan.js?v=20261104ryozan"></script>
 <script src="leo_kinmu_lib.js?v=20261102f1400"></script>
 <script src="leo_kinmu.js?v=20261127nodk"></script>
@@ -636,6 +637,7 @@ async function render() {
   const hubDay = route[0] === 'leo' && ((route[1] === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(route[2] || '')) || route[1] === 'sougei' || route[1] === 'sougeiall' || route[1] === 'cal' || route[1] === 'kata');
   if (!hubDay && typeof sgClearEdit === 'function') sgClearEdit();
   const [id, sub, sub2] = decodeURIComponent(location.hash.slice(1)).split('?')[0].split('/');
+  if (id === 'seikyu' && sub === 'recv' && typeof renderSeikyuRecv === 'function') return renderSeikyuRecv();
   if (typeof seikyuClerkBlocked === 'function' && seikyuClerkBlocked(id, sub)) { $('view').innerHTML = '<p>この画面を開く権限がありません。</p><p><a href="#">トップへ</a></p>'; return; }
   if (!(id === 'leo' && (sub === 'kata' || sub === 'master' || sub === 'kinmu' || sub === 'monitoring' || sub === 'sougei' || sub === 'jogan_uke' || sub === 'jogan_list')) && !(id === 'chamu' && sub === 'kinmu')) document.body.classList.remove('wide-sheet');
   // #leo/day/日付 は前の「日の予定表」のまま開く（ゆか先生指定 2026-11-13）
