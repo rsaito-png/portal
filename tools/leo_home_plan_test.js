@@ -31,7 +31,7 @@ sandbox.$ = () => ({ textContent: '', style: {}, value: '', innerHTML: '' });
 vm.createContext(sandbox);
 vm.runInContext(read('leo_left.js'), sandbox, { filename: 'leo_left.js' });
 vm.runInContext(read('gl.js'), sandbox, { filename: 'gl.js' });
-vm.runInContext(read('leo.js') + '\nthis.__leo = { LEO_VIEWS, planData, loadLeftIndex, today, planChildStatus, planHomeTodos, planUrgencyLabel, planDocsFromAssess, planDatesFromStart, planSkeleton, leoYmShift, leoKakuninHomeItems, leoTodoItem, leoCloseWindow, leoCloseItems, setDuty(v) { DUTY = v; } };', sandbox, { filename: 'leo.js' });
+vm.runInContext(read('leo.js') + '\nthis.__leo = { LEO_VIEWS, planData, loadLeftIndex, today, planChildStatus, planHomeTodos, planUrgencyLabel, planDocsFromAssess, planDatesFromStart, planSkeleton, staffMonPeriod, leoYmShift, leoKakuninHomeItems, leoTodoItem, leoCloseWindow, leoCloseItems, setDuty(v) { DUTY = v; } };', sandbox, { filename: 'leo.js' });
 
 const plain = v => JSON.parse(JSON.stringify(v));
 const planChildStatus = sandbox.__leo.planChildStatus;
@@ -221,6 +221,28 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.ok(docs.kaigi.includes('アセスメント'));
 }
 
+// 職員モニタリングの期間：カードの期が始まっていれば次期開始日から今日。まだなら今の計画期間。月の1日に丸めない。
+{
+  const staffMonPeriod = sandbox.__leo.staffMonPeriod;
+  const late = { 児童名: '児童M', 現在の期: '3期', 現在の計画期間: '2026年1月〜2026年7月', _track: { term_no: 3, period_from: '2026-01-27', period_to: '2026-07-26', next_start: '2026-07-27' } };
+  assert.deepStrictEqual(plain(staffMonPeriod(late, '2026-12-04')), { from: '2026-07-27', to: '2026-12-04' });
+  const early = { 児童名: '児童N', 現在の期: '3期', 現在の計画期間: '2026年7月〜2026年12月', _track: { term_no: 3, period_from: '2026-07-01', period_to: '2026-12-31', next_start: '2027-01-01' } };
+  assert.deepStrictEqual(plain(staffMonPeriod(early, '2026-11-18')), { from: '2026-07-01', to: '2026-11-18' });
+  const gap = { 児童名: '児童O', 現在の期: '1期', 現在の計画期間: '2026年1月〜2026年6月', _track: { term_no: 1, period_from: '2026-01-15', period_to: '2026-06-30', next_start: '2026-08-01' } };
+  assert.deepStrictEqual(plain(staffMonPeriod(gap, '2026-07-10')), { from: '2026-01-15', to: '2026-06-30' });
+}
+
+// カードの開始日は、次期開始月の1日ではなく管理表の次期開始日
+{
+  const row = { 児童名: '児童P', 現在の期: '3期', 次期開始月: '2026年7月', フォーム回答日: '2026/06/01', 本案署名: '未', _track: { term_no: 3, period_from: '2026-01-27', period_to: '2026-07-26', next_start: '2026-07-27' } };
+  const day = '2026-12-04', now = new Date(day + 'T00:00:00+09:00');
+  const s = planChildStatus(row, pack([row]), {}, day, now);
+  assert.strictEqual(s.term, '第4期');
+  assert.strictEqual(s.d.start.getFullYear(), 2026);
+  assert.strictEqual(s.d.start.getMonth(), 6);
+  assert.strictEqual(s.d.start.getDate(), 27);
+}
+
 // 見本データでも、管理画面の次の行動と今日やることが一致する。退所の児童B・児童Dは出さない。
 (async () => {
   const day = sandbox.__leo.today();
@@ -282,7 +304,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.ok(!homeFn.includes("sheetRows('keikaku')"));
   assert.ok(!homeFn.includes('#leo/keikaku'));
   assert.ok(homeFn.includes('planHomeTodos'));
-  assert.ok(read('index.html').includes('leo.js?v=20261202kakunin1'));
+  assert.ok(read('index.html').includes('leo.js?v=20261204monspan'));
   const { leoYmShift, leoKakuninHomeItems, leoTodoItem } = sandbox.__leo;
   assert.strictEqual(leoYmShift('2026-11', -1), '2026-10');
   assert.strictEqual(leoYmShift('2026-01', -1), '2025-12');

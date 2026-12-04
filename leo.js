@@ -2991,7 +2991,9 @@ async function planData() {
 // 個別支援計画（管理）の児童1人分。カードの赤い行（act）と、開始月・期間の急ぎ（flags）はここだけ。画面のボタンや文面は変えない。
 function planChildStatus(r, D0, LEFT, tday, t) {
   const N = s => String(s || '').replace(/\s/g, '');
-  const name = r['児童名'], m = String(r['次期開始月'] || '').match(/(\d{4})年(\d{1,2})月/), d = m ? planDates(+m[1], +m[2]) : null;
+  const name = r['児童名'], m = String(r['次期開始月'] || '').match(/(\d{4})年(\d{1,2})月/);
+  const trackStart = r._track && r._track.next_start ? String(r._track.next_start).slice(0, 10) : '';
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(trackStart) ? planDatesFromStart(trackStart) : (m ? planDates(+m[1], +m[2]) : null);
   const gone = leftDone(LEFT, name, tday), ldate = leftOnOf(LEFT, name);
   const nextIso = d ? isoD(d.start) : '', leavingBeforeNext = !!(ldate && nextIso && nextIso > ldate);
   // カードの期は「いま作っている次の期」＝現在の期+1。次期開始月が過ぎても、ここでは期を足さない。
@@ -3095,7 +3097,7 @@ LEO_VIEWS.plan = async function () {
         <h4>1. ${s.firstPlan ? 'アセスメント（初回）' : '保護者アンケート'}</h4>${s.firstPlan ? `<p><small>初回の計画はアセスメント（保護者の願い6領域を含む）から作ります。保護者アンケートは2回目以降の見直し用です。</small></p>${s.firstAssess ? `<p><small>アセスメントの返事あり${s.firstAssess.at ? '（' + new Date(s.firstAssess.at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) + '）' : ''}。<a href="#leo/assess">アセスメントを見る</a>　<a href="#leo/shokai">初回利用</a></small></p>` : '<p class="note">まだアセスメントの返事がありません。<a href="#leo/shokai">初回利用</a>からリンクを送れます。</p>'}` : mon && mon.via === 'アセスメントシート' ? `<p><small>初回なので、アセスメントシートの返事を保護者アンケートの回答としています${mon.submitted_at ? '（' + new Date(mon.submitted_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) + '）' : ''}。<a href="#leo/assess">アセスメントを見る</a></small></p>` : mon ? `<p><small>回答 ${new Date(mon.submitted_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })}：${esc(Object.entries(mon.answers).filter(([k, v]) => typeof v === 'string' && v).map(([k, v]) => v).join('／')).slice(0, 200)}</small></p>` : '<p class="note">まだ回答がありません。</p>'}
         ${mg && !s.firstPlan ? btn('アンケートのリンクを作る（コピーしてLINEで送る）', `planLink('mon','${esc(name)}','${term}',0,'')`) : ''}
         <h4>2. 職員モニタリング</h4><p><a href="#leo/monitoring?child=${encodeURIComponent(name)}">モニタリングシートを開く</a></p>${sm ? `<details><summary>${esc(sm.source)}（タップで読む）</summary><p style="white-space:pre-wrap"><small>${esc(sm.text)}</small></p></details>` : '<p class="note">まだありません。</p>'}
-        ${mg ? btn('活動記録から作る（今の計画期間）', `staffMon('${esc(name)}','${term}',${cur})`) : ''}
+        ${mg ? btn('活動記録から作る（この期）', `staffMon('${esc(name)}','${term}',${cur})`) : ''}
         <h4>3. 計画書（4書類）</h4>
         ${p ? `${btn('書類を開いて直す', `planEdit(${p.id})`)}${btn('印刷する', `planPrint(${p.id})`)}
           ${mg && s.firstPlan && !p.plan_made && !(p.genan && p.honan && p.assessment && p.kaigi) ? btn('アセスメントから本文を入れる', `planFillFromAssess(${p.id})`) : ''}
@@ -3371,8 +3373,28 @@ async function planResend(kind, child, term, planId, doc) {
   copyResult(B, text, ok, child, (tok ? '' : 'これはGoogleフォームのリンクです（全員共通）。') + '案内の文（リンクつき）をコピーしました。送った記録を1件足しました。');
   } catch (e) { copyError(B, e.message, child); }
 }
-// ④ 職員モニタリング：今の計画期間の活動記録（日誌Q列＋ポータルの下書き由来）を日付順にまとめる。ボットが文章に整える
+// ④ 職員モニタリング：カードの期の活動記録（日誌Q列＋ポータルの下書き由来）を日付順にまとめる。ボットが文章に整える
+// カードの期（次期）が始まっていれば次期開始日から今日。まだなら今の計画期間。月の1日には丸めない。
 // opt.view があると、作り終えたあとでその画面を開き直す（モニタリングシート）。opt.onNote は結果の表示先。
+function staffMonPeriod(r, todayIso) {
+  const tk = (r && r._track) || {};
+  const today = String(todayIso || '').slice(0, 10);
+  const nextStart = tk.next_start ? String(tk.next_start).slice(0, 10) : '';
+  const periodFrom = tk.period_from ? String(tk.period_from).slice(0, 10) : '';
+  const periodTo = tk.period_to ? String(tk.period_to).slice(0, 10) : '';
+  let from = null, to = today || null;
+  if (nextStart && today && nextStart <= today) from = nextStart;
+  else if (periodFrom) {
+    from = periodFrom;
+    if (periodTo && today && periodTo < today) to = periodTo;
+  } else {
+    const m = String((r && r['現在の計画期間']) || '').match(/(\d{4})年\s*(\d{1,2})月/);
+    if (m) from = `${m[1]}-${String(m[2]).padStart(2, '0')}-01`;
+    else if (nextStart) from = addDays(nextStart, -183);
+    else if (today) from = addDays(today, -183);
+  }
+  return { from, to };
+}
 async function staffMon(name, term, cur, opt) {
   opt = opt || {};
   const B = copyBtnEl(), NN = x => String(x || '').replace(/[\s\u3000]/g, '');
@@ -3382,12 +3404,9 @@ async function staffMon(name, term, cur, opt) {
   if (B) B.disabled = true;
   try {
     say('<p class="note">作っています…</p>');
-    const r = (await trackRows()).find(x => NN(x['児童名']) === NN(name)) || {}, tk = r._track || {};
-    const m = String(r['現在の計画期間'] || '').match(/(\d{4})年\s*(\d{1,2})月/);
-    let from = m ? `${m[1]}-${String(m[2]).padStart(2, '0')}-01` : (tk.period_from || null);
-    if (!from && tk.next_start) from = addDays(tk.next_start, -183);
-    if (!from) from = addDays(today(), -183);
-    const to = today();
+    const r = (await trackRows()).find(x => NN(x['児童名']) === NN(name)) || {};
+    const { from, to } = staffMonPeriod(r, today());
+    if (!from || !to) { bad('期間が分かりません。管理表の次期開始日を入れてください'); return; }
     const full = (await sb(`leo_nikki_full?day=gte.${from}&day=lte.${to}&order=day&select=day,child,activity_text`)).filter(x => NN(x.child) === NN(name) && x.activity_text && String(x.activity_text).trim());
     // 日誌（DB）に行がない過去の日は、活動記録（leo_activity）から直接補う
     const have = new Set(full.map(x => x.day));
