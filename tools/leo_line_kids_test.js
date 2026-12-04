@@ -125,7 +125,7 @@ const draftHtml = () => vm.runInContext('LEO_VIEWS.linedraft()', sandbox);
   assert.ok(!calls.some(c => c.method !== 'GET'), '表示では書き込まない');
 
   html = await draftHtml();
-  assert.ok(html.includes(LEO_LINE_PLAN_NOTE));
+  assert.ok(!html.includes(LEO_LINE_PLAN_NOTE));
   names.forEach(n => assert.ok(html.includes('■' + n), 'linedraft ' + n));
   assert.ok(html.includes(`0 / ${names.length}人`));
   assert.strictEqual((html.match(/<textarea /g) || []).length, names.length);
