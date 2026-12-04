@@ -112,7 +112,7 @@ const draftHtml = () => vm.runInContext('LEO_VIEWS.linedraft()', sandbox);
     leo_child_info: [{ name: '退所 児', left_on: '2026-10-01' }],
   });
   let html = await lineHtml();
-  assert.ok(html.includes(LEO_LINE_PLAN_NOTE), '予定フォールバックの注記');
+  assert.ok(!html.includes(LEO_LINE_PLAN_NOTE), '予定フォールバックの注記は出さない（2026-12-04 ゆか先生）');
   assert.ok(!html.includes('この日の利用の子がいません'), '児童がいる日は空メッセージを出さない');
   assert.ok(!html.includes('この日の日誌に利用の子がいません'));
   names.forEach(n => assert.ok(html.includes('■' + n), n));

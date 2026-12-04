@@ -4030,7 +4030,7 @@ function leoLineKids(nikkiRows, events) {
   return { kids: fromPlan, source: fromPlan.length ? 'plan' : 'none' };
 }
 function leoLineKidsNote(source) {
-  if (source === 'plan') return `<p class="note">${LEO_LINE_PLAN_NOTE}</p>`;
+  if (source === 'plan') return '';
   if (source === 'none') return '<p>この日の利用の子がいません。</p>';
   return '';
 }
@@ -4055,7 +4055,6 @@ LEO_VIEWS.line = async function () {
   const me = DEMO ? '職員X' : await myName();
   return `<h3>LINE報告を書く</h3><a href="https://chat.line.biz/U09e93081492c29e963d2bba78499043f" target="_blank" rel="noopener" style="display:block;background:#06c755;color:#fff;text-align:center;font-size:20px;font-weight:bold;padding:14px;border-radius:10px;text-decoration:none;margin:6px 0 12px">💬 公式LINEを開く（新しいタブ）</a>${demoNote()}
     <p class="ptabs"><button onclick="LINE_DAY=addDays(LINE_DAY,-1);renderLeoView('line')">← 前の日</button> <b>${fmtDay(LINE_DAY)}</b> <button onclick="LINE_DAY=addDays(LINE_DAY,1);renderLeoView('line')">次の日 →</button></p>
-    <p class="note">保護者さんへの報告文を、子どもごとに書きます。書けたら「LINE用にコピー」→ 公式LINEの1対1トークに貼って送ってください。日誌の活動記録（である調）は自動で作ります。</p>
     ${leoLineKidsNote(kidSource)}
     ${kids.map(k => { const d = D[k], a = A[k], id = 'ln_' + btoa(unescape(encodeURIComponent(k))).replace(/=/g, '');
       return `<details class="card" style="padding:0"><summary style="padding:14px;font-size:17px;cursor:pointer"><b>■${esc(k)}</b>　<small>${d ? (d.sent_line ? '✅ LINE送信済' : '✏️ 下書きあり') : '⬜ まだ'}${a ? '／日誌 ' + esc(a.source) : ''}</small></summary>
