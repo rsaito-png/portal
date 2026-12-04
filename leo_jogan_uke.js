@@ -4,7 +4,7 @@
 // 表と関数は supabase/leo_jogan_uke.sql。計算は jogan_uke_lib.js（JGU）。
 (function () {
   if (typeof LEO_VIEWS === 'undefined') return;
-  const S = { ym: '', open: {}, leoAuto: {}, leoHow: {}, msg: '' };
+  const S = { ym: '', open: {}, leoAuto: {}, leoHow: {}, leoAsk: {}, leoCost: {}, msg: '', focus: '', proxy: 0 };
   const D = {};
   const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
   function defYm() { const t = today(); return +t.slice(8, 10) >= 25 ? t.slice(0, 7) : ymAdd(t.slice(0, 7), -1); }
@@ -27,6 +27,20 @@
       // 保護者の実績確認（leo_kakunin）。その月の回答。読めないときは空（画面は「未回答」になる）
       sb(`leo_confirm_links?month=eq.${ym}&select=child,leo_confirmations(confirm,comment,submitted_at)`).catch(() => [])]);
     Object.assign(D, { offices, ocs, links, subs, flags, results, kids, infos, conf, prev });
+    await leoAutoAll();
+  }
+  // レオの総費用額は開いたときに当月の日誌・実績から自動で出す（手入力はしない）。欠けた日は金額に入れず要確認。
+  async function leoAutoAll() {
+    S.leoAuto = {}; S.leoHow = {}; S.leoAsk = {}; S.leoCost = {};
+    if (!(window.leoJoganSend && window.leoJoganSend.leoCostsForMonth)) return;
+    const all = await window.leoJoganSend.leoCostsForMonth(S.ym, true);
+    resultGroups().forEach(g => {
+      const key = (g.test ? 't|' : 'r|') + g.child, c = all[g.child];
+      if (!c) { S.leoAsk[key] = ['この月のレオの日誌・実績がありません']; return; }
+      S.leoCost[key] = c;
+      if ((c.ask || []).length || c.cost == null) { S.leoAsk[key] = (c.ask || []).length ? c.ask : ['レオの金額を出せません']; return; }
+      S.leoAuto[key] = c.cost; S.leoHow[key] = c.how;
+    });
   }
   // 保護者確認：その月のいちばん新しい回答。相違ありは職員が実績を直して保護者が出し直すまで「直し待ち」
   function confOf(child) {
@@ -97,6 +111,10 @@
   }
 
   LEO_VIEWS.jogan_uke = async function () {
+    { const q = new URLSearchParams((location.hash.split('?')[1]) || '');
+      if (/^\d{4}-\d{2}$/.test(q.get('ym') || '')) S.ym = q.get('ym');
+      S.focus = q.get('child') || ''; S.proxy = +(q.get('proxy') || 0) || 0;
+      if (location.hash.includes('?')) try { history.replaceState(null, '', location.pathname + location.search + '#leo/jogan_uke'); } catch (e) {} }
     if (!S.ym) S.ym = defYm();
     if (DEMO) return '<p>見本モードでは使えません。ログインして開いてください。</p>';
     try { await load(); } catch (e) { return `<p>この画面は会長・事務・レオの管理者だけです。（${esc(e.message)}）</p>`; }
@@ -118,28 +136,25 @@
         <td class="hide-sp"><small>${esc(o.contact_email || 'メール未登録')}</small></td>
         <td><span class="tag ${lc}">${ls}</span>${l ? `<br><small>締切 ${JGU.md(l.deadline)}<br>期限 ${JGU.md(JGU.lastDay(l.expires_at))}<br>${l.opened_at ? '開いた ' + fmtAt(l.opened_at) : 'まだ開かれていない'}</small>` : ''}</td>
         <td style="white-space:nowrap">${o.office_no && n ? `<button class="jl" onclick="jguIssue(${o.id})">${l ? '作り直す' : '発行'}</button>` : '<small class="note">番号と児童を登録すると発行できます</small>'}
-          ${n ? `<br><button class="jl" onclick="jguProxy(${o.id})">メールで届いた分を入れる</button>` : ''}
+          ${n ? `<br><button class="jl" onclick="jguProxy(${o.id})">取り込む（メールで届いた分）</button>` : ''}
           ${l ? `<br><button class="jl" onclick="jguGuide(${o.id})">案内文</button><br><button class="jr" onclick="jguRevoke(${l.id})">無効にする</button>` : ''}</td></tr>`;
     }).join('');
-    let board = '';
-    try { if (typeof LEO_JG_KANRI !== 'undefined' && LEO_JG_KANRI.bannerFor) { const b = await LEO_JG_KANRI.bannerFor(S.ym); board = b.html || ''; } } catch (e) {}
-    return `<div class="jgu sheet-scroll">${css()}
-      <h3>上限管理 受付所（レオが管理事業所の分）</h3>
-      ${board}
-      <p class="nav"><a href="#leo/jogan_list">上限管理の一覧（誰がどこの管理か）</a>　<a href="#leo/jogan">金額入力・メール下書き</a></p>
-      <p class="note">他の事業所に専用リンクを送り、総費用額を入れてもらいます。レオから実績を報告する分（他社が管理）は、これまでどおりメールです（<a href="#leo/jogan">上限額管理</a>）。誰がどこの管理かは<a href="#leo/jogan_list">上限管理の一覧</a>で見られます。</p>
-      <p class="ptabs"><button onclick="jguShift(-1)">← 前の月</button> <b>${y}年${m}月分</b> <button onclick="jguShift(1)">次の月 →</button></p>
+    const ST = window.LEO_JG_STEPS;
+    if (S.focus || S.proxy) setTimeout(() => {
+      if (S.focus) { const i = resultGroups().findIndex(g => !g.test && g.child === S.focus), el = document.getElementById('jgu_g_' + i); if (el) { el.style.outline = '3px solid #e8833a'; el.scrollIntoView({ block: 'center' }); } S.focus = ''; }
+      if (S.proxy) { const id = S.proxy; S.proxy = 0; if (officeOf(id)) window.jguProxy(id); }
+    }, 50);
+    return `${ST ? `<div class="jst">${ST.css()}${ST.headHtml(S.ym, 'uke', 'jguShift')}</div>` : '<h3>上限管理</h3>'}<div class="jgu sheet-scroll">${css()}
       ${S.msg ? `<div class="jc" style="background:#dcefe4">${S.msg}</div>` : ''}
       <div class="jc"><div class="stamp">${m}月分</div><h4>集まり具合</h4>
         <div class="scroll"><table><tr><th>事業所</th><th>児童</th><th>届いた日</th><th class="n">総費用額</th><th class="n">1割（自動）</th><th>状態</th></tr>${statusRows || '<tr><td colspan="6">事業所が登録されていません（下の事業所マスタで登録）。</td></tr>'}</table></div>
-        <p class="note">1割＝総費用額の1割を切り捨て（無償化の子は0円）。先方が「当事業所の利用者ではありません」を押した行は、確かめるまで計算に使いません。</p>
         <div id="jgu_vers">${versionPicker()}</div></div>
-      <div class="jc"><h4>リンク（月末に送る）</h4>
-        <p class="note">${m}月の利用分のリンクです。月末に各事業所へ送ります。締切は翌月3日、リンクは翌月末まで使えます（結果の受け取りにも使うため）。作り直すと前のリンクは使えなくなります。メールはここからは送りません。案内文をコピーして使ってください。</p>
+      <div class="jc"><h4>リンク</h4>
+        <p class="note">締切は翌月3日・リンクは翌月末まで。作り直すと前のリンクは使えません。</p>
         <p><button class="j" onclick="jguIssueAll()">${m}月分の全事業所のリンクをまとめて発行</button></p>
         <div class="scroll"><table><tr><th>事業所</th><th class="hide-sp">宛先</th><th>リンク</th><th></th></tr>${linkRows}</table></div>
         <div id="jgu_guide"></div></div>
-      <div class="jc"><h4>管理結果を確定して結果票を作る</h4>${resultSection()}</div>
+      <div class="jc"><h4>結果票を作る</h4>${resultSection()}</div>
       ${masterSection()}
     </div>`;
   };
@@ -148,7 +163,7 @@
   window.jguProxy = async function (id) {
     const o = officeOf(id), ocs = D.ocs.filter(c => c.office_id === id && c.active), rows = [];
     for (const oc of ocs) {
-      const v = prompt(`${o.name}／${oc.child}（${last4(childInfo(oc).jno).replace(/<[^>]+>/g, '')}）\n届いた一覧表の総費用額（円）。載っていなければ空のまま OK`, '');
+      const v = prompt(`${o.name}／${oc.child}（${last4(childInfo(oc).jno).replace(/<[^>]+>/g, '')}）\n届いた書類の総費用額（円）。載っていなければ空のまま OK`, '');
       if (v === null) return;
       const t = JGU.parseYen(v);
       if (String(v).trim() !== '' && (t == null || Number.isNaN(t))) return alert('金額の形が違います：' + v);
@@ -205,61 +220,31 @@
     if (!groups.length) return '<p class="note">対象の児童がいません。</p>';
     const rows = groups.map((gr, i) => {
       const { ci, others, problems } = groupCalc(gr), res = latestResult(gr.child, gr.test), key = (gr.test ? 't|' : 'r|') + gr.child;
-      const auto = S.leoAuto[key];
-      const lv = S.open[key] != null ? S.open[key] : (auto != null ? auto : (res ? res.leo_total : ''));
-      const leoT = JGU.parseYen(lv);
+      const auto = S.leoAuto[key], ask = S.leoAsk[key] || [], cc = S.leoCost[key];
+      if (ask.length) problems.push('レオの金額 要確認（' + ask.join('／') + '）');
+      const leoT = auto != null ? Number(auto) : null;
       let prev = '';
-      if (!problems.length && leoT != null && !Number.isNaN(leoT)) {
+      if (!problems.length && leoT != null) {
         const c = JGU.calc({ cap: ci.cap, mushouka: ci.mushouka, leo: { total: leoT }, others });
         prev = `<div class="scroll"><table><tr><th>項番</th><th>事業所</th><th class="n">総費用額</th><th class="n">負担額</th><th class="n">管理後</th></tr>${c.lines.map(l => `<tr><td>${l.no}</td><td>${esc(l.name)}</td><td class="n">${JGU.yen(l.total)}</td><td class="n">${JGU.yen(l.burden)}</td><td class="n"><b>${JGU.yen(l.after)}</b></td></tr>`).join('')}</table></div>
           <p>管理結果：<b>${esc(JGU.KIND_SHORT[c.kind])}</b>　<button class="j" onclick="jguSave(${i})">${!gr.test && confOf(gr.child).st === 'diff' ? '⚠ 保護者確認が相違あり　' : ''}確定して結果票を作る${res ? '（新しい版）' : ''}</button></p>`;
       }
       const vers = D.results.filter(r => r.child === gr.child && r.is_test === gr.test), cf = gr.test ? { st: 'test' } : confOf(gr.child);
-      return `<div class="gd"><b>${esc(gr.child)}</b>${gr.test ? ' <span class="test">見本</span>' : `　<span class="tag ${cf.cls}">${cf.label}</span>`}${cf.st === 'diff' ? `<div class="jc" style="background:#fbe9e6;margin:6px 0;padding:6px 10px"><small>保護者の書いた相違点（${fmtAt(cf.at)}）：${esc(cf.comment || '（記入なし）')}<br>実績を直してから確定してください。</small></div>` : ''}　${last4(ci.jno)}　上限月額 ${ci.cap != null ? JGU.yen(ci.cap) + '円' : '—'}${ci.mushouka ? '　<span class="tag t-w">無償化</span>' : ''}
-        <p style="margin:6px 0">レオの総費用額（円）：<input id="jgu_leo_${i}" inputmode="numeric" value="${lv === '' ? '' : esc(String(lv))}" style="width:9em;text-align:right" onchange="jguLeo(${i},this.value)">
-          <small class="note">${auto != null && String(lv) === String(auto) ? esc(S.leoHow[key] || '') + 'で出した値です。確かめてから確定してください。' : '手で入れた値です。'}</small></p>
+      return `<div class="gd" id="jgu_g_${i}"><b>${esc(gr.child)}</b>${gr.test ? ' <span class="test">見本</span>' : `　<span class="tag ${cf.cls}">${cf.label}</span>`}${cf.st === 'diff' ? `<div class="jc" style="background:#fbe9e6;margin:6px 0;padding:6px 10px"><small>保護者の書いた相違点（${fmtAt(cf.at)}）：${esc(cf.comment || '（記入なし）')}<br>実績を直してから確定してください。</small></div>` : ''}　${last4(ci.jno)}　上限月額 ${ci.cap != null ? JGU.yen(ci.cap) + '円' : '—'}${ci.mushouka ? '　<span class="tag t-w">無償化</span>' : ''}
+        <p style="margin:6px 0">レオの総費用額：<b>${leoT != null ? JGU.yen(leoT) + '円' : '—'}</b>${cc && cc.c && leoT != null ? `　<small class="note">利用 ${cc.c.use}日・欠席時対応 ${cc.c.absn}回・送迎 ${cc.c.trips}回＝${cc.c.units.toLocaleString()}単位 × 10.36円</small>` : ''}</p>
         ${problems.length ? `<p class="note" style="color:#b23a2a">まだ確定できません：${problems.map(esc).join('／')}</p>` : ''}${prev}
         ${vers.length ? `<p class="note">確定した版：${vers.map(r => `<button class="jl" onclick="jguSheet(${r.id})">第${r.version}版（${fmtAt(r.created_at)}・結果${r.result_kind}${r.provisional ? '・見込み' : ''}）</button>`).join(' ')}${vers.length > 1 ? ` <button class="jl" onclick="jguCmpRes('${esc(gr.child)}',${gr.test})">前の版と比べる</button>` : ''}</p>` : ''}
         <div id="jgu_rc_${i}"></div></div>`;
     }).join('');
-    return `<p class="note">届いた総費用額とレオの当月の総費用額から、管理結果（1〜3）と各事業所の管理後の負担額を出します。負担額＝1割（切り捨て）と上限月額の小さいほう。無償化の子は0円。確定すると版として残り、先方のリンクの画面にも結果と結果票が出ます。</p>
-      <p><button class="jl" onclick="jguLeoAuto()">レオの総費用額を当月の日誌・実績から出す（11月分からは共生型・処遇改善Ⅲ込み。実在の児童のみ）</button></p>${rows}`;
+    return rows;
   }
-  window.jguLeo = function (i, v) { const gr = resultGroups()[i]; S.open[(gr.test ? 't|' : 'r|') + gr.child] = v; renderLeoView('jogan_uke'); };
-  window.jguLeoAuto = async function () {
-    try {
-      if (!window.LeoBilling) await new Promise((ok, ng) => { const s = document.createElement('script'); s.src = 'leo_billing.js'; s.onload = ok; s.onerror = ng; document.head.appendChild(s); });
-      const keep = BILL_MONTH; BILL_MONTH = S.ym;
-      let nikki, flags; try { ({ nikki, flags } = await billData()); } finally { BILL_MONTH = keep; }
-      const F = {}, K = {}; flags.forEach(f => F[f.day + f.child] = f);
-      const all = await sb('leo_children');
-      all.forEach(k => K[k.name] = { ...k, contract_start: (k.contract_start || '').replace(/-/g, ''), first_date: (k.first_date || '').replace(/-/g, '') });
-      const recs = nikki.map(n => { const f = F[n.day + n.child] || {}; return { day: n.day, child: n.child, status: n.kind === '欠席' ? '欠席' : '出席', start: n.start_time, end: n.end_time,
-        pick: isTrip(n.pick_driver), drop: isTrip(n.drop_driver), holiday: f.holiday, absent_support: f.absent_support, kosodate: f.kosodate }; });
-      let n = 0; const warns = [];
-      if (S.ym >= JGU.KYOSEI_FROM) {
-        // 2026年11月から共生型＋処遇改善Ⅲ（jogan_uke_lib.js leoCostKyosei）
-        resultGroups().filter(g => !g.test).forEach(g => { const key = 'r|' + g.child, mine = recs.filter(x => x.child === g.child);
-          if (!mine.length) return;
-          const c = JGU.leoCostKyosei(K[g.child], mine);
-          c.warn.forEach(w => warns.push(g.child + '：' + w));
-          if (c.cost != null) { S.leoAuto[key] = c.cost; S.leoHow[key] = `共生型・処遇改善Ⅲ込み（所定${c.sub.toLocaleString()}＋処遇改善Ⅲ${c.shogu.toLocaleString()}＝${c.units.toLocaleString()}単位）`; delete S.open[key]; n++; } });
-      } else {
-        const r = LeoBilling.build(S.ym.replace('-', ''), JGU.LEO_NO, K, recs, []);
-        (r.warn || []).forEach(w => warns.push(w));
-        resultGroups().filter(g => !g.test).forEach(g => { const b = r.bills.find(x => x.name === g.child); const key = 'r|' + g.child;
-          if (b) { S.leoAuto[key] = b.cost; S.leoHow[key] = '請求CSVと同じ計算'; delete S.open[key]; n++; } });
-      }
-      S.msg = `当月の日誌・実績から、${n}人分のレオの総費用額を出しました（まだ確定していません）。${warns.length ? '注意：' + warns.map(esc).join('／') + '。' : ''}日誌・実績に無い子は空のままです（手で入れてください）。`;
-      renderLeoView('jogan_uke');
-    } catch (e) { alert('計算できませんでした：' + e.message); }
-  };
+  window.jguLeoAuto = async function () { await leoAutoAll(); renderLeoView('jogan_uke'); };
   window.jguSave = async function (i) {
     const gr = resultGroups()[i], { ci, others, problems } = groupCalc(gr), key = (gr.test ? 't|' : 'r|') + gr.child;
-    const v = JGU.parseYen($('jgu_leo_' + i).value);
-    if (problems.length || v == null || Number.isNaN(v)) return alert('まだ確定できません。');
+    const v = S.leoAuto[key] != null ? Number(S.leoAuto[key]) : null;
+    if (problems.length || (S.leoAsk[key] || []).length || v == null || Number.isNaN(v)) return alert('まだ確定できません。');
     const c = JGU.calc({ cap: ci.cap, mushouka: ci.mushouka, leo: { total: v }, others });
-    const source = S.leoAuto[key] != null && Number(S.leoAuto[key]) === v ? 'auto' : 'manual';
+    const source = 'auto';
     const cf = gr.test ? { st: 'ok' } : confOf(gr.child);
     if (cf.st === 'diff' && !confirm(`${gr.child}：保護者から「相違があります」と返ってきています（直し待ち）。\n相違点：${cf.comment || '（記入なし）'}\n\n実績を直さないまま確定しますか？`)) return;
     if (!confirm(`${gr.child}：管理結果 ${c.kind}、レオ ${JGU.yen(v)}円で確定します。先方の画面にも出ます。よいですか？`)) return;
@@ -268,7 +253,7 @@
     try {
       const ver = await rpcSb('leo_jg_save_result', { p_ym: S.ym, p_child: gr.child, p_kind: c.kind, p_cap: c.cap, p_leo_total: v, p_leo_source: source, p_lines: c.lines, p_sheet: sheet, p_is_test: gr.test });
       S.msg = `${esc(gr.child)}の結果票（第${ver}版）を作りました。「第${ver}版」を押すと結果票が開きます（印刷→PDFに保存）。`;
-      delete S.open[key]; renderLeoView('jogan_uke');
+      renderLeoView('jogan_uke');
     } catch (e) { alert(e.message); }
   };
   window.jguSheet = function (id) { const r = D.results.find(x => x.id === id); if (r) JGU.openSheet({ ...r.sheet, version: r.version }); };
@@ -281,7 +266,7 @@
   };
 
   // ===== リンク =====
-  window.jguShift = d => { S.ym = ymAdd(S.ym, d); S.msg = ''; S.open = {}; S.leoAuto = {}; S.leoHow = {}; renderLeoView('jogan_uke'); };
+  window.jguShift = d => { S.ym = ymAdd(S.ym, d); S.msg = ''; S.open = {}; renderLeoView('jogan_uke'); };
   window.jguIssueAll = async function () {
     const [, m] = S.ym.split('-').map(Number);
     if (!confirm(`${m}月分のリンクを、全事業所（見本を除く）まとめて発行します。すでにあるリンクは作り直しになり、前のリンクは使えなくなります。よいですか？`)) return;
@@ -332,7 +317,7 @@
     }).join('');
     return `<details class="jc" id="jgu_master"><summary style="cursor:pointer;font-weight:bold">事業所マスタ（相手事業所・電話・担当者メール・対象児童）</summary>
       <p class="note">事業所番号は先方から届いた書類の番号を正としてください。リンクを開いた人に、この番号を入れてもらって確かめます。</p>
-      <p><button class="jl" onclick="jguEdit(0)">＋ 事業所を追加</button> <button class="jl" onclick="jguImport()">上限額管理の対象児童マスタ（レオが管理）から取り込む</button></p>
+      <p><button class="jl" onclick="jguEdit(0)">＋ 事業所を追加</button> <button class="jl" onclick="jguImport()">旧マスタ（レオが管理）から取り込む</button></p>
       <div id="jgu_edit"></div>
       <div class="scroll"><table><tr><th>事業所</th><th class="hide-sp">担当者</th><th>対象児童</th><th></th></tr>${list}</table></div>
       <datalist id="jgu_kids">${kidsOpt.map(n => `<option value="${esc(n)}">`).join('')}</datalist></details>`;

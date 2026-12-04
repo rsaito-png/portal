@@ -63,9 +63,15 @@ const R = (re, v) => [re, typeof v === 'function' ? v : () => v];
   assert.strictEqual(await m.T.taEval(todo('leo:close:2026-11:jippi')), null);
   m = load({ routes: [R(/leo_jippi/, [])] });
   assert.strictEqual(await m.T.taEval(todo('leo:close:2026-11:jippi')), null);
-  m = load({ routes: [R(/leo_jogan_master/, [{ child: 'A' }, { child: 'B' }]), R(/leo_jogan_amount/, [{ child: 'A' }, { child: 'B' }])] });
-  assert.ok(/上限額管理の金額が対象の2人ぜんぶ/.test(await m.T.taEval(todo('leo:close:2026-11:handoff'))));
-  m = load({ routes: [R(/leo_jogan_master/, [{ child: 'A' }, { child: 'B' }]), R(/leo_jogan_amount/, [{ child: 'A' }])] });
+  // 上限管理：工程が全員「済み」のときだけ（管理なしの子は数えない）。工程が読めないときは何もしない
+  const STP = items => ({ LEO_JG_STEPS: { monthItems: async () => items } });
+  m = load({ routes: [] }, STP([{ steps: [1], done: true }, { steps: [1], done: true }, { skip: '不要', done: null }]));
+  assert.ok(/上限管理が対象の2人ぜんぶ済み/.test(await m.T.taEval(todo('leo:close:2026-11:handoff'))));
+  m = load({ routes: [] }, STP([{ steps: [1], done: true }, { steps: [1], done: false }]));
+  assert.strictEqual(await m.T.taEval(todo('leo:close:2026-11:handoff')), null);
+  m = load({ routes: [] }, STP([{ skip: '不要', done: null }]));
+  assert.strictEqual(await m.T.taEval(todo('leo:close:2026-11:handoff')), null);
+  m = load({ routes: [] });
   assert.strictEqual(await m.T.taEval(todo('leo:close:2026-11:handoff')), null);
 
   // 月末チェック

@@ -56,7 +56,7 @@ vm.runInContext(read('leo_shokai.js'), sandbox, { filename: 'leo_shokai.js' });
   assert.ok(html.includes('⑥ アセスメント'), '手順⑥');
   assert.ok(!html.includes('個別支援計画の保護者アンケート<') && !html.includes('hogosha.html?k=mon'), '初回利用に保護者アンケートは出さない');
   assert.ok(html.includes('⑦ 個別支援計画（原案・本案・同意）'), '手順⑦');
-  assert.ok(html.includes('href="#leo/jogan"'), '上限額管理へ飛ぶ');
+  assert.ok(html.includes('href="#leo/jogan_list"'), '上限管理へ飛ぶ');
   assert.ok(html.includes('href="#leo/assess"'), 'アセスメントへ飛ぶ');
   assert.ok(html.includes('href="#leo/plan"'), '個別支援計画へ飛ぶ');
   assert.ok(html.includes('⑥のアセスメントの返事が届いてから、ここから計画書の本文を入れられます。'), '返事前は計画本文を作らない');

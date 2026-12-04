@@ -1,4 +1,4 @@
-// レオ 上限額管理（#leo/jogan）：対象児童の月次・総費用額を入れて、相手事業所へのメール下書きを開く。
+// レオ 上限額管理（#leo/jogan）：2026-12-04 から画面は #leo/jogan_list（上限管理）へ移動。ここは古いURLの行き先と、文面の関数だけ残す。
 // 区分（レオが管理／他所が管理）が違っても、送る文面は同じ＝その月の利用金額（総費用額）。送信はしない。
 (function (g) {
   const JOGAN_SIGN = 'レオ　安藤';
@@ -247,50 +247,8 @@
   g.joganMasterToggle = joganMasterToggle; g.joganMasterDelete = joganMasterDelete;
 
   LEO_VIEWS.jogan = async function () {
-    if (!(typeof canSeikyu === 'function' ? canSeikyu() : canManage())) return '<p>この画面は児発管・管理者・事務・請求担当の方だけが使えます。</p>';
-    joganEnsureMonth();
-    let missing = '';
-    if (typeof DEMO !== 'undefined' && DEMO) {
-      if (!JG_DEMO_SEEDED) {
-        JG_DEMO_AMT[JG_MONTH + '\t児童A'] = { total_yen: 12345, burden_yen: null };
-        JG_DEMO_AMT[JG_MONTH + '\t児童C'] = { total_yen: 8000, burden_yen: null };
-        JG_DEMO_SEEDED = true;
-      }
-      JG_MASTERS = JG_DEMO_CHILDREN.map(c => Object.assign({ active: true, sort_no: 0 }, c));
-      JG_ROWS = JG_MASTERS.filter(c => c.active !== false).map(c => Object.assign({ total_yen: null, burden_yen: null }, c, JG_DEMO_AMT[JG_MONTH + '\t' + c.child] || {}));
-    } else {
-      try {
-        const [masters, amounts] = await Promise.all([
-          sb('leo_jogan_master?order=sort_no,child'),
-          sb(`leo_jogan_amount?ym=eq.${JG_MONTH}&select=child,total_yen,burden_yen`)]);
-        JG_MASTERS = masters || [];
-        const byChild = {}; (amounts || []).forEach(a => { byChild[a.child] = a; });
-        JG_ROWS = JG_MASTERS.filter(m => m.active).map(m => ({ child: m.child, side: m.side, partner_name: m.partner_name, partner_email: m.partner_email || '', total_yen: byChild[m.child] ? byChild[m.child].total_yen : null, burden_yen: byChild[m.child] ? byChild[m.child].burden_yen : null }));
-      } catch (e) {
-        missing = `<p style="color:#c00">金額の保存場所がまだありません。管理者が <code>supabase/leo_jogan.sql</code> を Supabase の SQL Editor で実行してください。</p><p class="note">${esc(e.message)}</p>`;
-        JG_ROWS = []; JG_MASTERS = [];
-      }
-    }
-    const [y, m] = JG_MONTH.split('-').map(Number);
-    const ready = JG_ROWS.filter(r => joganDraft({ partnerName: r.partner_name, email: r.partner_email, ym: JG_MONTH, totalYen: r.total_yen }).ok).length;
-    const noMail = JG_ROWS.filter(r => !joganEmailOk(r.partner_email)).length;
-    const block = side => {
-      const cards = JG_ROWS.map((r, i) => r.side === side ? joganCard(r, i) : '').join('');
-      return cards || '<p class="note">この区分の対象はいません。</p>';
-    };
-    let board = '';
-    try { if (typeof LEO_JG_KANRI !== 'undefined' && LEO_JG_KANRI.bannerFor) { const b = await LEO_JG_KANRI.bannerFor(JG_MONTH); board = b.html || ''; } } catch (e) {}
-    return `<h3>上限額管理</h3>${demoNote()}
-      ${board}
-      <p class="nav"><a href="#leo/jogan_list">上限管理の一覧（誰がどこの管理か）</a>　<a href="#leo/jogan_uke">上限管理 受付所</a></p>
-      <p class="note">上限額管理がある児童だけです（無償化・レオのみ・不要は出しません）。区分が違っても、メールの文面は同じです。その月の利用金額（総費用額）を相手事業所へ下書きします。ポータルからは送りません。開いた下書きを、soumu@のメールの下書きを、安藤さんが確認してから送ってください。署名は「${JOGAN_SIGN}」です。対象児童・相手先は下の「対象児童マスタ」で手で直せます。</p>
-      <p class="ptabs"><button type="button" onclick="joganShift(-1)">← 前の月</button> <b>${y}年${m}月分</b> <button type="button" onclick="joganShift(1)">次の月 →</button></p>
-      <p><input type="month" value="${JG_MONTH}" onchange="joganMonth(this.value)" style="width:auto"></p>
-      ${missing || (JG_ROWS.length ? `<p>対象 ${JG_ROWS.length}人・下書きできる ${ready}人${noMail ? `・送信不可（メール未設定） ${noMail}人` : ''}</p>` : '<p>有効な対象児童がありません。下のマスタから追加してください。</p>')}
-      <p><button type="button" onclick="joganSave()">この月の金額を保存</button></p>
-      <p id="jg_msg" class="note"></p>
-      <h4>レオが管理</h4><p class="note">レオが上限額管理事業所です。相手へ利用金額を送ります。</p>${block('レオが管理')}
-      <h4>他所が管理</h4><p class="note">相手の事業所が上限額管理事業所です。送る文面は上と同じです。</p>${block('他所が管理')}
-      ${missing ? '' : joganMasterPanel()}`;
+    // 2026-12-04 齊藤さん：上限管理のタイルは1つ。金額は実績から自動。手入力とメール下書きの画面は廃止し、上限管理へ移す（古いURLはここで送る）
+    if (typeof location !== 'undefined') { setTimeout(() => location.replace('#leo/jogan_list'), 0); return '<p>上限管理へ移動します… <a href="#leo/jogan_list">上限管理</a></p>'; }
+    return '<p><a href="#leo/jogan_list">上限管理</a></p>';
   };
 })(typeof window !== 'undefined' ? window : globalThis);

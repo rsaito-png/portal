@@ -347,7 +347,7 @@ assert.strictEqual(leo.who[1][0], '事務担当');
 assert.strictEqual(leo.who[0][1].join('|'), '来月の利用予定（保護者に聞く）|配置表・型表・管理表・送迎の配慮の入力|個別支援計画（管理）|モニタリングシート|受給者証の入力（保護者から）|月末チェック|サービス提供実績記録|保護者の実績確認');
 assert.ok(leo.who[0][1].indexOf('個別支援計画（管理）') + 1 === leo.who[0][1].indexOf('モニタリングシート'), '中村の欄は計画のすぐ隣にモニタリングシート');
 assert.ok(!leo.who[0][1].includes('日誌（見る・直す）'), '中村友香担当の欄から日誌を外す');
-assert.strictEqual(leo.who[1][1].join('|'), '利用料実費請求|国保連請求|保護者の実績確認|サービス提供実績記録表|上限額管理');
+assert.strictEqual(leo.who[1][1].join('|'), '利用料実費請求|国保連請求|保護者の実績確認|サービス提供実績記録表|上限管理');
 assert.ok(cfgWin.PORTAL_CONFIG.offices.every(o => !(o.groups || []).some(g => /全ての画面|すべての画面|請求・事務/.test(g[1]))));
 const groupNames = new Set(leo.groups.flatMap(g => g[2]));
 const onHome = new Set([].concat(...Object.values(leo.mine), ...leo.who.map(w => w[1]), leo.routine, [leo.todoTop, '出退勤打刻', '今日の利用児童', 'ヒヤリハット', 'LINE報告を書く', '日誌（見る・直す）', 'シフト']));
@@ -537,7 +537,7 @@ assert.ok(mgr.includes('中村友香担当') && mgr.includes('事務担当'), '�
   assert.ok(leo.groups[0][2].includes('送迎'), '現場の送迎はそのまま');
   const jim = renderLeoHome('事務', '管理者');
   const jsec = jim.slice(jim.indexOf('事務担当'));
-  assert.ok(jsec.includes('上限額管理') && jsec.includes('href="#leo/jogan"'), '事務担当に上限額管理');
+  assert.ok(jsec.includes('上限管理') && jsec.includes('href="#leo/jogan_list"') && !jsec.includes('href="#leo/jogan"'), '事務担当に上限管理');
   assert.ok(!jsec.includes('href="#leo/jukyusha"'), '事務担当に受給者証を置かない');
   assert.ok(!jsec.includes('href="#leo/jidobetsu"'), '事務担当の欄にはサービス提供実績記録を置かない');
 }
@@ -661,6 +661,6 @@ delete sandbox.JP_HOLIDAYS;
   assert.strictEqual(r.ok, false, '氏名なしは対象外');
   assert.ok(html.includes("const LEO_DIRECT_STAFF = ['中村友香']"), '対象は1か所の定数');
   assert.ok(html.includes('onclick="location.hash=portalTopHash()"'), '事業所えらびへは portalTopHash');
-  assert.ok(html.includes("var BUILD = '20261202todoauto1'"), 'BUILD を上げる');
+  assert.ok(html.includes("var BUILD = '20261204steps1'"), 'BUILD を上げる');
 }
 console.log('leo_home_cal_test ok');

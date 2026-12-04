@@ -62,13 +62,14 @@ async function taEvalJippi(ym) {
   if (!bill.length || bill.some(r => !r.sent && !r.paid_at)) return null;
   return `${+ym.slice(5)}月分の実費請求が${bill.length}人ぜんぶ「送信済み」か「支払済み」になりました`;
 }
-// 上限管理を始められます：上限額管理の対象の子ぜんぶに、その月の総費用額が入った
+// 上限管理を始められます：上限管理（#leo/jogan_list）の工程が、管理のある子ぜんぶ「済み」（送り終わった／実費請求に入った）
+// 2026-12-04 から金額は実績から自動。手入力の leo_jogan_amount は見ない
 async function taEvalHandoff(ym) {
-  const [ms, am] = await Promise.all([sb('leo_jogan_master?active=eq.true&select=child'), sb(`leo_jogan_amount?ym=eq.${ym}&select=child`)]);
-  if (!(ms || []).length) return null;
-  const have = new Set((am || []).map(r => r.child));
-  if (ms.some(r => !have.has(r.child))) return null;
-  return `${+ym.slice(5)}月分の上限額管理の金額が対象の${ms.length}人ぜんぶ入りました`;
+  const ST = typeof LEO_JG_STEPS !== 'undefined' ? LEO_JG_STEPS : (typeof window !== 'undefined' ? window.LEO_JG_STEPS : null);
+  if (!ST || typeof ST.monthItems !== 'function') return null;
+  const items = (await ST.monthItems(ym) || []).filter(x => x && x.steps);
+  if (!items.length || items.some(x => !x.done)) return null;
+  return `${+ym.slice(5)}月分の上限管理が対象の${items.length}人ぜんぶ済みになりました`;
 }
 // 個別支援計画：本案の同意まで済み／退所／次の計画が始まる前に退所予定（今日やることに出なくなる条件と同じ）
 async function taEvalPlan(name) {

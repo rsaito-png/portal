@@ -76,16 +76,17 @@
   const SHOGU3 = { '61': 139, '63': 142 }; // 千分率
   const minsOf = (s, e) => { const p = t => { const m = /^(\d{1,2}):(\d{2})/.exec(String(t || '').normalize('NFKC').trim()); return m ? +m[1] * 60 + +m[2] : null; }; const a = p(s), b = p(e); return a == null || b == null ? null : b - a; };
   // kid={kind:'児発'|'放デイ'}、days=[{status:'出席'|'欠席', start, end, pick, drop, holiday, absent_support}]
+  // ask＝要確認（記録の欠け）。開始・終了の時刻がない日・30分未満の日は金額に入れず、ask に出す（勝手に埋めない）。warn＝知らせだけ。
   function leoCostKyosei(kid, days) {
-    const k = kid && kid.kind === '児発' ? '61' : (kid && kid.kind === '放デイ' ? '63' : null), warn = [];
-    if (!k) return { cost: null, warn: ['サービス種別（児発・放デイ）が台帳にありません'] };
-    let base = 0, use = 0, absn = 0, trips = 0;
+    const k = kid && kid.kind === '児発' ? '61' : (kid && kid.kind === '放デイ' ? '63' : null), warn = [], ask = [];
+    if (!k) return { cost: null, warn: [], ask: ['サービス種別（児発・放デイ）が台帳にありません'] };
+    let base = 0, use = 0, absn = 0, trips = 0, hol = 0;
     [...days].sort((a, b) => String(a.day).localeCompare(String(b.day))).forEach(d => {
       if (d.status === '出席') {
         const mn = minsOf(d.start, d.end);
-        if (mn == null) warn.push(`${d.day} 開始・終了の時刻がありません`);
-        else if (mn < 30) warn.push(`${d.day} 30分未満です`);
-        if (k === '63' && d.holiday) { base += 507; if (mn != null && mn < 360) warn.push(`${d.day} 休業日で6時間未満（開所時間減算は入れていません。確かめてください）`); }
+        if (mn == null) { ask.push(`${d.day} 開始・終了の時刻がありません`); return; }
+        if (mn < 30) { ask.push(`${d.day} 30分未満です`); return; }
+        if (k === '63' && d.holiday) { base += 507; hol++; if (mn < 360) warn.push(`${d.day} 休業日で6時間未満（開所時間減算は入れていません。確かめてください）`); }
         else base += k === '61' ? 682 : 430;
         use++; trips += (d.pick ? 1 : 0) + (d.drop ? 1 : 0);
       } else if (d.absent_support) {
@@ -95,7 +96,7 @@
     const sub = base + absn * 94 + trips * 54;
     const shogu = Math.floor((sub * SHOGU3[k] + 500) / 1000); // 四捨五入（整数で計算）
     const units = sub + shogu;
-    return { k, use, absn, trips, sub, shogu, units, cost: Math.floor(units * 1036 / 100), warn };
+    return { k, use, hol, absn, trips, base, sub, shogu, units, cost: Math.floor(units * 1036 / 100), warn, ask };
   }
   const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   // 結果票（印刷して PDF に保存）。社内メモは載せない

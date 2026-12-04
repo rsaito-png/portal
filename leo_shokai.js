@@ -385,7 +385,7 @@ LEO_VIEWS.shokai = async function () {
   const step5 = `<div class="card"><h4>⑤ 上限額管理先</h4>
     <p>${skSt(hasJogan, '上限額管理先の登録あり（' + joganDetail + '）', '上限額管理先はまだ登録がありません')}</p>
     <p class="note">判定は leo_jogan_master に、この児童の行があるかどうかです。</p>
-    <p><a href="#leo/jogan">上限額管理を開く</a></p></div>`;
+    <p><a href="#leo/jogan_list">上限管理を開く</a></p></div>`;
 
   const assessIssTxt = assessIssuedPortal ? 'リンクを発行済み' : offportalLabel;
   const assessAnsTxt = assessAnsweredPortal

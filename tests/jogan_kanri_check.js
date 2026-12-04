@@ -65,9 +65,10 @@ assert.ok(sql.includes('create table if not exists public.leo_jg_kanri'));
 assert.ok(sql.includes('create policy leo_jg_kanri_all'));
 assert.ok(sql.includes("pattern in ('A', 'B', 'none', 'unknown')"));
 assert.ok(sql.includes("on conflict (child) do nothing"));
-assert.ok(cfg.includes("#leo/jogan_list") && cfg.includes('上限管理の一覧'));
+assert.ok(cfg.includes("#leo/jogan_list") && cfg.includes("'上限管理', '#leo/jogan_list'") && !cfg.includes('上限管理の一覧') && !cfg.includes("'上限額管理', '#leo/jogan'") && !cfg.includes("'上限管理 受付所'"));
 assert.ok(idx.includes('leo_jg_kanri.js') && idx.includes("sub === 'jogan_list'"));
-assert.ok(uke.includes('#leo/jogan_list') && jogan.includes('#leo/jogan_list'));
+const steps = fs.readFileSync(path.join(root, 'leo_jogan_steps.js'), 'utf8');
+assert.ok(uke.includes('LEO_JG_STEPS') && steps.includes('#leo/jogan_list') && jogan.includes('#leo/jogan_list'));
 for (const s of [js, sql]) {
   assert.ok(!/soumu@/.test(s), 'soumu@ は使わない');
   assert.ok(!/斉藤|齋藤/.test(s));

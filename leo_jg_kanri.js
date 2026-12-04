@@ -7,8 +7,8 @@
 (function (g) {
   const PATTERNS = {
     unknown: { key: 'unknown', label: '要確認', group: '要確認', action: '管理先がまだ分かっていません。確かめてから直してください。', order: 0, bg: '#fff4e5', border: '#d97706', fg: '#9a3412' },
-    A: { key: 'A', label: 'パターンA', group: 'レオが管理', action: 'レオ管理：他社から総費用を集めて結果票を返す', order: 1, bg: '#e8f6ee', border: '#16a34a', fg: '#166534' },
-    B: { key: 'B', label: 'パターンB', group: '他社が管理', action: '他社管理：レオの総費用だけ一覧表で送り、結果票を待つ', order: 2, bg: '#e8eefc', border: '#2563eb', fg: '#1e3a8a' },
+    A: { key: 'A', label: 'パターンA', group: 'レオが管理', action: 'レオが管理：他事業所の金額を集めて結果票を送る', order: 1, bg: '#e8f6ee', border: '#16a34a', fg: '#166534' },
+    B: { key: 'B', label: 'パターンB', group: '他社が管理', action: '他社が管理：レオの金額を送り、結果票を待つ', order: 2, bg: '#e8eefc', border: '#2563eb', fg: '#1e3a8a' },
     none: { key: 'none', label: '管理なし', group: '管理なし', action: '上限管理の手続きは不要です', order: 3, bg: '#f4f4f5', border: '#a1a1aa', fg: '#3f3f46' }
   };
 
@@ -271,7 +271,7 @@
     D.links = links || [];
   }
 
-  function groupHtml(rows) {
+  function groupHtml(rows, plain) {
     const groups = [];
     rows.forEach(r => {
       const g0 = groups[groups.length - 1];
@@ -291,16 +291,16 @@
           <td>${esc(cap)}</td>
           <td><b>${esc(r.officeLabel)}</b></td>
           <td>${other}</td>
-          <td><span class="st ${esc(st.cls)}">${esc(st.label)}</span>${note}</td>
-          <td class="jg-send-slot" id="${sendSlotId(r.name)}" data-child="${esc(r.name)}" data-pattern="${esc(r.pattern)}" data-ym="${esc(S.ym)}"></td>
+          ${plain ? `<td>${esc(r.partner_email || '—')}${note}</td>` : `<td><span class="st ${esc(st.cls)}">${esc(st.label)}</span>${note}</td>
+          <td class="jg-send-slot" id="${sendSlotId(r.name)}" data-child="${esc(r.name)}" data-pattern="${esc(r.pattern)}" data-ym="${esc(S.ym)}"></td>`}
           <td style="white-space:nowrap"><button type="button" class="back" onclick="jgkEdit('${keyOf(r.name)}')">直す</button></td>
         </tr>`;
       }).join('');
       return `<div class="cardg" style="background:${g0.meta.bg};border-color:${g0.meta.border}">
         <h4 style="margin:0 0 8px;color:${g0.meta.fg}">${esc(g0.meta.group)}（${g0.rows.length}人）</h4>
-        <p class="note" style="margin:0 0 8px">${esc(g0.meta.action)}</p>
+        ${plain ? '' : `<p class="note" style="margin:0 0 8px">${esc(g0.meta.action)}</p>`}
         <div class="sheet-scroll"><table>
-          <tr><th>児童</th><th>受給者証番号</th><th>上限月額</th><th>管理事業所</th><th>レオ以外に使っている事業所</th><th>状態</th><th>送信</th><th></th></tr>
+          <tr><th>児童</th><th>受給者証番号</th><th>上限月額</th><th>管理事業所</th><th>レオ以外に使っている事業所</th>${plain ? '<th>相手メール</th>' : '<th>状態</th><th>送信</th>'}<th></th></tr>
           ${body}
         </table></div>
       </div>`;
@@ -311,7 +311,7 @@
     const p = row && row.pattern ? row.pattern : 'unknown';
     const opts = ['unknown', 'A', 'B', 'none'].map(k => {
       const m = PATTERNS[k];
-      return `<option value="${k}"${p === k ? ' selected' : ''}>${esc(m.group)}（${esc(m.label)}）</option>`;
+      return `<option value="${k}"${p === k ? ' selected' : ''}>${esc(m.group)}</option>`;
     }).join('');
     const month = (row && row.month) || {};
     const kidsLeft = currentChildren(D.kids, D.infos).filter(c => isNew ? !D.kanri.some(k => k.child === c.name) : true);
@@ -321,7 +321,7 @@
     return `<div class="form" id="jgk_form">
       <h4 style="margin:0 0 8px">${isNew ? '行を追加' : '「' + esc(row.name) + '」を直す'}</h4>
       ${childField}
-      <label>パターン<br><select id="jgk_pattern">${opts}</select></label>
+      <label>管理<br><select id="jgk_pattern">${opts}</select></label>
       <label>管理事業所名（レオ管理なら「レオ」）<br><input id="jgk_oname" maxlength="200" value="${esc((row && row.kanri_office_name) || '')}"></label>
       <label>管理事業所番号（10桁。分からなければ空）<br><input id="jgk_ono" inputmode="numeric" maxlength="10" value="${esc((row && row.kanri_office_no) || '')}" placeholder="例 2450201047"></label>
       <label>レオ以外に使っている事業所<br><textarea id="jgk_other" rows="2" maxlength="500">${esc((row && row.other_offices) || '')}</textarea></label>
@@ -379,7 +379,7 @@
     const msg = $('jgk_fmsg');
     const v = readForm();
     if (!v.child) { if (msg) msg.textContent = '児童を選んでください。'; return; }
-    if (!PATTERNS[v.pattern]) { if (msg) msg.textContent = 'パターンを選んでください。'; return; }
+    if (!PATTERNS[v.pattern]) { if (msg) msg.textContent = '管理を選んでください。'; return; }
     if (v.kanri_office_no && !/^\d{10}$/.test(v.kanri_office_no)) { if (msg) msg.textContent = '事業所番号は10桁の数字、または空です。'; return; }
     if (typeof DEMO !== 'undefined' && DEMO) { if (msg) msg.textContent = '見本モードでは保存しません。'; return; }
     try {
@@ -423,31 +423,28 @@
     } catch (e) { alert(e.message); }
   };
 
+  // 上限管理（タイルは1つ）。タブ：今月＝工程（leo_jogan_steps.js）／担当一覧＝誰がどこの管理か／他事業所＝#leo/jogan_uke
+  function tabOf() { const q = new URLSearchParams((location.hash.split('?')[1]) || ''); return q.get('tab') === 'tanto' ? 'tanto' : 'now'; }
   LEO_VIEWS.jogan_list = async function () {
     if (typeof document !== 'undefined' && document.body) document.body.classList.add('wide-sheet');
     const allow = typeof canSeikyu === 'function' ? canSeikyu() : (typeof canManage === 'function' && canManage());
     if (!allow) return '<p>この画面は児発管・管理者・事務・請求担当の方だけが使えます。</p>';
+    { const q = new URLSearchParams((location.hash.split('?')[1]) || ''); const y = q.get('ym'); if (/^\d{4}-\d{2}$/.test(y || '')) { S.ym = y; try { history.replaceState(null, '', location.pathname + location.search + '#leo/jogan_list' + (q.get('tab') === 'tanto' ? '?tab=tanto' : '')); } catch (e) {} } }
     if (!S.ym) S.ym = defYm();
     if (typeof DEMO !== 'undefined' && DEMO) return '<p>見本モードでは使えません。ログインして開いてください。</p>';
+    const ST = g.LEO_JG_STEPS;
+    if (tabOf() === 'now' && ST && ST.view) return ST.view(S.ym, 'jgkShift');
     try { await load(); } catch (e) { return `<p>この画面は児発管・管理者・事務・請求担当の方だけが使えます。（${esc(e.message)}）</p>`; }
-    const [y, m] = S.ym.split('-').map(Number);
     const rows = attachProgress(buildRows(D.kids, D.infos, D.kanri, D.months, D.uke), D.uke, D.amounts || {}, D.links || [], S.ym);
     const ask = rows.filter(r => r.pattern === 'unknown');
     const editing = S.adding ? formHtml(null, true)
       : (S.edit ? formHtml(rows.find(r => r.name === S.edit) || { name: S.edit, pattern: 'unknown' }, false) : '');
-    setTimeout(() => { if (typeof g.jgOnListRendered === 'function') try { g.jgOnListRendered({ ym: S.ym, rows, el: document.getElementById('jg_progress') }); } catch (e) {} }, 0);
-    return `<div class="jgk sheet-scroll">${css()}
-      <h3>上限管理の一覧（誰がどこの管理か）</h3>
-      ${progressBannerHtml(S.ym, rows)}
-      <p class="note">在籍の児童を、管理のパターンごとに分けています。受付所の集まり具合（レオ管理の分）も当月の状況に足します。テスト用の事業所は出しません。メールはここからは送りません。</p>
-      <p class="nav"><a href="#leo/jogan_uke">上限管理 受付所（レオが管理する分）</a><a href="#leo/jogan">金額入力・メール下書き</a></p>
-      <p class="ptabs"><button type="button" onclick="jgkShift(-1)">← 前の月</button> <b>${y}年${m}月分</b> <button type="button" onclick="jgkShift(1)">次の月 →</button>
-        <input type="month" value="${S.ym}" onchange="jgkMonth(this.value)" style="width:auto;margin-left:8px"></p>
+    return `<div class="jst">${ST ? ST.css() + ST.headHtml(S.ym, 'tanto', 'jgkShift') : '<h3>上限管理</h3>'}</div><div class="jgk sheet-scroll">${css()}
       ${S.msg ? `<div class="card" style="background:#dcefe4">${esc(S.msg)}</div>` : ''}
-      ${ask.length ? `<div class="card" style="background:#fff4e5"><b>要確認が${ask.length}人います。</b> ${ask.map(r => esc(r.name)).join('、')}。管理先が分かるまで、推測では埋めません。</div>` : ''}
+      ${ask.length ? `<div class="card" style="background:#fff4e5"><b>要確認 ${ask.length}人</b> ${ask.map(r => esc(r.name)).join('、')}</div>` : ''}
       <p><button type="button" onclick="jgkAdd()">＋ 行を追加</button></p>
       <div id="jgk_edit">${editing}</div>
-      ${rows.length ? groupHtml(rows) : '<p>在籍の児童がいません。</p>'}
+      ${rows.length ? groupHtml(rows, true) : '<p>在籍の児童がいません。</p>'}
     </div>`;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
