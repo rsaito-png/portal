@@ -4055,6 +4055,7 @@ LEO_VIEWS.line = async function () {
   const me = DEMO ? '職員X' : await myName();
   return `<h3>LINE報告を書く</h3><a href="https://chat.line.biz/U09e93081492c29e963d2bba78499043f" target="_blank" rel="noopener" style="display:block;background:#06c755;color:#fff;text-align:center;font-size:20px;font-weight:bold;padding:14px;border-radius:10px;text-decoration:none;margin:6px 0 12px">💬 公式LINEを開く（新しいタブ）</a>${demoNote()}
     <p class="ptabs"><button onclick="LINE_DAY=addDays(LINE_DAY,-1);renderLeoView('line')">← 前の日</button> <b>${fmtDay(LINE_DAY)}</b> <button onclick="LINE_DAY=addDays(LINE_DAY,1);renderLeoView('line')">次の日 →</button></p>
+    <div style="margin:8px 0"><button id="ld_thr_b" onclick="LD_DAY=LINE_DAY;ldNotifyThreads()" style="font-size:17px;font-weight:bold;padding:10px 16px;margin-top:6px">🧵 Threads・インスタ・Googleマップ下書き作成（中村さん確認用）</button> <span id="ld_thr_m"></span></div>
     ${leoLineKidsNote(kidSource)}
     ${kids.map(k => { const d = D[k], a = A[k], id = 'ln_' + btoa(unescape(encodeURIComponent(k))).replace(/=/g, '');
       return `<details class="card" style="padding:0"><summary style="padding:14px;font-size:17px;cursor:pointer"><b>■${esc(k)}</b>　<small>${d ? (d.sent_line ? '✅ LINE送信済' : '✏️ 下書きあり') : '⬜ まだ'}${a ? '／日誌 ' + esc(a.source) : ''}</small></summary>
