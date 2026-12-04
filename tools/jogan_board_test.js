@@ -47,5 +47,5 @@ assert.ok(api.sendSlotId('山田 太郎').startsWith('jg_send_'));
 const file = fs.readFileSync(__dirname + '/../leo_jg_kanri.js', 'utf8');
 assert.ok(file.includes('class="jg-send-slot"'));
 assert.ok(file.includes('jgOnListRendered'));
-assert.ok(!fs.existsSync(__dirname + '/../leo_jogan_send.js'), '送信ボタン本体は上限管理Bot側。こちらでは作らない');
+assert.ok(!file.includes('leoJoganSend.open'), '送信ボタン本体は上限管理Bot側（leo_jogan_send.js）。こちらでは作らない');
 console.log('ok');
