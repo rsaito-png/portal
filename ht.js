@@ -1,7 +1,7 @@
 // 法定研修・従業者管理（GAS版 v1.4.0 のSupabase版）。データは Supabase（ht_ の表）。個人データはこのファイルに入れない
 // アクセス制御はDB側（RLS・supabase/houtei.sql）。画面はそれに従って見せるだけ
 const HT = { tab: 'home', office: 'all', D: null, fy: null };
-const HT_TABS = [['home', 'ホーム'], ['staff', '職員'], ['train', '研修'], ['comm', '委員会'], ['cal', '年間カレンダー'], ['set', '設定']];
+const HT_TABS = [['home', 'ホーム'], ['staff', '職員'], ['train', '研修'], ['comm', '委員会'], ['cal', '年間カレンダー'], ['bot', 'ボットに頼む'], ['set', '設定']];
 const htFy = (d = new Date(Date.now() + 9 * 36e5)) => (d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1);
 const htNowM = () => new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1;
 const htIdx = m => (m + 8) % 12;                       // 4月=0 … 3月=11
@@ -19,6 +19,7 @@ function htCss() {
   .htb{width:auto!important;display:inline-block;margin:2px 3px 2px 0!important;padding:6px 10px!important;font-size:24px!important}.htb.g{background:#fff4dc;color:#1c140c;border:3px solid #1a120c;box-shadow:3px 3px 0 #1a120c}
   .chip{display:inline-block;border-radius:0;border:2px solid #1a120c;padding:2px 8px;margin:1px;font-size:23px;background:#e6efe9}.chip.late{background:#fbd9d9;color:#900}.chip.now{background:#fff0b3}.chip.ok{background:#d6ecd9}.chip.ng{background:#fde0cc}
   .htm{position:fixed;inset:0;background:#000a;z-index:50;overflow:auto}.htm>div{background:#fff4dc;color:#1c140c;max-width:560px;margin:20px auto;padding:16px;border:4px solid #1a120c;border-radius:0;box-shadow:6px 6px 0 #07060a}.htm p,.htm label{display:block;font-size:24px;color:#4e4336;margin-top:8px}.htm input,.htm select,.htm textarea{margin:2px 0;padding:8px;font-size:26px;width:100%;box-sizing:border-box}.htm input[type=checkbox],.htm input[type=radio]{width:auto}.htm button{font-size:26px}
+  .htbot{background:#fff4dc;border:4px solid #1a120c;padding:10px 12px;margin:8px 0 14px;box-shadow:4px 4px 0 #1a120c;color:#1c140c}.htbot textarea,.htbot select{width:100%;box-sizing:border-box;font-size:24px;padding:8px;margin:2px 0 6px}.htbot-l{display:block;font-size:24px;font-weight:bold}.htbot-ex{font-size:22px;margin:2px 0}.htbot-cardhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:26px}.htbot-item{background:#fff;border:3px solid #1a120c;padding:8px 10px;margin:8px 0}.htbot-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:22px}.htbot-req{font-size:25px;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}.htbot-meta,.htbot-parent{font-size:21px;color:#4e4336;margin:2px 0}.htbot-reply{background:#e6efe9;border-left:6px solid #2e6b4f;padding:6px 8px;margin-top:6px;font-size:24px;overflow-wrap:anywhere}.htbot-ans{margin-top:6px;font-size:23px}
   .htbar{background:#fff3cd;border:3px solid #1a120c;border-radius:0;padding:8px 10px;font-size:24px;margin:8px 0;color:#1c140c}.htmo{background:#fff4dc;border:3px solid #1a120c;border-radius:0;padding:10px;margin:8px 0;box-shadow:3px 3px 0 #1a120c;color:#1c140c}.htmo.now{border-left:6px solid #e6b800}`;
   document.head.appendChild(s);
 }
@@ -138,17 +139,18 @@ async function renderHt() {
   if (hp[0] === 'ht' && HT_TABS.some(([k]) => k === hp[1])) HT.tab = hp[1];
   HT.focus = hp[0] === 'ht' && hp[1] === 'train' && hp[2] ? hp[2] : null;
   htDraw();
+  htBotLoad();
   if (hp[0] === 'ht' && hp[1] === 'train' && hp[2]) { const r = document.getElementById('httr_' + hp[2]); if (r) { r.style.outline = '4px solid #E8833A'; r.scrollIntoView({ block: 'center' }); } }
 }
 function htDraw() {
   const D = HT.D, back = `<button class="back" onclick="location.hash=''">← 事業所えらびへ</button>`;
   const test = (D.set['テストモード'] || '').toUpperCase() === 'TRUE';
   const sw = D.off.length > 1 ? `<select onchange="HT.office=this.value;htDraw()" style="width:auto;display:inline-block">${[['all', '全事業所（統括ビュー）'], ...D.off.map(o => [o.id, o.name])].map(([a, b]) => `<option value="${a}"${a === HT.office ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>` : `<b>${esc(D.off[0]?.name || '事業所未登録')}</b>`;
-  const body = { home: htHome, staff: htStaff, train: htTrain, comm: htComm, cal: htCal, set: htSet }[HT.tab]();
+  const body = { home: htHome, staff: htStaff, train: htTrain, comm: htComm, cal: htCal, bot: htBot, set: htSet }[HT.tab]();
   $('view').innerHTML = back + `<div class="htw"><h3 style="margin:8px 0">🎓 法定研修・従業者管理　<small>${htRe(HT.fy)}</small></h3>
     <div class="htbar">${test ? '🧪 テストモード：このページからメール・チャットは送りません。' : ''}${D.isAll ? '統括責任者として全事業所を見ています。' : '見られる事業所：' + esc(D.off.map(o => o.name).join('、')) + (D.editOffs.length ? '' : '（見るだけ）')}</div>
     <p>事業所：${sw}</p>
-    <p class="ptabs">${HT_TABS.map(([k, l]) => `<button class="${k === HT.tab ? 'on' : ''}" onclick="HT.tab='${k}';htDraw()">${l}</button>`).join('')}</p>${body}</div>`;
+    <p class="ptabs">${HT_TABS.map(([k, l]) => `<button class="${k === HT.tab ? 'on' : ''}" onclick="HT.tab='${k}';htDraw();if(k==='bot'||k==='home')htBotLoad()">${l}</button>`).join('')}</p>${body}</div>`;
 }
 // ---------- ホーム
 function htHome() {
@@ -169,7 +171,7 @@ function htHome() {
     D.tr.filter(t => t.active && htApplies(t, o)).forEach(t => st.forEach(s => { tg++; const d = htDone(s, t, o); if (d >= 1) dn++; if (opened && d < Math.min(htDue(t), t.times_per_year)) lt++; }));
     const rs = D.rec.filter(r => r.fy === HT.fy && r.offices.includes(o.id));
     return `<tr><td><b>${esc(o.name)}</b>${opened ? '' : '<br><small>開所前（' + esc(o.start_date) + '〜）</small>'}</td><td>${esc(o.types.join('・') || '未設定')}</td><td>${st.length}</td><td>${tg ? Math.round(dn / tg * 100) + '%' : '-'}（${dn}/${tg}）</td><td>${lt || '-'}</td><td>${rs.filter(r => !htHasEv(r)).length || '-'}</td><td>${rs.filter(r => !r.confirmed_at).length || '-'}</td></tr>`; }).join('')}</table></div>` : '';
-  return `<div class="htk"><div><b>${staff.length}</b>在籍職員</div><div><b>${trs.length}</b>対象の研修</div><div><b style="color:${late ? '#c00' : '#2e6b4f'}">${late}</b>遅れ（人×研修）</div><div><b>${recs.length}</b>受講記録</div><div><b>${noEv}</b>証跡なし</div>${D.isAll ? `<div><b>${unconf}</b>統括確認待ち</div>` : ''}</div>
+  return htBotCard() + `<div class="htk"><div><b>${staff.length}</b>在籍職員</div><div><b>${trs.length}</b>対象の研修</div><div><b style="color:${late ? '#c00' : '#2e6b4f'}">${late}</b>遅れ（人×研修）</div><div><b>${recs.length}</b>受講記録</div><div><b>${noEv}</b>証跡なし</div>${D.isAll ? `<div><b>${unconf}</b>統括確認待ち</div>` : ''}</div>
   <h4>今月（${m}月）のやること</h4>${todo.length ? '<ul>' + todo.map(x => `<li>${x}</li>`).join('') + '</ul>' : '<p>特にありません。</p>'}${cmp}
   ${sc.filter(o => o.start_date && o.start_date > new Date().toISOString().slice(0, 10)).map(o => `<p class="note">${esc(o.name)}は ${esc(o.start_date)} 開所予定。職員の研修・委員会への参加はそれ以降です。</p>`).join('')}`;
 }
@@ -617,4 +619,88 @@ function htEditForm(key, i) {
     }
     await htWrite(key,row,old);
   });
+}
+
+// ---------- ボットに頼む（依頼を ht_bot_requests に積む → DBトリガーが Grok Bot のルーチンを呼ぶ。状態と返答はボットが書き戻す）
+const HT_BOT_STATUS = { '受付': ['#fff0b3', '受け付けました'], '対応中': ['#d9e8fb', 'ボットが対応しています'], '完了': ['#d6ecd9', '完了'], '確認待ち': ['#ffe0b3', '確認をお願いします'], 'お断り': ['#fbd9d9', 'お断り'], 'エラー': ['#fbd9d9', 'エラー'] };
+const HT_BOT_EXAMPLES = ['この研修に合う動画を選んで登録して', '今日の委員会の記録を書いて'];
+const htBotCanAsk = () => HT.D && (HT.D.isAll || HT.D.editOffs.length > 0);
+async function htBotLoad() {
+  const r = await htTry('ht_bot_requests?select=id,created_at,requester_email,office_id,request_text,status,reply_text,updated_at,parent_id&order=created_at.desc&limit=200');
+  HT.bot = { ok: r.ok, rows: r.rows || [], loaded: true };
+  htBotPaint();
+}
+function htBotPaint() {
+  document.querySelectorAll('[data-htbot]').forEach(el => { const keep = {}; el.querySelectorAll('textarea,select').forEach(x => { if (x.id) keep[x.id] = x.value; }); el.outerHTML = el.dataset.htbot === 'card' ? htBotCard() : htBotBody(true); Object.keys(keep).forEach(id => { const x = document.getElementById(id); if (x && !x.value) x.value = keep[id]; }); });
+}
+function htBotOfficeSelect(id) {
+  const D = HT.D, offs = D.isAll ? D.allOff : D.allOff.filter(o => D.editOffs.includes(o.id));
+  if (offs.length <= 1 && !D.isAll) return offs[0] ? `<input type="hidden" id="${id}" value="${esc(offs[0].id)}">` : '';
+  const cur = HT.office !== 'all' ? HT.office : '';
+  return `<label class="htbot-l" for="${id}">事業所</label><select id="${id}"><option value=""${cur ? '' : ' selected'}>指定しない（全体）</option>${offs.map(o => `<option value="${esc(o.id)}"${o.id === cur ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+}
+function htBotForm() {
+  if (!htBotCanAsk()) return '<p class="note">ボットへの依頼は、編集できる方だけが送れます。これまでの依頼は下で見られます。</p>';
+  return `<div class="htbot-form">
+    <label class="htbot-l" for="htbot_text">ボットに頼みたいこと</label>
+    <textarea id="htbot_text" rows="3" maxlength="4000" placeholder="例：この研修に合う動画を選んで登録して"></textarea>
+    <p class="htbot-ex">入力例：${HT_BOT_EXAMPLES.map(x => `<button type="button" class="htb g" onclick="htBotExample(this)">${esc(x)}</button>`).join('')}</p>
+    ${htBotOfficeSelect('htbot_off')}
+    <p><button type="button" class="htb" id="htbot_send" onclick="htBotSend()">頼む</button> <span id="htbot_msg" class="note">${esc(HT.botMsg || '')}</span></p>
+  </div>`;
+}
+function htBotExample(btn) { const t = document.getElementById('htbot_text'); if (t) { t.value = btn.textContent; t.focus(); } }
+function htBotStatusChip(st) { const [bg, label] = HT_BOT_STATUS[st] || ['#eee', st]; return `<span class="chip" style="background:${bg}">${esc(label)}</span>`; }
+function htBotList() {
+  const B = HT.bot;
+  if (!B || !B.loaded) return '<p class="note">読み込み中…</p>';
+  if (!B.ok) return '<p class="note">依頼の履歴を読み込めませんでした。「更新」を押してもう一度お試しください。</p>';
+  if (!B.rows.length) return '<p class="note">まだ依頼はありません。</p>';
+  const D = HT.D, byId = Object.fromEntries(B.rows.map(r => [r.id, r]));
+  return B.rows.map(r => {
+    const mine = (r.requester_email || '') === D.me;
+    const who = mine ? 'あなた' : (D.isAll ? esc(r.requester_email) : 'ほかの方');
+    const parent = r.parent_id && byId[r.parent_id] ? `<p class="htbot-parent">↳ 依頼 #${r.parent_id}「${esc((byId[r.parent_id].request_text || '').slice(0, 40))}」への返事</p>` : (r.parent_id ? `<p class="htbot-parent">↳ 依頼 #${r.parent_id} への返事</p>` : '');
+    const reply = r.reply_text ? `<div class="htbot-reply"><b>ボットからの返答</b><div>${esc(r.reply_text).replace(/\n/g, '<br>')}</div></div>` : '';
+    const ask = r.status === '確認待ち' && htBotCanAsk() ? `<details class="htbot-ans"><summary>この確認に返事をする</summary>
+      <textarea id="htbot_ans_${r.id}" rows="2" maxlength="4000" placeholder="返事を書いてください"></textarea>
+      <p><button type="button" class="htb" onclick="htBotSend(${r.id})">返事を送る</button></p></details>` : '';
+    return `<div class="htbot-item"><div class="htbot-head"><span>#${r.id}　${esc(htFmtDT(r.created_at))}</span>${htBotStatusChip(r.status)}</div>
+      ${parent}<div class="htbot-req">${esc(r.request_text).replace(/\n/g, '<br>')}</div>
+      <p class="htbot-meta">${who}${r.office_id ? '　' + esc(htOffName(r.office_id)) : ''}</p>${reply}${ask}</div>`;
+  }).join('');
+}
+function htBotBody(embed) {
+  return `<div class="htbot" data-htbot="body"><h4 style="margin-top:6px">🤖 ボットに頼む</h4>
+    <p class="note">法定研修のことで、ボットに頼みたいことを書いて「頼む」を押してください。ボットがすぐに作業を始めて、結果をここに返します。</p>
+    ${htBotForm()}
+    <div class="htbot-hist"><h4>依頼の履歴 <button type="button" class="htb g" onclick="htBotLoad()">更新</button></h4>${htBotList()}</div></div>`;
+}
+function htBot() { return htBotBody(false); }
+function htBotCard() {
+  const B = HT.bot, n = B && B.ok ? B.rows.filter(r => ['受付', '対応中', '確認待ち'].includes(r.status)).length : 0;
+  const wait = B && B.ok ? B.rows.filter(r => r.status === '確認待ち').length : 0;
+  return `<div class="htbot htbot-card" data-htbot="card"><div class="htbot-cardhead"><b>🤖 ボットに頼む</b>
+    <button type="button" class="htb g" onclick="HT.tab='bot';htDraw()">依頼の履歴を見る${n ? `（進行中 ${n}件${wait ? '・確認待ち ' + wait + '件' : ''}）` : ''}</button></div>
+    ${htBotForm()}</div>`;
+}
+async function htBotSend(parentId) {
+  const tid = parentId ? 'htbot_ans_' + parentId : 'htbot_text';
+  const t = document.getElementById(tid), text = (t && t.value || '').trim();
+  const msg = document.getElementById('htbot_msg');
+  if (!text) { alert('頼みたいことを書いてください'); if (t) t.focus(); return; }
+  const offEl = parentId ? null : document.getElementById('htbot_off');
+  let office = offEl ? offEl.value : '';
+  if (parentId && HT.bot && HT.bot.rows) { const p = HT.bot.rows.find(r => r.id === parentId); if (p && p.office_id) office = p.office_id; }
+  const row = { request_text: text };
+  if (office) row.office_id = office;
+  if (parentId) row.parent_id = parentId;
+  const btn = document.getElementById('htbot_send'); if (btn) btn.disabled = true;
+  try {
+    await sb('ht_bot_requests', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+    if (t) t.value = '';
+    HT.botMsg = parentId ? '返事を送りました。ボットが対応を始めます。' : '送りました。ボットが対応を始めます。';
+    await htBotLoad();
+  } catch (e) { alert('送れませんでした：' + e.message); }
+  finally { if (btn) btn.disabled = false; }
 }

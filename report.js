@@ -113,46 +113,46 @@ async function myTodoBox() {
 // 総合トップの「あなたへのお知らせ」（旧「私のやること」）：自分宛ての未完了の依頼。未着手(open)は「新」、期限切れ・今日は赤
 // 依頼が0件の人（多くの現場職員）には枠ごと出さない。依頼が1件でもあれば出す（職員への指示はポータルの依頼で出すため）
 // お知らせの各行：押すとその場で中身が開き、「進行中」「済」をその場で押せる（私への依頼の srTodo と同じ staff_todo の status を PATCH）
-const HT = { list: [], open: null, undo: null, today: '', setCount: null, show: null, auto: [] };
+const HTODO = { list: [], open: null, undo: null, today: '', setCount: null, show: null, auto: [] };
 function htMeta(x) {
-  const today = HT.today, od = x.due && x.due <= today;
+  const today = HTODO.today, od = x.due && x.due <= today;
   return [x.office ? esc(x.office) : '', x.due ? `<span class="${od ? 'ht-over' : ''}">期限 ${esc(x.due.slice(5).split('-').map(Number).join('/'))}${x.due < today ? '（過ぎています）' : x.due === today ? '（今日）' : ''}</span>` : '', x.status === 'doing' ? 'やっている' : '未着手'].filter(Boolean).join('・');
 }
 function htItem(x) {
-  const ok = x.link && /^#[\w/-]*$/.test(x.link), on = HT.open === x.id;
+  const ok = x.link && /^#[\w/-]*$/.test(x.link), on = HTODO.open === x.id;
   const made = x.created_at ? new Date(new Date(x.created_at).getTime() + 9 * 3600000).toISOString().slice(5, 10).split('-').map(Number).join('/') : '';
   return `<div class="ht-item${on ? ' on' : ''}" id="hti_${x.id}"><div class="ui-list-row ht-row" role="button" tabindex="0" aria-expanded="${on}" onclick="htToggle(${x.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();htToggle(${x.id})}">${x.status === 'open' ? '<span class="ui-badge">新</span>' : ''}<span class="ht-t"><b>${esc(x.title)}</b><small>${htMeta(x)}</small></span><span class="ht-arr" aria-hidden="true">${on ? '⌄' : '›'}</span></div>`
     + (on ? `<div class="ht-open">${made ? `<p class="ht-sub">${made}に届いた依頼</p>` : ''}${x.note ? `<p class="ht-note">メモ：${esc(typeof taNoteText === 'function' ? taNoteText(x) : x.note)}</p>` : ''}${typeof taAutoCapable === 'function' && taAutoCapable(x.source_key) ? '<p class="ht-sub">🔄 終わりがポータルのデータで分かる依頼です。終わると自動で「済」になります。</p>' : ''}${ok ? `<p class="ht-go"><a href="${x.link}">→ 開いて見る</a></p>` : ''}
-      <div class="ht-btns"><button type="button" class="ht-b sub" onclick="htSet(${x.id},'doing')"${x.status === 'doing' ? ' disabled' : ''}>進行中</button><button type="button" class="ht-b ht-done" onclick="htSet(${x.id},'done')">済</button></div>
+      <div class="ht-btns"><button type="button" class="ht-b sub" onclick="htodoSet(${x.id},'doing')"${x.status === 'doing' ? ' disabled' : ''}>進行中</button><button type="button" class="ht-b ht-done" onclick="htodoSet(${x.id},'done')">済</button></div>
       <p class="ht-sub ht-msg" id="htm_${x.id}"></p><p class="ht-sub ht-all"><a href="#report">私への依頼をぜんぶ見る</a></p></div>` : '') + '</div>';
 }
 function htRender(el) {
   el = el || document.getElementById('home_todo_body'); if (!el) return;
-  const t = HT.list, nNew = t.filter(x => x.status === 'open').length;
-  if (HT.setCount) HT.setCount(t.length);
-  const u = HT.undo ? `<p class="ht-sub ht-undo">「${esc(HT.undo.x.title.slice(0, 20))}${HT.undo.x.title.length > 20 ? '…' : ''}」を済にしました。<a href="javascript:void 0" onclick="htUndo();return false">元にもどす</a></p>` : '';
-  const au = typeof taBannerHtml === 'function' ? taBannerHtml(HT.auto) : '';
+  const t = HTODO.list, nNew = t.filter(x => x.status === 'open').length;
+  if (HTODO.setCount) HTODO.setCount(t.length);
+  const u = HTODO.undo ? `<p class="ht-sub ht-undo">「${esc(HTODO.undo.x.title.slice(0, 20))}${HTODO.undo.x.title.length > 20 ? '…' : ''}」を済にしました。<a href="javascript:void 0" onclick="htUndo();return false">元にもどす</a></p>` : '';
+  const au = typeof taBannerHtml === 'function' ? taBannerHtml(HTODO.auto) : '';
   if (!t.length) { el.innerHTML = au + u + '<p class="ht-sub">ぜんぶ終わりました。おつかれさまでした。</p>'; return; }
   el.innerHTML = au + u + `<p class="ht-sub">${t.length}件${nNew ? `（うち新しい依頼 ${nNew}件）` : ''}</p>` + t.map(htItem).join('')
     + '<p class="ht-sub" style="margin-top:8px">行を押すと中身が開きます。終わったら「済」を押してください（「🔄 自動で済」の依頼は、終わると自動で済になります）。</p>';
 }
-function htToggle(id) { HT.open = HT.open === id ? null : id; htRender(); const it = HT.open && document.getElementById('hti_' + id); if (it && it.scrollIntoView) it.scrollIntoView({ block: 'nearest' }); }
-async function htSet(id, st) {
-  const x = HT.list.find(r => r.id === id); if (!x) return;
+function htToggle(id) { HTODO.open = HTODO.open === id ? null : id; htRender(); const it = HTODO.open && document.getElementById('hti_' + id); if (it && it.scrollIntoView) it.scrollIntoView({ block: 'nearest' }); }
+async function htodoSet(id, st) {
+  const x = HTODO.list.find(r => r.id === id); if (!x) return;
   const m = document.getElementById('htm_' + id), bs = document.querySelectorAll('#hti_' + id + ' .ht-b');
   bs.forEach(b => { b.disabled = true; }); if (m) m.textContent = '保存中…';
   try {
     await sb('staff_todo?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: st }) });
-    if (st === 'done') { HT.undo = { x, prev: x.status, idx: HT.list.indexOf(x) }; HT.list = HT.list.filter(r => r.id !== id); HT.open = null; } else { x.status = st; HT.undo = null; }
+    if (st === 'done') { HTODO.undo = { x, prev: x.status, idx: HTODO.list.indexOf(x) }; HTODO.list = HTODO.list.filter(r => r.id !== id); HTODO.open = null; } else { x.status = st; HTODO.undo = null; }
     htRender();
     if (st !== 'done') { const m2 = document.getElementById('htm_' + id); if (m2) m2.textContent = '「進行中」にしました'; }
   } catch (e) { bs.forEach(b => { b.disabled = false; }); if (m) m.textContent = e.message; }
 }
 async function htUndo() {
-  const u = HT.undo; if (!u) return;
+  const u = HTODO.undo; if (!u) return;
   try {
     await sb('staff_todo?id=eq.' + u.x.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: u.prev }) });
-    u.x.status = u.prev; HT.list.splice(Math.min(u.idx, HT.list.length), 0, u.x); HT.undo = null; HT.open = u.x.id; htRender();
+    u.x.status = u.prev; HTODO.list.splice(Math.min(u.idx, HTODO.list.length), 0, u.x); HTODO.undo = null; HTODO.open = u.x.id; htRender();
   } catch (e) { alert(e.message); }
 }
 async function homeTodo() {
@@ -184,7 +184,7 @@ async function homeTodo() {
     if (!t.length && !au.done.length) { el.innerHTML = ''; return; }
     show(true);
     setCount(t.length);
-    HT.auto = au.done; HT.list = t; HT.open = null; HT.undo = null; HT.today = today; HT.setCount = setCount; HT.show = show;
+    HTODO.auto = au.done; HTODO.list = t; HTODO.open = null; HTODO.undo = null; HTODO.today = today; HTODO.setCount = setCount; HTODO.show = show;
     htRender(el);
   } catch (e) { show(true); el.innerHTML = `<p class="ht-sub">読み込めませんでした（${esc(e.message)}）</p>`; }
 }
