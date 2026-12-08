@@ -661,6 +661,6 @@ delete sandbox.JP_HOLIDAYS;
   assert.strictEqual(r.ok, false, '氏名なしは対象外');
   assert.ok(html.includes("const LEO_DIRECT_STAFF = ['中村友香']"), '対象は1か所の定数');
   assert.ok(html.includes('onclick="location.hash=portalTopHash()"'), '事業所えらびへは portalTopHash');
-  assert.ok(html.includes("var BUILD = '20261204monspan'"), 'BUILD を上げる');
+  assert.ok(html.includes("var BUILD = '20261208plannote'"), 'BUILD を上げる');
 }
 console.log('leo_home_cal_test ok');
