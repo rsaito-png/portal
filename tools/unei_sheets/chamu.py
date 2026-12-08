@@ -22,7 +22,10 @@ def build(ym, out, template, api):
     office = api('chamu_billing_settings?select=office_no,office_name&limit=1')
     office_no = office[0]['office_no'] if office else ''
     src = openpyxl.load_workbook(template)
-    base = src['一輝くん']
+    # 書式の元にするシート：放課後等デイサービスの様式（シート名は児童名なので、シート名ではなく V1 の様式名で選ぶ）
+    base = next((w for w in src.worksheets if '放課後等デイサービス' in str(w['V1'].value or '')), None)
+    if base is None:
+        raise SystemExit('テンプレートに放課後等デイサービスの様式のシートがありません')
     wb = openpyxl.Workbook(); wb.remove(wb.active)
     by = {}
     for r in recs:
