@@ -371,7 +371,32 @@ html.th-yamen body.portal .sgm td button.today .sg-tday{color:#1c140c;font-size:
   .sgm td button.today .sub,
   html.th-yamen body.portal .sgm td button.today .sub{font-size:13px}
 }
+/* 2026-12-08 ホームの月カレンダー：今日とお休みの日が見にくい（shell.css の main button の緑が日付マスに勝っていた）ので、クラスを重ねて上書きする */
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.today,
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.today:hover{background:#fff8d2!important;background-image:none!important;color:#1d5236!important;border:3px solid #1f5d3f!important;box-shadow:0 0 0 2px #fff,0 0 0 4px #e0b423!important;height:auto;min-height:48px;overflow:visible;opacity:1!important}
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.today b{color:#1d5236!important;font-weight:900}
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.today .sg-tday{display:inline-block;background:#1f5d3f!important;color:#fff!important;font-size:10px;font-weight:800;line-height:1.2;padding:1px 6px;border-radius:999px;margin-top:1px;letter-spacing:.04em;white-space:nowrap}
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.closed,
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.closed:hover{background:#fdecef!important;background-image:none!important;color:#8e1b1b!important;border:1.5px solid #e3a3ad!important;box-shadow:none!important;height:auto;min-height:44px}
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.closed b{color:#8e1b1b!important}
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.closed .sub.off{color:#8e1b1b!important;font-size:10px;font-weight:800;line-height:1.15;white-space:normal;overflow:visible;word-break:keep-all;max-width:100%}
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td.dim button.closed{opacity:1!important;background:#f6f1f2!important;border-color:#e6cdd1!important}
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td.dim button.closed b,
+html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td.dim button.closed .sub.off{color:#9c3a45!important}
+@media (max-width:420px){
+  html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.closed .sub.off{font-size:9px}
+}
+@media (min-width:900px){
+  html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.today .sg-tday{font-size:13px;padding:1px 9px}
+  html body.ui-app main .sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm.sgm td button.closed .sub.off{font-size:12px}
+}
 </style>`;
+}
+// 月のマスの休所の名前。「年末年始のお休み」のように長いものは「お休み」の前で2行にする（読み上げ・aria-label は元の名前のまま）
+function sgClosedMonthLabel(label) {
+  const s = sgEsc(label);
+  const m = s.match(/^(.{2,}?)(お休み)$/);
+  return m ? `${m[1]}<br>${m[2]}` : s;
 }
 function sgMonthHtml(ym, evs, todayStr) {
   const g = sgGrid(ym), [y, m] = ym.split('-').map(Number);
@@ -388,10 +413,10 @@ function sgMonthHtml(ym, evs, todayStr) {
     // 祝日（カレンダーの赤い日）は人数の所に赤で「祝日」（ゆか先生指定 2026-11-13）。利用がある日は人数も出す
     // 休所（年末年始など）がある日は、祝日より休所の名前を赤で出す
     const hol = typeof JP_HOLIDAYS !== 'undefined' && JP_HOLIDAYS && typeof JP_HOLIDAYS.has === 'function' && JP_HOLIDAYS.has(d);
-    const sub0 = closed ? `<span class="sub off">${sgEsc(closedLabel)}</span>` : n ? `<span class="sub use">${n}人</span>` : trips ? `<span class="sub">☆${trips}</span>` : '<span class="sub"></span>';
+    const sub0 = closed ? `<span class="sub off">${sgClosedMonthLabel(closedLabel)}</span>` : n ? `<span class="sub use">${n}人</span>` : trips ? `<span class="sub">☆${trips}</span>` : '<span class="sub"></span>';
     const sub = closed ? sub0 : (hol ? `<span class="sub hol">祝日</span>${n ? `<span class="sub use">${n}人</span>` : ''}` : sub0);
     const isToday = d === todayStr;
-    const cls = isToday ? 'today' : '';
+    const cls = [isToday ? 'today' : '', closed ? 'closed' : ''].filter(Boolean).join(' ');
     const mark = isToday ? '<span class="sg-tday">今日</span>' : '';
     const ariaClosed = closed ? sgEsc(closedLabel) : ('利用' + n + '人');
     rows += `<td class="${sgYm(d) !== ym ? 'dim' : ''}"><button type="button" class="${cls}" onclick="sgOpenDay('${d}')" aria-label="${+d.slice(5, 7)}/${+d.slice(8)}${isToday ? ' 今日' : ''} ${ariaClosed}"><b>${+d.slice(8)}</b>${sub}${mark}</button></td>`;

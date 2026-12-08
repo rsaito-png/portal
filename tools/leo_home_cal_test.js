@@ -604,12 +604,12 @@ const nenshi = sgMonthHtml('2026-12', [
   { day: '2026-12-30', kind: '休所', title: '年末年始のお休み' },
   { day: '2026-12-31', kind: '休所', title: '年末年始のお休み' },
 ], '2026-12-24');
-assert.ok(nenshi.includes('class="sub off">年末年始のお休み'), '年末年始はタイトルを赤で出す');
+assert.ok(nenshi.includes('class="sub off">年末年始の<br>お休み'), '年末年始はタイトルを赤で、お休みの前で2行にして出す');
 assert.ok(!nenshi.includes('>休<'), 'タイトルがある休所は「休」だけにしない');
 const jan = sgMonthHtml('2027-01', [
   { day: '2027-01-01', kind: '休所', title: '年末年始のお休み' },
 ], '2026-12-24');
-assert.ok(jan.includes('class="sub off">年末年始のお休み'), '1/1は祝日より休所の名前を出す');
+assert.ok(jan.includes('class="sub off">年末年始の<br>お休み'), '1/1は祝日より休所の名前を出す');
 assert.ok(!jan.includes('>祝日<'), '休所がある日は祝日ラベルを重ねない');
 delete sandbox.JP_HOLIDAYS;
 
@@ -661,6 +661,6 @@ delete sandbox.JP_HOLIDAYS;
   assert.strictEqual(r.ok, false, '氏名なしは対象外');
   assert.ok(html.includes("const LEO_DIRECT_STAFF = ['中村友香']"), '対象は1か所の定数');
   assert.ok(html.includes('onclick="location.hash=portalTopHash()"'), '事業所えらびへは portalTopHash');
-  assert.ok(html.includes("var BUILD = '20261208uplan'"), 'BUILD を上げる');
+  assert.ok(html.includes("var BUILD = '20261208vcal'"), 'BUILD を上げる');
 }
 console.log('leo_home_cal_test ok');
