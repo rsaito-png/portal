@@ -4,7 +4,7 @@
 // 「サ責からの指示」はヘルパーの記入欄ではない。利用者（または全員）向けの有効な指示を表示するだけ。
 // 新規保存時に、その提供日に有効な指示ID（無ければ「指示なし」）を instruction_id へ自動で入れる。既存行は上書きしない。
 // 担当ヘルパー名は、新規ではログイン中の職員（full_name、無ければポータルの表示名 nikki_name）。既存行は保存済みの staff_name のまま。空欄でも保存できる。
-const KV = { id: null, month: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7), noteOnly: false, instructions: [], users: [], visit: null, ctx: null, instrMissing: false };
+const KV = { id: null, month: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7), noteOnly: false, unsignedOnly: false, userChip: null, instructions: [], users: [], visit: null, ctx: null, instrMissing: false };
 const KV_REPORT = [
   { k: 'report1', ja: '①意欲', pt: 'Disposição / motivação' },
   { k: 'report2', ja: '②訴え・要望', pt: 'Queixas e pedidos' },
@@ -336,6 +336,20 @@ function kvLooksJapanese(raw) {
   const latin = (t.match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
   return ja >= latin;
 }
+function kvSignKind(v) {
+  if (!v || v.sign_status !== '署名済み') return 'unsigned';
+  if (v.signature_png || /^kin_sign_log:/.test(v.signature_url || '')) return 'image';
+  if (v.signer_kind === '署名困難') return 'unable';
+  if (/^https?:\/\//.test(v.signature_url || '')) return 'legacy';
+  return 'noevidence';
+}
+const KV_SIGN_LABEL = {
+  unsigned: { ja: '未署名', pt: 'Não assinado', icon: '⬜', fg: '#b00020', bg: '#fdecea', bd: '#e57373' },
+  image: { ja: '署名済み', pt: 'Assinado', icon: '✅', fg: '#1b5e20', bg: '#e8f5e9', bd: '#66bb6a' },
+  unable: { ja: '署名困難（署名なし）', pt: 'Sem assinatura (difícil)', icon: '⚠', fg: '#8a4b00', bg: '#fff3e0', bd: '#ffa726' },
+  legacy: { ja: '旧記録（画像なし）', pt: 'Antigo (sem imagem)', icon: '▫', fg: '#555', bg: '#eeeeee', bd: '#bdbdbd' },
+  noevidence: { ja: '署名の証拠なし', pt: 'Sem comprovante', icon: '❗', fg: '#b00020', bg: '#fff', bd: '#b00020' }
+};
 /* /kv-pure */
 function kvCss() {
   return `<style>
@@ -402,6 +416,11 @@ async function renderKinVisit() {
     if (KV.id) kvPaintInstr();
   } catch (e) { $('view').innerHTML = back + `<p>${esc(e.message)}</p>`; }
 }
+function kvSignBadge(v, small) {
+  const k = KV_SIGN_LABEL[kvSignKind(v)];
+  const who = kvSignKind(v) === 'image' && v.signer_kind ? `<small>（${esc(v.signer_kind)}）</small>` : '';
+  return `<span class="kv-sb" style="display:inline-block;padding:2px 8px;border-radius:10px;border:1px solid ${k.bd};background:${k.bg};color:${k.fg};font-weight:700;white-space:nowrap">${k.icon} ${k.ja}${who}${small ? '' : `<br><small style="font-weight:400">${k.pt}</small>`}</span>`;
+}
 async function kvList() {
   const m = KV.month, next = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10);
   const [vsAll, us, ins] = await Promise.all([
@@ -414,26 +433,33 @@ async function kvList() {
   const nm = Object.fromEntries(us.map(u => [u.id, u.name]));
   const hasNote = v => !!(v.note && String(v.note).trim());
   const noteN = vsAll.filter(hasNote).length;
-  const vs = KV.noteOnly ? vsAll.filter(hasNote) : vsAll;
-  const filt = `<label style="margin-left:8px;white-space:nowrap"><input type="checkbox" ${KV.noteOnly ? 'checked' : ''} onchange="KV.noteOnly=this.checked;renderKinVisit()"> 特記ありだけ（${noteN}件）</label>`;
+  const unsN = vsAll.filter(v => v.sign_status !== '署名済み').length;
+  const cnt = {}; vsAll.forEach(v => { if (v.sign_status !== '署名済み') cnt[v.user_id] = (cnt[v.user_id] || 0) + 1; });
+  if (KV.userChip && !cnt[KV.userChip]) KV.userChip = null;
+  let vs = KV.noteOnly ? vsAll.filter(hasNote) : vsAll;
+  if (KV.unsignedOnly) vs = vs.filter(v => v.sign_status !== '署名済み');
+  if (KV.userChip) vs = vs.filter(v => v.user_id === KV.userChip);
+  const chips = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a]).map(uid => `<button type="button" class="back" style="margin:2px;${KV.userChip === uid ? 'outline:3px solid #b00020;' : ''}" onclick="KV.userChip=${KV.userChip === uid ? 'null' : uid};KV.unsignedOnly=true;renderKinVisit()">${esc(nm[uid] || '')} <b style="color:#b00020">${cnt[uid]}件</b></button>`).join('');
+  const chipBox = chips ? `<div class="card" style="margin:8px 0"><b>未署名の利用者別 / Pendentes por usuário</b>（${unsN}件）<br>${chips}${KV.userChip ? ' <button type="button" class="back" onclick="KV.userChip=null;renderKinVisit()">すべて / Todos</button>' : ''}</div>` : '';
+  const filt = `<label style="margin-left:8px;white-space:nowrap"><input type="checkbox" ${KV.noteOnly ? 'checked' : ''} onchange="KV.noteOnly=this.checked;renderKinVisit()"> 特記ありだけ / Só com observações（${noteN}件）</label>` + `<label style="margin-left:8px;white-space:nowrap"><input type="checkbox" ${KV.unsignedOnly ? 'checked' : ''} onchange="KV.unsignedOnly=this.checked;if(!this.checked)KV.userChip=null;renderKinVisit()"> 未署名のみ / Só não assinados（${unsN}件）</label>`;
   let rows, head, empty;
   if (KV.noteOnly) {
     head = '<tr><th>提供日</th><th>利用者</th><th>職員</th><th>時間</th><th>特記事項・申し送り</th><th></th></tr>';
     rows = vs.map(v => `<tr><td>${esc(v.visit_date)}</td><td>${esc(nm[v.user_id] || '')}</td><td>${v.staff_name ? esc(v.staff_name) : '<span style="color:#c60">（未入力）</span>'}</td><td>${esc(v.start_time.slice(0, 5))}〜${esc(v.end_time.slice(0, 5))}</td><td style="white-space:pre-wrap;max-width:36em">${esc(String(v.note).trim())}</td><td><button onclick="KV.id=${v.id};renderKinVisit()">開く</button></td></tr>`).join('');
     empty = '<p>この月に特記のある記録はありません。</p>';
   } else {
-    head = '<tr><th>提供日</th><th>利用者</th><th>職員</th><th>種別</th><th>時間</th><th>実時間</th><th>加算</th><th>特記</th><th>署名</th><th>確認</th><th></th></tr>';
+    head = '<tr><th>提供日</th><th>利用者</th><th>職員</th><th>種別</th><th>時間</th><th>実時間</th><th>加算</th><th>特記</th><th>署名 / Assinatura</th><th>職員確認/サ責確認</th><th></th></tr>';
     rows = vs.map(v => {
       const n = hasNote(v) ? String(v.note).trim() : '';
       const tip = n ? esc(n.length > 40 ? n.slice(0, 40) + '…' : n) : '';
-      return `<tr><td>${esc(v.visit_date)}</td><td>${esc(nm[v.user_id] || '')}</td><td>${v.staff_name ? esc(v.staff_name) : '<span style="color:#c60">（未入力）</span>'}</td><td>${esc(v.service)}</td><td>${esc(v.start_time.slice(0, 5))}〜${esc(v.end_time.slice(0, 5))}</td><td>${v.actual_minutes}分</td><td>${esc(v.addition || '')}</td><td>${n ? `<span title="${esc(n)}">📝${tip}</span>` : ''}</td><td>${v.sign_status === '署名済み' ? '✅' : '⬜未署名'}</td><td>${v.staff_confirmed ? '職✔' : ''}${v.sab_confirmed ? ' サ✔' : ''}</td><td><button onclick="KV.id=${v.id};renderKinVisit()">開く</button></td></tr>`;
+      return `<tr><td>${esc(v.visit_date)}</td><td>${esc(nm[v.user_id] || '')}</td><td>${v.staff_name ? esc(v.staff_name) : '<span style="color:#c60">（未入力）</span>'}</td><td>${esc(v.service)}</td><td>${esc(v.start_time.slice(0, 5))}〜${esc(v.end_time.slice(0, 5))}</td><td>${v.actual_minutes}分</td><td>${esc(v.addition || '')}</td><td>${n ? `<span title="${esc(n)}">📝${tip}</span>` : ''}</td><td>${kvSignBadge(v)}</td><td>${v.staff_confirmed ? '職✔' : ''}${v.sab_confirmed ? ' サ✔' : ''}</td><td><button onclick="KV.id=${v.id};renderKinVisit()">開く / Abrir</button></td></tr>`;
     }).join('');
-    empty = '<p>この月の記録はありません。</p>';
+    empty = KV.unsignedOnly ? '<p>未署名の記録はありません 🎉 / Nenhum pendente</p>' : '<p>この月の記録はありません。</p>';
   }
   const summary = KV.noteOnly
     ? `<p>特記あり ${vs.length}件（この月の全記録 ${vsAll.length}件）</p>`
-    : `<p>${vs.length}件／特記あり ${noteN}件／未署名 ${vs.filter(v => v.sign_status !== '署名済み').length}件</p>`;
-  return `<h3>今月の記録</h3>${overNote}<p>月 <input type="month" id="kv_m" value="${esc(m)}" onchange="KV.month=this.value||KV.month;renderKinVisit()"> <a class="back" href="#kintoun/write">＋記録を書く</a> <button class="back" onclick="location.hash='kintoun/check'">✅記録・署名チェック／署名リンク発行へ</button> ${filt} ${kvSched()}</p>` +
+    : `<p>${vs.length}件／特記あり ${noteN}件／未署名 ${vs.filter(v => v.sign_status !== '署名済み').length}件 / Pendentes</p>`;
+  return `<h3>今月の記録 <small style="font-weight:400;color:#666">/ Registros do mês</small></h3>${overNote}<p>月 <input type="month" id="kv_m" value="${esc(m)}" onchange="KV.month=this.value||KV.month;renderKinVisit()"> <a class="back" href="#kintoun/write">＋記録を書く / Novo registro</a> <button class="back" onclick="location.hash='kintoun/check'">✅記録・署名チェック／署名リンク発行へ / Conferir assinaturas e gerar link</button> ${filt} ${kvSched()}</p>` + chipBox +
     (vs.length ? `<table class="tbl">${head}${rows}</table>${summary}` : empty) +
     kvCss() + kvInstrAdmin(us, ins);
 }
@@ -533,9 +559,9 @@ async function kvForm(id) {
 
   <div class="kv-field">${kvLab('加算', 'Adicionais')}${kvIn('kv_addition', v.addition)}<p class="kv-hint">緊急時対応・初回加算など</p></div>
   <div class="kv-field">${kvLab('署名困難の理由', 'Motivo (não consegue assinar)')}${kvIn('kv_sign_reason', v.sign_reason)}</div>
-  <div class="kv-field">${kvLab('後日署名', 'Assinar depois')}${kvIn('kv_late_signed', v.late_signed)}</div>
+  <div class="kv-field">${kvLab('後日署名', 'Assinar depois')}${v.id && v.sign_status !== '署名済み' ? `<input id="kv_late_signed" type="hidden" value="${esc(v.late_signed ?? '')}"><div class="kv-ro" style="padding:8px 10px;background:#eee;border:1px solid #bbb;color:#8a4b00;font-weight:700">署名待ち / Aguardando assinatura</div>` : kvIn('kv_late_signed', v.late_signed)}</div>
 
-  <p style="font-size:1.1em">署名：${v.sign_status || '未署名'}${v.signed_at ? '（' + esc(new Date(v.signed_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })) + '／' + esc(v.signer_kind || '') + '）' : ''}</p>
+  <p style="font-size:1.1em">署名 / Assinatura：${v.id ? kvSignBadge(v) : '未署名'}${v.signed_at ? '（' + esc(new Date(v.signed_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })) + '／' + esc(v.signer_kind || '') + '）' : ''}</p>
   <div class="kv-check">
     <label><input type="checkbox" id="kv_staff_confirmed" ${v.staff_confirmed ? 'checked' : ''}> 職員確認</label>
     <label><input type="checkbox" id="kv_sab_confirmed" ${v.sab_confirmed ? 'checked' : ''}> サ責確認</label>
@@ -617,7 +643,7 @@ async function kvSave(id) {
   if (b.end_time <= b.start_time) return $('kv_msg').textContent = '終了は開始より後にしてください（日またぎは不可）';
   try { await sb(id === 'new' ? 'kin_visit' : `kin_visit?id=eq.${id}`, { method: id === 'new' ? 'POST' : 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(b) }); KV.id = null; renderKinVisit(); } catch (e) { $('kv_msg').textContent = e.message; }
 }
-async function kvDel(id) { if (!confirm('この訪問記録を削除しますか？')) return; try { await sb(`kin_visit?id=eq.${id}`, { method: 'DELETE' }); KV.id = null; renderKinVisit(); } catch (e) { alert(e.message); } }
+async function kvDel(id) { if (!confirm('この訪問記録を削除しますか？\nExcluir este registro?')) return; try { await sb(`kin_visit?id=eq.${id}`, { method: 'DELETE' }); KV.id = null; renderKinVisit(); } catch (e) { alert(e.message); } }
 // 記録記入（#kintoun/write）。見た目と操作は GAS index v13.6 のヘルパー画面。データは kin_user / kin_supply / kin_visit。
 const KW = { me: '', users: [], slots: [], buildings: [], instructions: [], instrMissing: false, records: {}, ctx: {}, cardUser: {}, userToCard: {}, building: 0, band: null, bandManual: false, chipSlots: [], pending: [], laterIds: [], laterById: {} };
 const KV_GAS_SVC = [['身体介護', 'Cuidados pessoais'], ['家事援助', 'Ajuda doméstica'], ['通院等介助', 'Acompanhamento médico']];
