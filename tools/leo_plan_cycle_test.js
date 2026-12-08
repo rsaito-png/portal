@@ -35,6 +35,18 @@ assert(!src.includes('function planCycleItem') && !src.includes('function planCy
   assert(flags.urgent && flags.startPast, 'answered and overdue is urgent');
 }
 
+// 記録の期に「第4期・第5期」と両方書いてあるときだけ、第4期と第5期のカードの両方で使う。
+{
+  const api2 = new Function(block[1] + '\nreturn { planTermNos };')();
+  assert(JSON.stringify(api2.planTermNos('第4期・第5期')) === '[4,5]', 'two terms listed');
+  assert(JSON.stringify(api2.planTermNos('第３期')) === '[3]', 'single fullwidth term');
+  const mons = [{ child: '児童F', term: '第4期・第5期', submitted_at: '2026-12-04T03:42:00+00:00', answers: { wish: '両方の期' } }];
+  assert(planExactTerm(mons, '児童F', '第4期').answers.wish === '両方の期', 'listed term 4 matches');
+  assert(planExactTerm(mons, '児童F', '第5期').answers.wish === '両方の期', 'listed term 5 matches');
+  assert(planExactTerm(mons, '児童F', '第6期') === null, 'unlisted term does not match');
+  assert(planExactTerm(mons, '児童F', '第3期') === null, 'earlier term does not match');
+}
+
 // 第4期の回答があっても、第3期のカードは第3期を見る。
 {
   const mons = [

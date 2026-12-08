@@ -2954,11 +2954,17 @@ function planTermNo(term) {
   const m = s.match(/(\d+)\s*期/);
   return m ? +m[1] : null;
 }
+// 記録の期に書いてある期の数字を全部。ふつうは1つ（第4期）。「第4期・第5期」のように並べて書くと、どちらの期のカードでも使う（前の期のアンケートを次の期にも使うとき）。
+function planTermNos(term) {
+  const s = String(term || '').replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+  return [...s.matchAll(/(\d+)\s*期/g)].map(m => +m[1]);
+}
 // カードに出している期と、同じ期の記録だけを使う。ひとつ前の期の回答は借りない（期の数字が先に進んだときは、管理表の現在の期を戻す）。
+// ただし記録の期に「第4期・第5期」と両方書いてあるときだけ、両方の期のカードで使う。
 function planExactTerm(list, name, term) {
   const norm = planNormName(name), want = planTermNo(term);
   if (want == null) return null;
-  const hit = (list || []).filter(x => x && planNormName(x.child) === norm && planTermNo(x.term) === want);
+  const hit = (list || []).filter(x => x && planNormName(x.child) === norm && planTermNos(x.term).includes(want));
   hit.sort((a, b) => String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')));
   return hit[0] || null;
 }
