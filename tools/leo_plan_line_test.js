@@ -40,7 +40,8 @@ https://example.test/hogosha.html?k=doui&t=hon
 
 assert(planLineMsg('other', 'https://x').startsWith('https://x'), 'unknown kind falls back to URL');
 assert(src.includes("planLineMsg(kind, url, doc)"), 'planLink/planResend use the LINE text');
-assert(src.includes('案内文（リンクつき）をコピーして'), 'plan screen note mentions text+link');
+// 個別支援計画の上の説明文は 2026-12-08 に消した（5c04c08）。コピーしたあとの案内で、リンクつきの文だと分かる
+assert(src.includes('案内の文（リンクつき）をコピーしました'), 'copy result says text+link');
 const idx = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 assert(/leo\.js\?v=\w+/.test(idx), 'leo.js cache bust');
 console.log('leo_plan_line_test ok');
