@@ -461,7 +461,7 @@ function leoChildWrite(kid, name) {
   if (!hasOther) return { row: { name, kind: o.kind } };
   if (!/^\d{10}$/.test(o.jukyusha_no || '') || !/^\d{6}$/.test(o.city_no || '')) return { error: '受給者証番号は10桁・市町村番号は6桁の数字で入れてください（受給者証を入れない場合は受給者証の欄を空のままに）。' };
   o.name = name; o.cap_monthly = +o.cap_monthly; o.contract_days = o.contract_days ? +o.contract_days : null; o.contract_start = o.contract_start || null; o.contract_end = o.contract_end || null;
-  o.first_date = o.first_date || null; o.kinyu_no = o.kinyu_no ? +o.kinyu_no : null; o.gensan = o.gensan ? [o.gensan] : []; o.guardian_kana = o.guardian_kana || null; o.kana = o.kana || null; o.mushouka = !!o.mushouka;
+  o.first_date = o.first_date || null; if ('birth_date' in o) o.birth_date = o.birth_date || null; o.kinyu_no = o.kinyu_no ? +o.kinyu_no : null; o.gensan = o.gensan ? [o.gensan] : []; o.guardian_kana = o.guardian_kana || null; o.kana = o.kana || null; o.mushouka = !!o.mushouka;
   return { row: o };
 }
 function leoSougeiMineHtml(me, rows, events, care, opts) {
@@ -2431,7 +2431,7 @@ LEO_VIEWS.check = async function () {
 
 // ===== 請求（事務・管理者だけ）：児童マスタ（受給者証）→ CSVを作る。国保連への提出はここではしない =====
 const KID_F = [['name', '児童名（日誌と同じ）'], ['kana', '児童フリガナ'], ['guardian_kana', '保護者フリガナ'], ['jukyusha_no', '受給者証番号（10桁）'], ['city_no', '市町村番号（6桁）'], ['kind', 'サービス種別'], ['cap_monthly', '負担上限月額'],
-  ['mushouka', '無償化'], ['contract_days', '契約支給量（日）'], ['contract_start', '契約開始日'], ['contract_end', '受給者証の有効期限（終了日）'], ['first_date', '初回利用日（この契約で最初に来た日）'], ['kinyu_no', '事業者記入欄番号'], ['gensan', '計画未作成の減算']];
+  ['mushouka', '無償化'], ['contract_days', '契約支給量（日）'], ['contract_start', '契約開始日'], ['contract_end', '受給者証の有効期限（終了日）'], ['first_date', '初回利用日（この契約で最初に来た日）'], ['birth_date', '生年月日（児発→放デイの切り替えに使う）'], ['kinyu_no', '事業者記入欄番号'], ['gensan', '計画未作成の減算']];
 const OFFICE_GENSAN = [['支減', '支援プログラム未公表'], ['評価減', '自己評価結果等未公表'], ['開所減1', '開所時間減算（4時間未満）'], ['開所減2', '開所時間減算（4〜6時間）']];
 LEO_VIEWS.seikyu = async function () {
   if (!canSeikyu()) return '<p>この画面は事務・管理者・児発管・請求担当だけです。</p>';
@@ -2754,7 +2754,7 @@ const kidInput = (k, f, v) => { const h = document.createElement('div'); return 
     : f === 'cap_monthly' ? `<select data-t="kid" data-f="cap_monthly">${[0, 4600, 37200].map(o => `<option ${o == v ? 'selected' : ''}>${o}</option>`).join('')}</select>`
     : f === 'mushouka' ? `<input type="checkbox" data-t="kid" data-f="mushouka" ${v ? 'checked' : ''}>`
     : f === 'gensan' ? `<select data-t="kid" data-f="gensan">${[['', 'なし'], ['未計画', '未作成（1〜2月目）'], ['未計画2', '未作成（3月目以降）']].map(([o, l]) => `<option value="${o}" ${(v || [])[0] === o || (!o && !(v || []).length) ? 'selected' : ''}>${l}</option>`).join('')}</select>`
-    : `<input data-t="kid" data-f="${f}" value="${esc(v ?? '')}" ${/contract_start|contract_end|first_date/.test(f) ? 'type="date"' : ''}>`); };
+    : `<input data-t="kid" data-f="${f}" value="${esc(v ?? '')}" ${/contract_start|contract_end|first_date|birth_date/.test(f) ? 'type="date"' : ''}>`); };
 async function uiSavePlan() {
   const w = $('uiw'), m = $('ui_msg'), name = uiCanon(w.dataset.name), o = {};
   w.querySelectorAll('[data-t="pl"]').forEach(x => o[x.dataset.f] = x.value.trim() || null);
@@ -2983,6 +2983,8 @@ async function planData() {
     sb('leo_mon_answers?order=submitted_at.desc').catch(() => []), sb('leo_staff_mon').catch(() => [])]);
   const [sends, clinks, afs, cas] = await Promise.all([sb('leo_link_sends?order=sent_at').catch(() => []), sb('leo_plan_consent_links?select=token,plan_id,doc,used_at,expires_at&order=link_id').catch(() => []),
     sb('leo_af_subs?select=child,status,created_at&order=id.desc').catch(() => []), sb('leo_child_assess?select=name').catch(() => [])]);
+  const [skids, sbirth] = await Promise.all([sb('leo_children?select=name,kind,birth_date').catch(() => sb('leo_children?select=name,kind').catch(() => [])), sb('leo_child_assess?select=name,birth:data->>birth').catch(() => [])]);
+  planSchoolSet(skids, sbirth);
   const L = Object.fromEntries(links.map(l => [l.token, l]));
   // 初回（第1期）は保護者アンケートの代わりにアセスメントシート。保護者の送信（却下以外）か、反映済みのアセスメントがあれば回答あり
   const assess = [...afs.filter(x => x && x.status !== 'rejected').map(x => ({ child: x.child, at: x.created_at })), ...cas.map(x => ({ child: x.name, at: '' }))];
@@ -2993,7 +2995,7 @@ function planChildStatus(r, D0, LEFT, tday, t) {
   const N = s => String(s || '').replace(/\s/g, '');
   const name = r['児童名'], m = String(r['次期開始月'] || '').match(/(\d{4})年(\d{1,2})月/);
   const trackStart = r._track && r._track.next_start ? String(r._track.next_start).slice(0, 10) : '';
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(trackStart) ? planDatesFromStart(trackStart) : (m ? planDates(+m[1], +m[2]) : null);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(trackStart) ? planDatesFromStart(trackStart, name) : (m ? planCutForSchool(planDates(+m[1], +m[2]), name) : null);
   const gone = leftDone(LEFT, name, tday), ldate = leftOnOf(LEFT, name);
   const nextIso = d ? isoD(d.start) : '', leavingBeforeNext = !!(ldate && nextIso && nextIso > ldate);
   // カードの期は「いま作っている次の期」＝現在の期+1。次期開始月が過ぎても、ここでは期を足さない。
@@ -3085,6 +3087,7 @@ LEO_VIEWS.plan = async function () {
     const lateBadge = flags.startPast ? '　<span class="badge">開始月を過ぎています</span>' : flags.periodPast ? '　<span class="badge">今の計画期間を過ぎています</span>' : '';
     return { st, over, d, urgent, gone, key, wait: wait.map(w => ({ ...w, name, key })), html: `<div class="card" style="border-left:6px solid ${gone ? '#888' : st >= 7 ? '#3a3' : over ? '#d33' : urgent ? '#e6b800' : '#ccc'};padding:14px">
       <div style="font-size:17px"><b>${esc(name)}</b>${leftMark(LEFT, name, tday)}　<small>${term}${d ? `（${d.start.getFullYear()}/${md(d.start)}〜）` : ''}</small>${lateBadge}</div>
+      ${!gone && planSchoolNote(d, name) ? `<p class="note" style="background:#eef6ff;padding:6px 8px;border-radius:6px;margin:6px 0">🎒 ${esc(planSchoolNote(d, name))}</p>` : ''}
       <div style="display:flex;gap:2px;margin:8px 0">${PLAN_STEPS2.map((_, i) => `<span style="flex:1;height:8px;border-radius:3px;background:${done[i] ? '#3a3' : i === st ? '#e6b800' : '#ddd'}"></span>`).join('')}</div>
       <div style="font-size:20px;font-weight:bold;margin:8px 0;color:${st >= 7 ? '#2a7a2a' : '#c00'}">${act}</div>
       ${how}${ab}
@@ -3149,12 +3152,44 @@ function planWaitList(cards) {
     ${w.map(x => `<p style="margin:6px 0;cursor:pointer" onclick="PLAN_OPEN='${x.key}';renderLeoView('plan')"><span style="display:inline-block;min-width:3.5em;font-weight:bold;color:${x.days >= 7 ? '#c00' : '#a60'}">${x.days}日</span>${esc(x.name)}　<small>${x.label}（${x.n}回送付）</small></p>`).join('')}</div>`;
 }
 const pmsg = (name, t) => { const el = document.querySelector(`[id^="pm_${String(name).replace(/\s/g, '')}"]`) || $('plan_editor'); if (el) el.innerHTML = t; else alert(t); };
-function planDatesFromStart(iso) {
+function planDatesFromStart(iso, child) {
   const raw = String(iso || '').slice(0, 10);
   const s = new Date(raw + 'T00:00:00');
-  if (!raw || isNaN(s.getTime())) return planDates(new Date().getFullYear(), new Date().getMonth() + 1);
+  if (!raw || isNaN(s.getTime())) return planCutForSchool(planDates(new Date().getFullYear(), new Date().getMonth() + 1), child);
   const d = planDates(s.getFullYear(), s.getMonth() + 1);
-  return { start: s, end: d.end, honan: d.honan, kaigi: d.kaigi, genan: d.genan, assess: d.assess };
+  return planCutForSchool({ start: s, end: d.end, honan: d.honan, kaigi: d.kaigi, genan: d.genan, assess: d.assess }, child);
+}
+// 児発→放デイ（小学校入学）。SQLの leo_school_entry / leo_plan_term_end と同じ：4/1までの生まれは生年+6年、4/2以降は+7年の4/1に入学。
+// 児発の子で、期の6か月の途中に入学の4/1が来るなら、その期は3/31まで。次の期は4/1から（そのあとは4/1・10/1）。
+let PLAN_SCHOOL = {};   // 正規化した児童名 → { kind, entry: 'YYYY-04-01' }
+function planSchoolEntry(birth) {
+  const m = String(birth || '').replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (!m) return '';
+  const y = +m[1], md2 = (+m[2]) * 100 + (+m[3]);
+  return `${y + (md2 <= 401 ? 6 : 7)}-04-01`;
+}
+function planSchoolSet(kids, assess) {
+  const N = s => String(s || '').replace(/[\s\u3000]/g, ''), A = {};
+  (assess || []).forEach(a => { if (a && a.birth) A[N(a.name)] = a.birth; });
+  PLAN_SCHOOL = {};
+  (kids || []).forEach(k => { if (k && k.name) PLAN_SCHOOL[N(k.name)] = { kind: k.kind || '', entry: planSchoolEntry(k.birth_date || A[N(k.name)]) }; });
+}
+function planSchoolOf(child) { return PLAN_SCHOOL[String(child || '').replace(/[\s\u3000]/g, '')] || null; }
+function planCutForSchool(d, child) {
+  const k = child ? planSchoolOf(child) : null;
+  if (!d || !k || k.kind !== '児発' || !k.entry) return d;
+  const e = new Date(k.entry + 'T00:00:00');
+  if (d.start < e && e <= d.end) return { ...d, end: new Date(e.getFullYear(), 2, 31), school: k.entry };
+  return d;
+}
+// カードに出す一言：この期で入学の4/1をまたぐ／この期が4/1（放デイ）から
+function planSchoolNote(d, child) {
+  const k = planSchoolOf(child);
+  if (!d || !k || k.kind !== '児発' || !k.entry) return '';
+  const y = k.entry.slice(0, 4);
+  if (d.school) return `小学校入学のため、この期は${y}年3月31日まで。次の期は${y}年4月1日から放デイの計画です。`;
+  if (isoD(d.start) === k.entry) return `${y}年4月1日から放デイ（小学校入学）。この期から放デイの計画です。4/1に利用者情報のサービス種別と受給者証を放デイに変えてください。`;
+  return '';
 }
 function planAssessVal(data, k) { return String((data || {})[k] || '').trim(); }
 function planAssessLines(data, pairs) {
@@ -3208,6 +3243,7 @@ async function planNew(name, n, y, m, opt) {
       if (startIso) d = planDatesFromStart(startIso);
     }
     if (!d) d = planDates(+y, +m);
+    d = planCutForSchool(d, name);
     let sk = planSkeleton(name, n, d);
     if (Number(n) === 1) {
       const data = await planLoadAssessData(name);
@@ -3227,7 +3263,7 @@ async function planFillFromAssess(id, opt) {
     if (p.plan_made) { pmsg(p.child, '<p class="note">計画書作成＝済のため、本文は上書きしません。書類を開いて直してください。</p>'); return; }
     const data = await planLoadAssessData(p.child);
     if (!data) { pmsg(p.child, '<p class="note">アセスメントの返事がまだないので、本文を埋められません。初回利用からリンクを送ってください。</p>'); return; }
-    const d = p.start_on ? planDatesFromStart(p.start_on) : planDates(new Date().getFullYear(), new Date().getMonth() + 1);
+    const d = p.start_on ? planDatesFromStart(p.start_on, p.child) : planCutForSchool(planDates(new Date().getFullYear(), new Date().getMonth() + 1), p.child);
     const sk = planDocsFromAssess(p.child, p.term_no, d, data);
     const body = {};
     ['assessment', 'genan', 'kaigi', 'honan'].forEach(k => { if (!String(p[k] || '').trim()) body[k] = sk[k]; });
@@ -3239,7 +3275,7 @@ async function planFillFromAssess(id, opt) {
 }
 async function planGet(id) { return DEMO ? PLAN_DEMO_DB.plans.find(p => p.id === id) : (await sb(`leo_plans?id=eq.${id}`))[0]; }
 async function planEdit(id) {
-  const p = await planGet(id), [y, m] = p.start_on.split('-').map(Number), sk = planSkeleton(p.child, p.term_no, planDates(y, m));
+  const p = await planGet(id), [y, m] = p.start_on.split('-').map(Number), sk = planSkeleton(p.child, p.term_no, planCutForSchool(planDates(y, m), p.child));
   const f = (k, l) => `<label><b>${l}</b><textarea id="pe_${k}" rows="14" style="width:100%;font-size:15px;box-sizing:border-box">${esc(p[k] || sk[k])}</textarea></label>`;
   $('plan_editor').innerHTML = `<div class="card"><h3>${esc(p.child)}　第${p.term_no}期</h3><p class="note">#T＝中央の見出し、#R＝右寄せの行。表や記号は使いません。${p.plan_made ? '<b>計画書作成＝済のため、ボットは上書きしません。</b>' : ''}</p>
     ${f('assessment', '① アセスメントシート')}${f('genan', '② 個別支援計画書（原案）')}${f('kaigi', '③ 担当者会議録')}${f('honan', `④ 個別支援計画書（第${p.term_no}期）`)}
