@@ -2985,6 +2985,24 @@ function planCardFlags({ st, start, periodTo, today, waiting, answered, active }
   return { startPast, periodPast, over, soon, urgent };
 }
 /* plan-cycle:end */
+// 保護者アンケート（保護者用モニタリングアンケート）の設問。順番と文言は hogosha.html の MON（現行Googleフォームの設問）と同じ。評価は1〜5
+const MON_QS = [['grade', '現在の学年/年齢'],
+  ['adl', 'ADL（日常生活動作）の自立度'], ['body', '身体のコントロールと感覚の安定'], ['free1', '自由記述欄'],
+  ['emo', '情緒の安定と自己統制'], ['env', '環境への適応と理解'], ['free2', '自由記述欄'],
+  ['comm', '意思疎通と自己表現'], ['social', '対人関係と集団適応'], ['free3', '自由記述欄'],
+  ['change', '直近6ヶ月の顕著な変容（成長や新たな課題）'], ['wish', '家庭での困りごと・次期支援計画への要望']];
+// 個別支援計画のカード「1. 保護者アンケート」：回答日と、設問ごとの答えを全部出す（切らない。空の答えは出さない。改行はそのまま）
+function planMonSurveyHtml(mon) {
+  const a = mon && mon.answers && typeof mon.answers === 'object' && !Array.isArray(mon.answers) ? mon.answers : {};
+  const txt = v => v == null ? '' : Array.isArray(v) ? v.map(txt).filter(Boolean).join('、') : typeof v === 'object' ? '' : String(v).replace(/\r\n?/g, '\n').trim();
+  const known = new Set(MON_QS.map(([k]) => k));
+  const qs = [...MON_QS, ...Object.keys(a).filter(k => !known.has(k)).map(k => [k, k])];
+  const items = qs.map(([k, l]) => [l, txt(a[k])]).filter(([, v]) => v !== '')
+    .map(([l, v]) => `<div style="margin:8px 0 0;padding:6px 8px;background:#fafafa;border-left:3px solid #e8833a;border-radius:4px;overflow-wrap:anywhere;word-break:break-word"><div style="font-weight:bold">${esc(l)}</div><div style="white-space:pre-wrap;margin-top:2px">${esc(v)}</div></div>`).join('');
+  const d = mon && mon.submitted_at ? new Date(mon.submitted_at) : null;
+  const date = d && !isNaN(d) ? d.toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) : '';
+  return `<p style="margin-bottom:4px"><small>回答 ${esc(date)}</small></p>${items ? `<details open style="margin:4px 0 8px"><summary style="cursor:pointer;color:#36c">アンケートを全部見る</summary>${items}</details>` : '<p class="note" style="margin-top:0">答えの中身は入っていません。</p>'}`;
+}
 async function planData() {
   if (DEMO) return { rows: PLAN_DEMO_ROWS, ...PLAN_DEMO_DB };
   const [rows, plans, links, ans, staff] = await Promise.all([trackRows(), sb('leo_plans?order=child,term_no'), sb('leo_mon_links?select=token,child,term').catch(() => []),
@@ -3105,7 +3123,7 @@ LEO_VIEWS.plan = async function () {
         
         ${d ? `<p><small>書類に入れる日付（作成者 ${gl('name:jihatsukan','【児発管氏名】')}）：アセスメント ${md(d.assess)}・原案 ${md(d.genan)}・担当者会議 ${md(d.kaigi)}・本案 ${md(d.honan)}</small></p>` : '<p class="note">管理表の「次期開始月」がありません。</p>'}
         <h4>今の計画（第${cur}期）</h4>${now ? `<p><small>${now.imported_from ? '取り込み元：' + esc(now.imported_from) : 'ポータルで作成'}${now.verified ? '　✅ 確認済' : '　<span class="badge">未確認</span>'}</small></p>${now.note ? `<p><small>${esc(now.note)}</small></p>` : ''}${btn('今の計画書を見る・印刷', `planPrint(${now.id})`)}` : '<p class="note">まだ取り込んでいません（未確認）。</p>'}
-        <h4>1. ${s.firstPlan ? 'アセスメント（初回）' : '保護者アンケート'}</h4>${s.firstPlan ? `<p><small>初回の計画はアセスメント（保護者の願い6領域を含む）から作ります。保護者アンケートは2回目以降の見直し用です。</small></p>${s.firstAssess ? `<p><small>アセスメントの返事あり${s.firstAssess.at ? '（' + new Date(s.firstAssess.at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) + '）' : ''}。<a href="#leo/assess">アセスメントを見る</a>　<a href="#leo/shokai">初回利用</a></small></p>` : '<p class="note">まだアセスメントの返事がありません。<a href="#leo/shokai">初回利用</a>からリンクを送れます。</p>'}` : mon && mon.via === 'アセスメントシート' ? `<p><small>初回なので、アセスメントシートの返事を保護者アンケートの回答としています${mon.submitted_at ? '（' + new Date(mon.submitted_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) + '）' : ''}。<a href="#leo/assess">アセスメントを見る</a></small></p>` : mon ? `<p><small>回答 ${new Date(mon.submitted_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })}：${esc(Object.entries(mon.answers).filter(([k, v]) => typeof v === 'string' && v).map(([k, v]) => v).join('／')).slice(0, 200)}</small></p>` : '<p class="note">まだ回答がありません。</p>'}
+        <h4>1. ${s.firstPlan ? 'アセスメント（初回）' : '保護者アンケート'}</h4>${s.firstPlan ? `<p><small>初回の計画はアセスメント（保護者の願い6領域を含む）から作ります。保護者アンケートは2回目以降の見直し用です。</small></p>${s.firstAssess ? `<p><small>アセスメントの返事あり${s.firstAssess.at ? '（' + new Date(s.firstAssess.at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) + '）' : ''}。<a href="#leo/assess">アセスメントを見る</a>　<a href="#leo/shokai">初回利用</a></small></p>` : '<p class="note">まだアセスメントの返事がありません。<a href="#leo/shokai">初回利用</a>からリンクを送れます。</p>'}` : mon && mon.via === 'アセスメントシート' ? `<p><small>初回なので、アセスメントシートの返事を保護者アンケートの回答としています${mon.submitted_at ? '（' + new Date(mon.submitted_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' }) + '）' : ''}。<a href="#leo/assess">アセスメントを見る</a></small></p>` : mon ? planMonSurveyHtml(mon) : '<p class="note">まだ回答がありません。</p>'}
         ${mg && !s.firstPlan ? btn('アンケートのリンクを作る（コピーしてLINEで送る）', `planLink('mon','${esc(name)}','${term}',0,'')`) : ''}
         <h4>2. 職員モニタリング</h4><p><a href="#leo/monitoring?child=${encodeURIComponent(name)}">モニタリングシートを開く</a></p>${sm ? `<details><summary>${esc(sm.source)}（タップで読む）</summary><p style="white-space:pre-wrap"><small>${esc(sm.text)}</small></p></details>` : '<p class="note">まだありません。</p>'}
         ${mg ? btn('活動記録から作る（この期）', `staffMon('${esc(name)}','${term}',${cur})`) : ''}
