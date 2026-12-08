@@ -375,19 +375,24 @@ function leoKidPlanFromLeoPlan(p) {
     end_on: p.end_on || ''
   };
 }
-// 今日を含む期を優先。無ければ開始日が新しい本案。
+// 開始日が今日以前の本案のうち、開始日がいちばん新しいもの（SQLの leo_current_plan_id と同じ）。
+// 次の期の計画書（ひな形・原案）を先に作っても、次の期の開始日になるまで前の期のまま。開始日を過ぎたら新しい期に切りかわる。
+// どれも開始前なら、開始日がいちばん早いもの。前の期の終了日が次の期と重なっていても（例：前の期が4/30まで）、開始日で決める。
 function leoCurrentKidPlans(leoPlans, day) {
   const by = new Map();
   const d = day || '';
   const nn = s => String(s || '').replace(/\s/g, '');
+  const started = p => !d || !p.start_on || String(p.start_on) <= d;
   (leoPlans || []).forEach(p => {
     const converted = leoKidPlanFromLeoPlan(p);
     if (!converted) return;
     const key = nn(p.child);
     const prev = by.get(key);
-    const covers = !!(d && p.start_on && p.end_on && p.start_on <= d && d <= p.end_on);
-    const prevCovers = !!(prev && prev.start_on && prev.end_on && prev.start_on <= d && d <= prev.end_on);
-    if (!prev || (covers && !prevCovers) || (covers === prevCovers && String(p.start_on || '') > String(prev.start_on || ''))) by.set(key, converted);
+    if (!prev) { by.set(key, converted); return; }
+    const a = started(converted), b = started(prev);
+    if (a !== b) { if (a) by.set(key, converted); return; }
+    const cs = String(converted.start_on || ''), ps = String(prev.start_on || '');
+    if (a ? cs > ps : cs < ps) by.set(key, converted);
   });
   return [...by.values()];
 }
