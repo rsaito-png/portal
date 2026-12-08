@@ -110,10 +110,10 @@ assert.ok(nikkiHtml.includes('id="nk_note_mark" aria-hidden="true">▽'), '見�
 assert.ok(nikkiHtml.includes('ポータルの日誌が正です'), '説明文は残す');
 assert.ok(nikkiHtml.includes('id="nk_daynote" hidden'), '総合日誌の説明は最初は閉じる');
 assert.ok(nikkiHtml.includes('id="nk_daynote_mark" aria-hidden="true">▽'));
-assert.ok(nikkiHtml.includes('その日全体の記録です'));
+assert.ok(!nikkiHtml.includes('その日全体の記録です'), '総合日誌の説明文は消した');
 const dayCard = nikkiHtml.slice(nikkiHtml.indexOf('id="nk_day"'), nikkiHtml.indexOf('class="nk-kids"'));
 assert.ok(dayCard.includes('id="nk_menu"') && dayCard.includes('id="nk_notes"') && dayCard.includes('総合日誌を保存'), '総合日誌の入力と保存は残す');
-assert.ok(dayCard.indexOf('</p>') < dayCard.indexOf('id="nk_menu"'), '説明のあとにも入力がある');
+assert.ok(dayCard.includes('食事メニュー') && dayCard.includes('連絡・報告・備考'), '総合日誌の入力欄とラベルは残す');
 assert.ok(nikkiHtml.indexOf('id="nk_abs_add"') > firstCard, '欠席の追加は児童カードの後');
 const absAdd = nikkiHtml.slice(nikkiHtml.indexOf('id="nk_abs_add"'));
 const absNote = absAdd.slice(absAdd.indexOf('id="nk_abs_note"'), absAdd.indexOf('</p>', absAdd.indexOf('id="nk_abs_note"')) + 4);
@@ -162,7 +162,8 @@ assert.ok(diaryHtml.includes('児童A') && diaryHtml.includes('下書き'));
 assert.ok(!diaryHtml.includes('請求の印'));
 assert.ok(!diaryHtml.includes('nk-kids'), '児童ごとの日誌は従来の並び');
 assert.ok(diaryHtml.includes('来所の予定だった子が休むとき') && !diaryHtml.includes('leo_kesseki_note_open'), '児童ごとの日誌の欠席説明は畳まない');
-assert.ok(diaryHtml.includes('その日全体の記録です') && !diaryHtml.includes('id="nk_daynote"'), '児童ごとの日誌の総合日誌説明は開いたまま');
+assert.ok(!diaryHtml.includes('その日全体の記録です') && !diaryHtml.includes('id="nk_daynote"'), '児童ごとの日誌の総合日誌説明は消した');
+assert.ok(diaryHtml.includes('id="dr_menu"') && diaryHtml.includes('id="dr_notes"'), '児童ごとの日誌の総合日誌の入力欄は残す');
 
 assert.strictEqual(sandbox.leoAbsError([{ child: '児童A', absent_support: true, absent_note: '  ' }]),
   '児童Aさん：加算対応をしたときは、連絡した相手と話した内容を書いてください。');

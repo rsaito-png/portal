@@ -1601,7 +1601,6 @@ function leoFoldToggle(key, id) {
 }
 function leoDayLogHtml(day, log, prefix, missing) {
   const title = `<b>総合日誌</b>　<small>${leoDayRed(day, fmtDay(day))}</small>`;
-  const explain = 'その日全体の記録です。食事メニューはここに書きます。児童ごとの食事提供は、下の各児童です。ポータルに保存します。Googleの表と国保連の請求には書きません。';
   const head = prefix === 'nk' ? leoFoldBtn('leo_nk_day_note_open', 'nk_daynote', title) : title;
   const dayOpen = prefix === 'nk' && leoFoldOpen('leo_nk_day_note_open');
   const body = `${missing ? '<p style="color:#c00">保存場所がまだありません（supabase/leo_meal_log.sql を実行してください）。</p>' : ''}
@@ -1610,11 +1609,9 @@ function leoDayLogHtml(day, log, prefix, missing) {
     <button type="button" onclick="saveLeoDayLog('${day}','${prefix}')">総合日誌を保存</button><div id="${prefix}_daymsg"></div>`;
   if (prefix === 'nk') {
     return `<div class="card rec" id="${prefix}_day">${head}
-    <div id="nk_daynote"${dayOpen ? '' : ' hidden'}><p class="note">${explain}</p>
-    ${body}</div></div>`;
+    <div id="nk_daynote"${dayOpen ? '' : ' hidden'}>${body}</div></div>`;
   }
   return `<div class="card rec" id="${prefix}_day">${head}
-    <p class="note">${explain}</p>
     ${body}</div>`;
 }
 function leoReadMealBoxes(root) {
@@ -1948,7 +1945,7 @@ function nkGo(d) { NK_DAY = (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today()) 
 function nkDayNav(day) {
   if (DEMO) return '';
   const t = today();
-  return `<div class="nk-daynav"><button type="button" onclick="nkGo(addDays('${day}',-1))">← 前の日</button><button type="button" onclick="nkGo(null)">今日</button><button type="button" onclick="nkGo(addDays('${day}',1))"${day >= t ? ' disabled' : ''}>次の日 →</button><input type="date" value="${day}" max="${t}" onchange="nkGo(this.value)" aria-label="日付"></div>${day === t ? '' : `<p class="note"><b>${esc(fmtDay(day))}の日誌を開いています。</b>活動記録などを直接入力して保存すると、日誌とサービス提供実績に反映されます。</p>`}`;
+  return `<div class="nk-daynav"><button type="button" onclick="nkGo(addDays('${day}',-1))">← 前の日</button><button type="button" onclick="nkGo(null)">今日</button><button type="button" onclick="nkGo(addDays('${day}',1))"${day >= t ? ' disabled' : ''}>次の日 →</button><input type="date" value="${day}" max="${t}" onchange="nkGo(this.value)" aria-label="日付"></div>`;
 }
 async function saveNikki() {
   const view = document.getElementById('view');
