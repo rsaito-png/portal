@@ -155,9 +155,10 @@ grant execute on function public.leo_jf_submit to anon, authenticated;
 --    書けるキー：jukyusha_no, city_no, kind, cap_monthly, contract_days, contract_end, mushouka → leo_children ／ guardian_name, soudan_office, soudan_person → leo_child_info
 --    note_add（任意）：leo_child_info.note（備考）の末尾に追記する。いまの備考は消さない（合計1000文字まで）。
 --    ない児童は新しく作る。反映前の値は before に残す。1回の送信につき1回だけ（pending のときだけ）。
+--    受給者証に「お子さんの生年月日」があれば、チェックに関係なく leo_children.birth_date にも入れる（2026-12-09 追加）。
 create or replace function public.leo_jf_apply(p_id bigint, p_vals jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare s leo_jf_subs; v jsonb := '{}'::jsonb; k text; b jsonb;
+declare s leo_jf_subs; v jsonb := '{}'::jsonb; k text; b jsonb; bs text; bd date;
   allowed text[] := array['jukyusha_no','city_no','kind','cap_monthly','contract_days','contract_end','guardian_name','soudan_office','soudan_person','mushouka','note_add'];
 begin
   if not public.can_manage() then raise exception '事務・管理者・児発管のみ'; end if;
@@ -198,6 +199,16 @@ begin
       soudan_person = case when v ? 'soudan_person' then excluded.soudan_person else leo_child_info.soudan_person end,
       note = case when v ? 'note_add' then concat_ws(E'\n', nullif(leo_child_info.note, ''), v ->> 'note_add') else leo_child_info.note end,
       updated_by = auth.uid(), updated_at = now();
+  end if;
+  -- 受給者証の「お子さんの生年月日」（leo_jf_subs.vals の child_birth）を、子どもの一覧の生年月日（leo_children.birth_date）にも入れる。
+  --    受給者証を正とする（すでに入っていて違えば、受給者証の日付にする）。2000-01-01〜今日の日付として読めないときは入れない（反映そのものは止めない）。
+  --    子どもの一覧に行がないときは作らない。ほかの列・反映前の値（before）は変えない。
+  bs := btrim(coalesce(s.vals ->> 'child_birth', ''));
+  if bs ~ '^\d{4}-\d{2}-\d{2}$' then
+    begin bd := bs::date; exception when others then bd := null; end;
+    if bd is not null and bd between date '2000-01-01' and current_date then
+      update leo_children set birth_date = bd where name = s.child and birth_date is distinct from bd;
+    end if;
   end if;
   update leo_jf_subs set status = 'applied', applied = v, before = b, reviewed_by = auth.uid(), reviewed_at = now() where id = p_id;
   return v;
