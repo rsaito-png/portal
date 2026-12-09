@@ -249,6 +249,7 @@ async function sgHubRender() {
     if (SG_HUB.view === 'time' || (typeof CAL !== 'undefined' && CAL && CAL.edit)) {
       const form = document.querySelector('#cf_day');
       if (form && form.scrollIntoView) form.scrollIntoView({ block: 'start' });
+      else { const det = document.getElementById('sg_detail'); if (det && det.scrollIntoView) det.scrollIntoView({ block: 'nearest' }); }
     }
   } catch (e) {
     const box = document.getElementById('sg_hub_body');

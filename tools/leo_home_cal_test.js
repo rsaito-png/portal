@@ -304,11 +304,47 @@ const bare = sgDayHtml('2026-10-27', evs, {}, { demo: false, today: '2026-10-26'
 assert.ok(bare.includes('終日'), '時刻のない予定は終日');
 assert.ok(bare.includes('未定'));
 assert.ok(!bare.includes('data-sg-now'), '今日以外に現在時刻の線は出さない');
-assert.ok(!day.includes('予定を追加') && !day.includes('sgEvOpen') && !day.includes('sgEditSlot'), '直す権限が無い日は今までどおり');
-
+assert.ok(!day.includes('予定を追加') && !day.includes('sgEvOpen') && !day.includes('sgEditSlot'), '直す権限が無い日は、追加・編集の入口を出さない');
 const editableEvs = evs.map((e, i) => ({ ...e, id: i + 1 }));
 const edit = sgDayHtml('2026-10-26', editableEvs, {}, { demo: true, today: '2026-10-26', canEdit: true });
 assert.ok(edit.includes('予定を追加') && edit.includes('sgEditNew(') && edit.includes('sgEvOpen(') && edit.includes('sgEditSlot('));
+// 2026-12-09 ゆか先生：直せない職員も、予定をタップすると読むだけの詳細を見られる（編集はできない）
+{
+  const ro = sgDayHtml('2026-10-26', editableEvs, {}, { demo: false, today: '2026-10-26' });
+  assert.ok(ro.includes('sgEvDetail('), '直せない人も予定をタップできる（読むだけの詳細）');
+  assert.ok(!ro.includes('sgEvOpen(') && !ro.includes('sgEditSlot(') && !ro.includes('予定を追加'), '直せない人には編集・追加の入口を出さない');
+  assert.ok(!edit.includes('sgEvDetail('), '直せる人は今までどおり編集を開く');
+  const dEvs = [
+    { id: 11, day: '2026-12-28', kind: '利用', child: '見本 太郎', start_time: '10:30', end_time: '14:30', note: '⚠ 保護者の備考：午後は早めに\nお願いします。' },
+    { id: 12, day: '2026-12-28', kind: '迎え', staff: '職員X', kids: ['見本 太郎'], start_time: '10:00', end_time: '10:30', kid_times: { '見本 太郎': '10:10' }, kid_places: { '見本 太郎': '〇〇小学校' } },
+    { id: 13, day: '2026-12-28', kind: '送り', staff: '職員Y', kids: ['見本 太郎', '見本 花子'], start_time: '14:30', end_time: '15:30', kid_places: { '見本 太郎': '自宅' } },
+    { id: 14, day: '2026-12-28', kind: '利用', child: '見本 花子', start_time: '11:00', end_time: '15:00' },
+  ];
+  const care = { '見本太郎': '助手席' };
+  vm.runInContext("SG_DETAIL = { day: '2026-12-28', id: 12 }", sandbox);
+  const d = sandbox.sgDetailHtml('2026-12-28', dEvs, care);
+  assert.ok(d.includes('予定の詳細') && d.includes('sgDetailClose()') && d.includes('>閉じる</button>'), '詳細には閉じるボタン');
+  assert.ok(d.includes('<b>見本 太郎</b>　10:30〜14:30'), '児童と利用の時刻');
+  assert.ok(d.includes('<span class="k">☆ 迎え</span> 職員X　10:10　〇〇小学校'), '迎えの担当・時刻・場所');
+  assert.ok(d.includes('<span class="k">★ 送り</span> 職員Y　14:30　自宅'), '送りの担当・時刻・場所');
+  assert.ok(d.includes('<span class="k">保護者の備考</span><span class="v">午後は早めに\nお願いします。</span>'), '保護者の備考（改行そのまま）');
+  assert.ok(d.includes('<span class="k">送迎の配慮</span><span class="v">助手席</span>'), '送迎の配慮');
+  assert.ok(!d.includes('予定を直す') && !d.includes('保存') && !d.includes('削除') && !d.includes('<input') && !d.includes('<select'), '読むだけ：直す入力欄や保存・削除は出さない');
+  vm.runInContext("SG_DETAIL = { day: '2026-12-28', id: 13 }", sandbox);
+  const d2 = sandbox.sgDetailHtml('2026-12-28', dEvs, care);
+  assert.ok(d2.includes('<b>見本 太郎</b>') && d2.includes('<b>見本 花子</b>'), '複数の児童が乗る送りは児童ごとに出す');
+  assert.ok(d2.includes('<span class="k">☆ 迎え</span><span class="miss">迎えなし</span>'), '迎えが無い児童は「迎えなし」（子どもごとと同じ）');
+  vm.runInContext("SG_DETAIL = { day: '2026-12-29', id: 12 }", sandbox);
+  assert.strictEqual(sandbox.sgDetailHtml('2026-12-28', dEvs, care), '', '別の日の詳細は出さない');
+  vm.runInContext("SG_DETAIL = null", sandbox);
+  const withDetail = sgDayHtml('2026-12-28', dEvs, care, { demo: false, detailHtml: d, detailId: 12 });
+  assert.ok(withDetail.indexOf('id="sg_detail"') < withDetail.indexOf('class="sg-top"'), '詳細はカレンダーの上');
+  assert.ok(/class="sg-ev[^"]*sg-detail-on[^"]*"/.test(withDetail), 'タップした予定に印');
+  const editorDetail = sgDayHtml('2026-12-28', dEvs, care, { demo: false, canEdit: true, detailHtml: d, detailId: 12 });
+  assert.ok(!/class="sg-(ev|chip)[^"]*sg-detail-on/.test(editorDetail), '直せる人の画面には読むだけの印を付けない');
+}
+
+
 assert.ok(edit.includes('min-height:44px'));
 const top = edit.slice(edit.indexOf('class="sg-top"'), edit.indexOf('</div>'));
 assert.ok(top.includes('予定を追加') && top.indexOf('予定を追加') > top.indexOf('自分の担当'), '追加ボタンは自分の担当の横（1行）');
@@ -564,10 +600,10 @@ assert.ok(leo.tiles.find(t => t[2] === 'gl:g4')[1].includes('参考・旧'));
     { id: 904, day: od, kind: 'その他', note: '外部', staff: '外部の人', start_time: '15:00' },
   ];
   const h = sgDayHtml(od, sonota, {}, { demo: false, today: '2026-10-27' });
-  assert.strictEqual((h.match(/<div class="sg-ev[^"]*" style="[^"]*" title="その他[^"]*"/g) || []).length, 3, '時刻のあるその他は時間軸のブロック');
-  assert.ok(/background:#d50000;color:#fff[^"]*" title="その他 10:00–11:00 研修 宮本 幸子"/.test(h), '担当が宮本でも赤');
-  assert.ok(/background:#d50000;color:#fff[^"]*" title="その他 13:00–14:00 見学者"/.test(h), '担当なしも赤');
-  assert.ok(/background:#d50000;color:#fff[^"]*" title="その他 15:00 外部 外部の人"/.test(h), '一覧外の担当も赤');
+  assert.strictEqual((h.match(/<div class="sg-ev[^"]*" style="[^"]*"(?: onclick="[^"]*")? title="その他[^"]*"/g) || []).length, 3, '時刻のあるその他は時間軸のブロック');
+  assert.ok(/background:#d50000;color:#fff[^"]*"(?: onclick="[^"]*")? title="その他 10:00–11:00 研修 宮本 幸子"/.test(h), '担当が宮本でも赤');
+  assert.ok(/background:#d50000;color:#fff[^"]*"(?: onclick="[^"]*")? title="その他 13:00–14:00 見学者"/.test(h), '担当なしも赤');
+  assert.ok(/background:#d50000;color:#fff[^"]*"(?: onclick="[^"]*")? title="その他 15:00 外部 外部の人"/.test(h), '一覧外の担当も赤');
   assert.ok(h.includes('<div class="k">その他 10:00<wbr>–11:00　宮本 幸子</div><div class="nm">研修</div>'), '担当名は上の行、本文は内容');
   assert.ok(!/background:#d81b60/.test(h), '宮本のピンクは使わない');
   const chip = h.match(/<span class="sg-chip[^"]*"[^>]*>その他 連先生 時刻なし<\/span>/);
@@ -661,6 +697,6 @@ delete sandbox.JP_HOLIDAYS;
   assert.strictEqual(r.ok, false, '氏名なしは対象外');
   assert.ok(html.includes("const LEO_DIRECT_STAFF = ['中村友香']"), '対象は1か所の定数');
   assert.ok(html.includes('onclick="location.hash=portalTopHash()"'), '事業所えらびへは portalTopHash');
-  assert.ok(html.includes("var BUILD = '20261208wmon'"), 'BUILD を上げる');
+  assert.ok(html.includes("var BUILD = '20261209rodet'"), 'BUILD を上げる');
 }
 console.log('leo_home_cal_test ok');

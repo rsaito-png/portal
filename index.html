@@ -321,7 +321,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_driver.js?v=20261111staff"></script>
 <script src="leo_meal.js?v=20261201unburden1"></script>
 <script src="assess_lib.js?v=20261030assess"></script>
-<script src="leo.js?v=20261208wmon"></script>
+<script src="leo.js?v=20261209rodet"></script>
 <script src="kin.js?v=20261208sign"></script>
 <script src="kin_ledger.js?v=20261112sat"></script>
 <script src="kin_visit.js?v=20261209later"></script>
@@ -349,8 +349,8 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="mgr.js?v=202610161458"></script>
 <script src="leo_yotei.js?v=20261124yotei"></script>
 <script src="leo_cal.js?v=20261126tomb"></script>
-<script src="leo_home_cal.js?v=20261208wmon"></script>
-<script src="leo_sougei_hub.js?v=20261113sougeihub"></script>
+<script src="leo_home_cal.js?v=20261209rodet"></script>
+<script src="leo_sougei_hub.js?v=20261209rodet"></script>
 <script src="leo_shift.js?v=20261125nashi"></script>
 <script src="leo_jippi.js?v=20261201unburden1"></script>
 <script src="leo_jogan.js?v=20261204steps1"></script>
@@ -389,7 +389,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261208wmon';
+  var BUILD = '20261209rodet';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -638,6 +638,7 @@ async function render() {
   const route = decodeURIComponent(location.hash.slice(1)).split('?')[0].split('/');
   const hubDay = route[0] === 'leo' && ((route[1] === 'day' && /^\d{4}-\d{2}-\d{2}$/.test(route[2] || '')) || route[1] === 'sougei' || route[1] === 'sougeiall' || route[1] === 'cal' || route[1] === 'kata');
   if (!hubDay && typeof sgClearEdit === 'function') sgClearEdit();
+  if (!hubDay && typeof sgClearDetail === 'function') sgClearDetail();   // 読むだけの詳細も、カレンダーを離れたら閉じる
   const [id, sub, sub2] = decodeURIComponent(location.hash.slice(1)).split('?')[0].split('/');
   if (id === 'seikyu' && sub === 'recv' && typeof renderSeikyuRecv === 'function') return renderSeikyuRecv();
   if (typeof seikyuClerkBlocked === 'function' && seikyuClerkBlocked(id, sub)) { $('view').innerHTML = '<p>この画面を開く権限がありません。</p><p><a href="#">トップへ</a></p>'; return; }

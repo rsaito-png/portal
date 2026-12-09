@@ -330,6 +330,19 @@ html.th-yamen body.portal .sgm td button.today .sg-tday{color:#1c140c;font-size:
 .sg-add{margin:0 0 8px}
 .sg-add button{display:block;width:100%;min-height:44px;padding:8px 12px;font-size:16px;font-weight:700;border:3px solid #1a120c;background:#fff4e4;color:#1c140c;border-radius:0;box-shadow:3px 3px 0 #1a120c}
 .sg-ev[onclick],.sg-chip[onclick]{cursor:pointer}
+.sg-detail{background:#fffaf3;border:3px solid #1a120c;box-shadow:3px 3px 0 #07060a;padding:8px 10px 10px;margin:0 0 10px;font-size:15px;line-height:1.5;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.sg-page .sg-detail-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.sg-detail-h b{font-size:15px}
+.sg-page .sg-detail-h button.sg-detail-close{flex:0 0 auto;min-height:44px;min-width:72px;padding:6px 14px;font-size:15px;font-weight:700;border:3px solid #1a120c;background:#fff4dc;color:#1c140c;box-shadow:2px 2px 0 #1a120c}
+.sg-detail p{margin:3px 0}
+.sg-detail .k{display:inline-block;min-width:5.4em;margin-right:6px;color:#777;font-size:12px;font-weight:800}
+.sg-detail-kid + .sg-detail-kid{border-top:1px dashed #eadfce;padding-top:6px;margin-top:6px}
+.sg-detail-who{font-size:16px;margin-bottom:4px}
+.sg-detail .miss{color:#b33;font-weight:800}
+.sg-detail-bikou{display:flex;flex-direction:column;gap:2px;background:#fff;border-radius:8px;padding:6px 8px;white-space:pre-wrap;margin-top:6px}
+.sg-detail-bikou .k{min-width:0}
+.sg-detail-bikou.warn{background:#fff4f2}
+.sg-ev.sg-detail-on,.sg-chip.sg-detail-on{outline:3px solid #1a120c;outline-offset:1px}
 .sg-ev{position:absolute;box-sizing:border-box;border-radius:0;padding:2px 4px;overflow:hidden;line-height:1.25;z-index:1;box-shadow:2px 2px 0 #1a120c;container:sgev / inline-size}
 .sg-ev .k{font-size:11px;font-weight:800}
 .sg-ev.drop .k,.sg-ev.drop .nm{text-decoration:underline;text-underline-offset:2px}
@@ -464,13 +477,17 @@ function sgDayHtml(day, evs, care, opt) {
     return `<span><i style="background:${p.hex}"></i>${sgEsc(s.show)}${p.mapped ? '' : ' <span class="other">その他</span>'}</span>`;
   }).join('') + (mineOn ? '' : `<span><i style="background:${SG_USE_HEX}"></i>利用児童</span>`) + (es.some(e => e.kind === 'その他') ? `<span><i style="background:${SG_OTHER_HEX}"></i>その他（研修・見学など）</span>` : '') + `<span>☆迎え　<u>★送り</u>（色は担当）</span>`;
   const canEdit = !!(opt && opt.canEdit);
-  const openAttr = id => (canEdit && id != null && id !== '') ? ` onclick="event.stopPropagation();sgEvOpen(${typeof id === 'number' ? id : "'" + String(id).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"})"` : '';
+  const detailId = (!canEdit && opt && opt.detailId != null && opt.detailId !== '') ? String(opt.detailId) : null;
+  // 直せる人は今までどおり編集（予定を直す）。直せない人は、同じ予定をタップすると読むだけの詳細を出す（2026-12-09 ゆか先生）
+  const idArg = id => (typeof id === 'number' ? id : "'" + String(id).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'");
+  const openAttr = id => (id == null || id === '') ? '' : (canEdit ? ` onclick="event.stopPropagation();sgEvOpen(${idArg(id)})"` : ` onclick="event.stopPropagation();sgEvDetail(${idArg(id)})"`);
   const chips = allDay.map(e => {
     const p = sgEventPaint(e, { demo });
     const style = p ? ` style="background:${p.hex};color:${p.ink}"` : '';
     const who = (e.kind === '迎え' || e.kind === '送り') && !e.staff ? ' 未定' : '';
     const text = `${sgKind(e)} ${sgLines(e).filter(Boolean).join('、')}${who}`;
-    return `<span class="sg-chip${p ? '' : ' neutral'}"${style}${openAttr(e.id)}>${sgEsc(text)}</span>`;
+    const on = detailId != null && e.id != null && e.id !== '' && String(e.id) === detailId ? ' sg-detail-on' : '';
+    return `<span class="sg-chip${p ? '' : ' neutral'}${on}"${style}${openAttr(e.id)}>${sgEsc(text)}</span>`;
   }).join('');
   const lines = [];
   for (let t = start; t <= end; t += 60) lines.push(`<span class="sg-line" style="top:${(t - start) / 60 * PX}px"></span>`);
@@ -483,7 +500,8 @@ function sgDayHtml(day, evs, care, opt) {
     const height = Math.max(36, (e.end - e.start) / 60 * PX - 2);
     const left = `calc((100% * ${e.col} / ${e.cols}) + 2px)`;
     const width = `calc((100% * ${e.span} / ${e.cols}) - 4px)`;
-    const cls = `sg-ev${p ? '' : ' neutral'}${ev.kind === '送り' ? ' drop' : ''}${ev.kind === '迎え' ? ' pick' : ''}`;
+    const on = detailId != null && ev.id != null && ev.id !== '' && String(ev.id) === detailId ? ' sg-detail-on' : '';
+    const cls = `sg-ev${p ? '' : ' neutral'}${ev.kind === '送り' ? ' drop' : ''}${ev.kind === '迎え' ? ' pick' : ''}${on}`;
     const style = `top:${top}px;height:${height}px;min-height:${height}px;left:${left};width:${width};${p ? `background:${p.hex};color:${p.ink}` : ''}`;
     const shown = ev.staff ? sgStaffShow(ev.staff, { demo }) : '';
     const who = shown ? sgEsc(shown) : (ev.kind === '迎え' || ev.kind === '送り' ? '<b class="ng">未定</b>' : '');
@@ -510,7 +528,8 @@ function sgDayHtml(day, evs, care, opt) {
   const addBtn = canEdit && embed ? `<p class="sg-add"><button type="button" onclick="sgEditNew('${day}')">＋ 予定を追加</button></p>` : '';
   const top = embed ? '' : `<div class="sg-top"><button type="button" onclick="sgShiftDay('${day}',-1)" aria-label="前の日">◀</button><b>${+mm}/${+dd}（${sgDow(day)}）</b><button type="button" onclick="sgShiftDay('${day}',1)" aria-label="次の日">▶</button><button type="button" onclick="sgOpenDay('${todayArg}')">今日</button><button type="button" onclick="sgOpenMonth('${day}')" aria-label="この日の月">月</button><button type="button" class="sg-mine${mineOn ? ' sg-on' : ''}" aria-pressed="${mineOn ? 'true' : 'false'}" onclick="sgToggleMine()">自分の担当</button>${addInTop}</div>`;
   const link = embed ? '' : `<p class="sg-link"><a href="#leo/cal" onclick="sgOpenCal('${day}')">この日を児童の利用・送迎予定で開く</a></p>`;
-  return `<div class="sg-page">${sgCss()}${top}
+  const detailHtml = typeof opt.detailHtml === 'string' ? opt.detailHtml : '';
+  return `<div class="sg-page">${sgCss()}${detailHtml}${top}
     ${addBtn}${mineNote}<div class="sg-leg">${legend}</div>
     <div class="sg-cal">${chips ? `<div class="sg-all"><div class="g">終日</div><div class="sg-chips">${chips}</div></div>` : ''}<div class="sg-time"><div class="sg-gut" style="height:${hpx}px">${labels.join('')}</div><div class="sg-scroll"><div class="sg-canvas" style="height:${hpx}px"${slot}>${lines.join('')}${blocks}${nowEl}</div></div></div></div>
     ${link}
@@ -599,8 +618,10 @@ async function sgDayBundle(day, opt) {
     form = calForm(row, [...new Set(names)].sort(), typeof leoPickerNames === 'function' ? leoPickerNames(staffPick) : staffPick);
   }
   const mine = opt.mine != null ? opt.mine : SG_MINE;
-  const html = sgDayHtml(day, evs, care, { me: me || '', mine, canEdit, embed: !!opt.embed });
-  return { form, html, evs, me, canEdit };
+  if (canEdit || (SG_DETAIL && SG_DETAIL.day !== day)) sgClearDetail();
+  const detailHtml = canEdit ? '' : sgDetailHtml(day, evs, care);
+  const html = sgDayHtml(day, evs, care, { me: me || '', mine, canEdit, embed: !!opt.embed, detailHtml, detailId: detailHtml ? SG_DETAIL.id : null });
+  return { form, html, evs, me, canEdit, detail: detailHtml };
 }
 async function renderSgDay(day) {
   SG_HOME_MONTH = sgYm(day);
@@ -610,6 +631,7 @@ async function renderSgDay(day) {
     const b = await sgDayBundle(day, { mine: SG_MINE, embed: false });
     $('view').innerHTML = back + b.form + b.html;
     if (b.form) { const box = document.querySelector('#cf_day'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' }); }
+    else if (b.detail) { const box = document.getElementById('sg_detail'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'start' }); }
     sgArmNow();
   } catch (e) { $('view').innerHTML = back + `<p>${sgEsc(e.message)}</p>`; }
 }
@@ -663,6 +685,90 @@ function sgCanEditCal(me) {
   try { key = String(me || '').normalize('NFKC'); } catch (err) { key = String(me || ''); }
   return key.replace(/[\s\u3000]/g, '') === '中村友香';
 }
+// 直せない職員が予定をタップしたときの「読むだけの詳細」（2026-12-09 ゆか先生）。
+// 中身は「子どもごと」の棒をタップしたときの詳細（leo_cal.js の calDetail）と同じ：児童、利用の時刻、☆迎え・★送りの担当・時刻・場所、保護者の備考、送迎の配慮。
+// 「予定を直す」の入力欄・保存・削除は出さない。
+let SG_DETAIL = null;   // { day, id }
+function sgKidOn(e, name) {
+  const want = sgNk(name);
+  return (e.kids || []).some(n => { const k = sgNk(n); return k === want || (k && want.endsWith(k)); });
+}
+function sgDetailNote(note) {
+  let s = String(note || '');
+  if (typeof leoAbsSplit === 'function') s = leoAbsSplit({ note: s }).memo;   // 「連絡日:」「区分:」の行は出さない
+  s = s.trim();
+  if (!s) return '';
+  const m = s.match(/^⚠\s*保護者の備考[:：]\s*([\s\S]*)$/);
+  if (m) return `<p class="sg-detail-bikou"><span class="k">保護者の備考</span><span class="v">${sgEsc(m[1])}</span></p>`;
+  return `<p class="sg-detail-bikou"><span class="k">メモ</span><span class="v">${sgEsc(s)}</span></p>`;
+}
+function sgDetailSide(lst, parent, kind, name) {
+  const mark = kind === '迎え' ? '☆ 迎え' : '★ 送り';
+  if (parent) return `<p><span class="k">${mark}</span>${kind === '迎え' ? '保護者が送ってくる（☆なし）' : '保護者が迎えに来る（★なし）'}</p>`;
+  if (!lst.length) return `<p><span class="k">${mark}</span><span class="miss">${kind}なし</span></p>`;
+  const multi = lst.length > 1;
+  return lst.map((x, i) => {
+    const tm = sgKid(x.kid_times, name) || x.start_time || '';
+    const pl = sgKid(x.kid_places, name) || (!x.kid_places && x.place ? x.place : '');
+    const who = x.staff ? sgEsc(x.staff) : '<b class="miss">担当なし</b>';
+    return `<p><span class="k">${mark}</span> ${who}　${sgEsc(tm)}${pl ? '　' + sgEsc(pl) : ''}${multi && i === 0 ? '　<span class="miss">複数</span>' : ''}</p>`;
+  }).join('');
+}
+function sgDetailKid(name, es, care, use) {
+  const of = k => es.filter(e => e.kind === k && sgKidOn(e, name));
+  const c = care && care[sgNk(name)];
+  const when = use ? `${sgEsc(use.start_time || '—')}〜${sgEsc(use.end_time || '—')}` : '';
+  const abs = use && use.kind === '休み' ? `　${sgEsc(use.title === '欠席（欠席時対応加算）' || use.title === 'キャンセル' ? use.title : '休み')}` : '';
+  return `<div class="sg-detail-kid"><div class="sg-detail-who"><b>${sgEsc(sgName(name))}</b>${when ? '　' + when : ''}${abs}</div>
+    ${sgDetailSide(of('迎え'), !!(use && use.parent_drop), '迎え', name)}
+    ${sgDetailSide(of('送り'), !!(use && use.parent_pick), '送り', name)}
+    ${use ? sgDetailNote(use.note) : ''}
+    ${c ? `<p class="sg-detail-bikou warn"><span class="k">送迎の配慮</span><span class="v">${sgEsc(c)}</span></p>` : ''}</div>`;
+}
+function sgDetailBody(ev, es, care) {
+  es = (es || []).filter(e => e.day === ev.day);
+  const useOf = name => es.find(e => e.kind === '利用' && sgNk(sgName(e.child)) === sgNk(sgName(name))) || es.find(e => e.kind === '休み' && sgNk(sgName(e.child)) === sgNk(sgName(name))) || null;
+  if (ev.kind === '利用' || ev.kind === '休み') return sgDetailKid(ev.child, es, care, ev);
+  if (ev.kind === '迎え' || ev.kind === '送り') {
+    const kids = (ev.kids && ev.kids.length) ? ev.kids : (ev.child ? [ev.child] : []);
+    if (!kids.length) {
+      const who = ev.staff ? sgEsc(ev.staff) : '<b class="miss">担当なし</b>';
+      return `<div class="sg-detail-kid"><p><span class="k">${ev.kind === '迎え' ? '☆ 迎え' : '★ 送り'}</span> ${who}　${sgEsc(ev.start_time || '')}${ev.end_time ? '〜' + sgEsc(ev.end_time) : ''}${ev.place ? '　' + sgEsc(ev.place) : ''}</p>${sgDetailNote(ev.note)}</div>`;
+    }
+    return kids.map(k => sgDetailKid(k, es, care, useOf(k))).join('');
+  }
+  // 勤務・不在・休所・その他
+  const when = ev.start_time ? `${sgEsc(ev.start_time)}${ev.end_time ? '〜' + sgEsc(ev.end_time) : ''}` : '';
+  const title = ev.title || '';
+  return `<div class="sg-detail-kid"><div class="sg-detail-who"><b>${sgEsc(ev.kind || '')}</b>${ev.staff ? '　' + sgEsc(ev.staff) : ''}${when ? '　' + when : ''}</div>
+    ${title ? `<p>${sgEsc(title)}</p>` : ''}${ev.place ? `<p><span class="k">場所</span>${sgEsc(ev.place)}</p>` : ''}${sgDetailNote(ev.note)}</div>`;
+}
+function sgDetailHtml(day, evs, care) {
+  if (!SG_DETAIL || SG_DETAIL.day !== day) return '';
+  const ev = (evs || []).find(e => e.id != null && e.id !== '' && String(e.id) === String(SG_DETAIL.id) && e.day === day);
+  if (!ev) return '';
+  return `<section class="sg-detail" id="sg_detail" aria-label="予定の詳細"><div class="sg-detail-h"><b>予定の詳細</b><button type="button" class="sg-detail-close" onclick="sgDetailClose()">閉じる</button></div>${sgDetailBody(ev, evs, care)}</section>`;
+}
+function sgClearDetail() { SG_DETAIL = null; }
+function sgRedrawDay(day) {
+  if (sgInHub() && typeof sgHubRender === 'function') return sgHubRender();
+  return renderSgDay(day);
+}
+function sgShownDay() {
+  const m = decodeURIComponent(location.hash || '').match(/leo\/(?:day|sougei)\/(\d{4}-\d{2}-\d{2})/);
+  return (m && m[1]) || (typeof sgHubDay === 'function' ? sgHubDay() : '');
+}
+window.sgEvDetail = id => {
+  const day = sgShownDay();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || id == null || id === '') return;
+  SG_DETAIL = { day, id };
+  return sgRedrawDay(day);
+};
+window.sgDetailClose = () => {
+  const day = (SG_DETAIL && SG_DETAIL.day) || sgShownDay();
+  sgClearDetail();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return sgRedrawDay(day);
+};
 let SG_EDIT = null;
 function sgClearEdit() {
   SG_EDIT = null;
