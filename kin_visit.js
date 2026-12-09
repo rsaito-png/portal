@@ -1213,11 +1213,11 @@ async function kvGasEnterLater() {
 async function kvGasLoadPending() {
   $('l-summary').textContent = '読み込み中… / Carregando…';
   try {
-    const rows = await sb('kin_visit?sign_status=eq.未署名&late_signed=eq.はい&select=id,visit_date,user_id,staff_name,service,start_time,end_time,content,note&order=visit_date,start_time&limit=500');
+    const rows = await sb('kin_visit?sign_status=eq.未署名&late_signed=eq.はい&select=id,visit_date,user_id,staff_name,service,start_time,end_time,content,note,sign_status,late_signed&order=visit_date,start_time&limit=1000');
     const nm = {};
     KW.users.forEach(u => { nm[u.id] = u.name; });
     KW.pending = (rows || []).map(v => Object.assign({}, v, { userName: nm[v.user_id] || '', start_time: String(v.start_time || '').slice(0, 5), end_time: String(v.end_time || '').slice(0, 5) }));
-  } catch (e) { KW.pending = []; $('l-summary').textContent = e.message; return; }
+  } catch (e) { KW.pending = []; $('l-summary').textContent = e.message; $('l-cards').innerHTML = ''; $('l-listHead').innerHTML = '<div class="gas-note warn">署名待ちを読み込めませんでした。「更新」を押してください<br><span class="gas-pt">Não foi possível carregar. Toque em Atualizar.</span></div>'; $('laterSubmitBtn').hidden = true; return; }
   const s = kvPendingSummary(KW.pending, kvToday());
   const block = (ja, pt, range, users) => {
     const chips = users.length ? users.map(u => `<button type="button" class="sum-chip" data-later-user="${esc(u.userName)}" data-later-week="${esc(u.weekStart)}">${esc(kvSurname(u.userName))} ${u.count}件</button>`).join('') : '<span class="gas-hint">なし / Nenhum</span>';

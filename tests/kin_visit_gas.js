@@ -130,6 +130,9 @@ assert.ok(toml.includes('kin-translate'));
 assert.ok(!/\[functions\.kin-translate\][^[]*verify_jwt\s*=\s*false/.test(toml));
 const fn = fs.readFileSync(path.join(root, 'supabase/functions/kin-translate/index.ts'), 'utf8');
 assert.ok(fn.includes('rpc/my_office') && fn.includes('rpc/can_manage') && fn.includes('XAI_API_KEY') && fn.includes('grok-4-fast-non-reasoning'));
-assert.ok(fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes('kin_visit.js?v=20261117tr'));
+assert.ok(fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes('kin_visit.js?v=20261209later'));
+// 署名待ち取得は、絞り込みに使う列（sign_status・late_signed）も取ってくること（欠けると全件が「署名待ちなし」になる）
+const pendSel = src.match(/kin_visit\?sign_status=eq\.未署名&late_signed=eq\.はい&select=([^&']+)/);
+assert.ok(pendSel && pendSel[1].split(',').includes('sign_status') && pendSel[1].split(',').includes('late_signed'));
 
 console.log('kin_visit gas ok');
