@@ -69,10 +69,14 @@ $$;
 
 -- カレンダーで便の時刻・場所を直したとき、児童ごとの時刻・場所を同じ内容にする。
 -- 1人の便は、その子の時刻を便の時刻にする（迎えは開始、送りは終了）。複数人は、古い便の時刻と同じだった子を新しい時刻にし、それ以外は差分だけずらす。
+-- 2026-12-10：複数人の便で、次の2つを足した（それ以外は今までどおり）。
+--   1. kids にいるのに kid_times が空の子は、型表（leo_sched_kata_all）の時刻を入れる。送りは送り終了（無ければ送り時間）、迎えは迎え開始。
+--      その曜日の行を先に見て、無ければほかの曜日の行で値があるもの。型表に行がまったく無い子は空のまま。
+--   2. 児童ごとの時刻が、その子の型表の時刻と同じなら、便の時刻が変わっても引きずらず、そのまま残す。
 create or replace function public.leo_events_align_kids() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
-  kids text[]; kid text; n int; delta int; oldt text; newt text; t text; place text;
+  kids text[]; kid text; n int; delta int; oldt text; newt text; t text; place text; kt text; dow text;
   times jsonb := coalesce(NEW.kid_times, '{}'::jsonb);
   places jsonb := coalesce(NEW.kid_places, '{}'::jsonb);
 begin
@@ -93,9 +97,26 @@ begin
     if nullif(btrim(NEW.place), '') is not null then places := jsonb_build_object(kid, btrim(NEW.place)); end if;
   else
     delta := public.leo_hm_min(NEW.start_time) - public.leo_hm_min(OLD.start_time);
+    dow := (array['日','月','火','水','木','金','土'])[extract(dow from NEW.day)::int + 1];
     foreach kid in array kids loop
       oldt := nullif(btrim(times->>kid), '');
-      if NEW.kind = '迎え' and oldt is not null and oldt is not distinct from nullif(btrim(OLD.start_time), '') then
+      -- その子の型表の時刻（その曜日の行を先に、無ければほかの曜日の行）。型表に行が無ければ null。
+      select nullif(btrim(case when NEW.kind = '送り'
+                 then coalesce(nullif(btrim(k->>'送り終了'), ''), nullif(btrim(k->>'送り時間'), ''))
+                 else k->>'迎え開始' end), '')
+        into kt
+        from public.leo_sched_kata_all() k
+       where public.leo_norm(k->>'児童名') = public.leo_norm(kid)
+         and nullif(btrim(case when NEW.kind = '送り'
+                 then coalesce(nullif(btrim(k->>'送り終了'), ''), nullif(btrim(k->>'送り時間'), ''))
+                 else k->>'迎え開始' end), '') is not null
+       order by (left(btrim(k->>'曜日'), 1) = dow) desc, left(btrim(k->>'曜日'), 1)
+       limit 1;
+      if oldt is null then
+        newt := kt;
+      elsif kt is not null and oldt is not distinct from kt then
+        newt := oldt;
+      elsif NEW.kind = '迎え' and oldt is not null and oldt is not distinct from nullif(btrim(OLD.start_time), '') then
         newt := nullif(btrim(NEW.start_time), '');
       elsif NEW.kind = '送り' and oldt is not null and (oldt is not distinct from nullif(btrim(OLD.end_time), '') or oldt is not distinct from nullif(btrim(OLD.start_time), '')) then
         newt := coalesce(nullif(btrim(NEW.end_time), ''), nullif(btrim(NEW.start_time), ''));

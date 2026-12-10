@@ -104,6 +104,17 @@ assert.ok(/when p_day < public\.leo_sync_start\(\) then/.test(sync), '開始日�
 assert.ok(sync.includes('NEW.day is null or NEW.day < public.leo_sync_start()'), '開始日より前の便は児童ごとの時刻を揃えない');
 assert.ok(sync.includes('p_day < greatest((timezone(\'Asia/Tokyo\', now()))::date, public.leo_sync_start())'), '作り直しの下限は今日と開始日の遅い方');
 assert.ok(sync.includes('greatest(coalesce(p_from, (timezone(\'Asia/Tokyo\', now()))::date), (timezone(\'Asia/Tokyo\', now()))::date, public.leo_sync_start())'), '再作成の開始も同じ下限');
+{
+  // 2026-12-10：複数人の便で、kid_times が空の子は型表から入れ、型表と同じ時刻の子は便の時刻に引きずらない
+  const a = sync.indexOf('create or replace function public.leo_events_align_kids()');
+  const align = sync.slice(a, sync.indexOf('end $$;', a));
+  assert.ok(align.includes('public.leo_sched_kata_all()'), '児童ごとの時刻の穴は型表（予定と同じ読み口）から埋める');
+  assert.ok(align.includes("coalesce(nullif(btrim(k->>'送り終了'), ''), nullif(btrim(k->>'送り時間'), ''))") && align.includes("k->>'迎え開始'"), '送りは送り終了、迎えは迎え開始');
+  assert.ok(align.includes("(left(btrim(k->>'曜日'), 1) = dow) desc"), 'その曜日の行を先に、無ければほかの曜日の行');
+  assert.ok(align.includes('if oldt is null then') && align.includes('elsif kt is not null and oldt is not distinct from kt then'), '空は型表で埋め、型表と同じ時刻は引きずらない');
+  assert.ok(align.indexOf('elsif kt is not null and oldt is not distinct from kt') < align.indexOf("elsif NEW.kind = '迎え' and oldt is not null"), '引きずる規則より前に型表と同じかを見る');
+  assert.ok(align.includes('security definer set search_path = public') && !/create policy|\bgrant\b/i.test(align), '権限は変えない');
+}
 assert.ok(!sync.includes("date '2026-11-05'"), '11/05 を個別に直す案内は置かない');
 assert.ok(fnBody(sql).includes('greatest((timezone(\'Asia/Tokyo\', now()))::date, public.leo_sync_start())'), '日誌を開いても開始日より前は予定を作り直さない');
 assert.ok(fnBody(sql).includes("when nk_kind = '欠席' then null"), '欠席の日誌は開始終了を空にし、予定の再生成でも戻さない');
