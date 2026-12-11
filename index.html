@@ -30,8 +30,6 @@ button{background:var(--main);color:#fff;border:0}
 .grid.leo3.who-r4,.grid.leo3.leo6.who-r4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:519px){.grid.leo3.who-r4,.grid.leo3.leo6.who-r4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:519px){.grid.leo3.who-r5,.grid.leo3.leo6.who-r5{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.grid.leo3.who-r6,.grid.leo3.leo6.who-r6{grid-template-columns:repeat(6,minmax(0,1fr))}
-@media (max-width:759px){.grid.leo3.who-r6,.grid.leo3.leo6.who-r6{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .tile{background:#fff;border-radius:12px;padding:22px 10px;text-align:center;text-decoration:none;color:#222;box-shadow:0 1px 3px #0002;font-size:18px}
 .office{border-left:6px solid var(--c);text-align:left;padding:18px 14px}
 .office small{display:inline;margin-left:6px}
@@ -318,7 +316,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <div id="home" hidden><p id="hi"></p><div id="view"></div>
 <p id="help"></p></div>
 </main>
-<script src="config.js?v=20261211row6"></script>
+<script src="config.js?v=20261211row6b"></script>
 <script src="gl.js?v=202610201000"></script>
 <script src="leo_name.js?v=20261028"></script>
 <script src="leo_left.js?v=202610211700"></script>
@@ -395,7 +393,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261211row6';
+  var BUILD = '20261211row6b';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -562,12 +560,12 @@ function leoHomeBody(o) {
     if (typeof whoVisible === 'function' && !whoVisible(title)) return '';
     const tiles = (names || []).flatMap(n => vis.filter(t => t[1] === n));
     if (!tiles.length) return '';
-    // 中村友香担当は1行6個。2行目も6列の枠でボタンの大きさを1行目とそろえる（ゆか先生指定 2026-12-11）。権限で欠けた分は各行の中で詰める
+    // 中村友香担当は1行6個。毎日やると同じ並び（同じ枠・同じボタンの大きさ）（ゆか先生指定 2026-12-11）。権限で欠けた分は各行の中で詰める
     if (title === '中村友香担当' && (names || []).length > 6) {
       const rowOf = ns => (ns || []).flatMap(n => vis.filter(t => t[1] === n));
       const r1 = rowOf(names.slice(0, 6)), r2 = rowOf(names.slice(6));
-      const grid = (row, n) => row.length ? `<div class="${leoGrid} who-r${n}">${row.map(tileBig).join('')}</div>` : '';
-      return `<h3 class="nx">${title}</h3><div class="who-rows">${grid(r1, 6)}${grid(r2, 6)}</div>`;
+      const grid = row => row.length ? `<div class="${leoGrid}">${row.map(tileBig).join('')}</div>` : '';
+      return `<h3 class="nx">${title}</h3><div class="who-rows">${grid(r1)}${grid(r2)}</div>`;
     }
     return `<h3 class="nx">${title}</h3><div class="${leoGrid}">${tiles.map(tileBig).join('')}</div>`;
   }).join('');
