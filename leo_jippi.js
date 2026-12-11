@@ -48,7 +48,7 @@ function jiDaysHtml(days, lunch, snack) {
   const table = ds.length ? `<table style="border-collapse:collapse;margin:6px 0;font-size:14px"><tr><th style="text-align:left">日付</th>${showLunch ? '<th>お昼</th>' : ''}${showSnack ? '<th>おやつ</th>' : ''}</tr>
     ${ds.map(d => `<tr style="border-top:1px solid #eee"><td style="padding:2px 10px 2px 0">${wd(d.day)}</td>${showLunch ? cell(d.lunch) : ''}${showSnack ? cell(d.snack) : ''}</tr>`).join('')}
     <tr style="border-top:2px solid #ccc;font-weight:bold"><td>日別の計</td>${showLunch ? cell(sl) : ''}${showSnack ? cell(ss) : ''}</tr></table>` : '<p class="note">日別のデータがありません（今日の日誌に食事・おやつがまだありません）。</p>';
-  return `<details class="ji-days"${warn.length ? ' data-warn="1"' : ''}><summary style="cursor:pointer;color:#e8833a">日別の明細を見る（${ds.length}日）${warn.length ? ' <b style="color:#b00">⚠ ずれあり</b>' : ''}</summary>
+  return `<details class="ji-days" ontoggle="var c=this.closest('[data-jxc]');if(c)JI_DAYSOPEN[c.dataset.jxc]=this.open"${warn.length ? ' data-warn="1"' : ''}><summary style="cursor:pointer;color:#e8833a">日別の明細を見る（${ds.length}日）${warn.length ? ' <b style="color:#b00">⚠ ずれあり</b>' : ''}</summary>
     ${warn.map(w => `<p style="color:#b00;margin:4px 0">⚠ ${w}。保護者ページには明細が出ません。</p>`).join('')}${table}</details>`;
 }
 async function jiDaysFor(ym) {
@@ -157,6 +157,8 @@ window.jiUseCalc = async i => {
 let JI_REQ = null;       // この月のいちばん新しい依頼
 let JI_POLL = null;      // 状態を見に行くタイマー（画面を離れたら止まる）
 let JI_OPEN = {};        // 詳細を開いている児童
+let JI_READY = {};       // 児童名 → コピーできなかった文面（「もう一度押すとコピー」で、押した瞬間に同期でコピーする）
+let JI_DAYSOPEN = {};    // 日別の明細を開いている児童（描き直しても開いたまま）
 let JI_STAGE = '';       // 'screen'＝結果票と利用料を入れている最中
 const JI_STALE_MS = 30 * 60 * 1000;
 const jiHm = t => t ? new Date(t).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' }) : '';
@@ -260,6 +262,33 @@ const JX_CSS = `
 #view .jx button.b3{background:#fff!important;color:#55605a!important;border:1.5px solid #b9c2bc!important;box-shadow:none!important;padding:10px 12px;font-size:16px;font-weight:600}
 #view .jx button.jx-help{margin-left:auto;width:auto;min-height:0;padding:4px 12px;font-size:14px;border-radius:999px;background:var(--g)!important;color:#fff!important;border:1.5px solid var(--g);font-weight:700}
 #view .jx button:disabled{opacity:.55}
+/* 詳細欄（見本 jippi_detail_mock に合わせる）：ボタン1つ・送信済み・日別の明細・利用料を手で直す */
+#view .jx .jx-det2{margin:2px 0 4px;display:flex;flex-direction:column;gap:12px;text-align:left;white-space:normal}
+#view .jx .jx-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px}
+#view .jx button.dbtn{background:var(--g)!important;color:#fff!important;border:0!important;border-radius:10px!important;font-weight:700;padding:12px 18px;font-size:19px;margin:0;width:auto;min-height:0;white-space:nowrap}
+#view .jx .jx-chk{color:var(--g);font-weight:700;font-size:16px;text-decoration:underline;white-space:nowrap}
+#view .jx .jx-sent{display:inline-flex;align-items:center;gap:10px;font-size:18px;font-weight:600;white-space:nowrap;width:max-content}
+#view .jx .jx-sent input{width:1.3em;height:1.3em;margin:0}
+#view .jx .jx-det2 details.ji-days summary{font-size:16px}
+#view .jx .jx-manual{font-size:14px;color:#8b948e;display:flex;align-items:center;gap:8px;white-space:nowrap}
+#view .jx .jx-det2 .jx-manual input{width:5.5em;font-size:14px;padding:3px 6px;border:1px solid #d6dbd7;border-radius:6px;color:#8b948e;background:#fafaf8;margin:0;min-height:0;text-align:right}
+#view .jx .jx-det2 textarea.jx-ready{width:100%;max-width:560px;font-size:14px;line-height:1.5;padding:8px;border:1px solid #d6dbd7;border-radius:8px;background:#fff;margin:0;white-space:pre;resize:vertical}
+#view .jx table.jx-t tr.jx-detrow td{padding:12px 18px 14px 48px}
+#view .jx table.jx-t tr.jx-tr.open td{background:#f4f1e6}
+#view .jx .jx-card.open{padding-bottom:12px}
+#view .jx .jx-card .jx-det2{margin-top:10px;border-top:1px solid #eeeae0;padding-top:10px}
+#view .jx .jx-card button.dbtn{width:100%;font-size:17px;padding:13px 10px}
+#view .jx .jx-card .jx-act{flex-direction:column;align-items:stretch;gap:8px}
+#view .jx .jx-card .jx-chk{text-align:center}
+#view .jx .jx-row2 .jx-step.wide{flex:2}
+@media (min-width:900px){
+ #view .jx button.dbtn{font-size:24px;padding:14px 24px}
+ #view .jx .jx-chk{font-size:21px}
+ #view .jx .jx-sent{font-size:23px}
+ #view .jx .jx-det2 details.ji-days summary{font-size:21px}
+ #view .jx .jx-manual, #view .jx .jx-det2 .jx-manual input{font-size:18px}
+}
+@media (max-width:600px){ #view .jx .jx-row2 .jx-step.wide{flex:none} }
 #view .jx .jx-sub{font-size:13px;color:var(--sub);margin:0}
 #view .jx .jx-helpbox{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:14px;color:#4d5a52}
 #view .jx .jx-helpbox p{margin:4px 0}
@@ -343,20 +372,18 @@ const JX_CSS = `
 }`;
 function jxCss() { if ($('jx_css')) return; const s = document.createElement('style'); s.id = 'jx_css'; s.textContent = JX_CSS; document.head.appendChild(s); }
 const jiFood = r => { const a = []; if (Number(r.lunch)) a.push('お昼 ' + jiYen(r.lunch)); if (Number(r.snack)) a.push('おやつ ' + jiYen(r.snack)); return a.length ? a.join('・') : '―'; };
-// 詳細（名前を押すと開く）：利用料の手入力・計算の根拠・調整・支払・リンク・文面のコピー・送信済み・日別の明細
+// 詳細（名前を押すと開く）：ボタン1つ（リンクを作る／作り直す＋文面をコピー）・送信済み・日別の明細・利用料を手で直す
 function jiDetailHtml(r, i, days) {
-  const calc = jiCalcHtml(r, i), d = jiDaysHtml(days, r.lunch, r.snack), adj = Number(r.adjust_yen || 0);
-  return `<div class="jx-det">
-    ${r.guardian ? `<p><small>保護者：${esc(r.guardian)}</small></p>` : ''}
-    <p class="jx-g"><label>利用料 <input id="jb${i}" inputmode="numeric" autocomplete="off" value="${Number(r.burden) || 0}" style="width:6em" onchange="jiBurden(${i})">円</label>${r.burden_manual ? '<small>（手で入れた額）</small>' : ''}
-      <span>お昼 ${jiYen(r.lunch)}</span><span>おやつ ${jiYen(r.snack)}</span>${adj ? `<span>調整 ${jiYen(adj)}${r.adjust_note ? `（${esc(r.adjust_note)}）` : ''}</span>` : ''}<span>合計 <b>${jiYen(jiAmt(r))}</b></span><span>${jiPayHtml(r).replace('<br>', ' ')}</span></p>
-    ${calc ? `<p>${calc}</p>` : ''}
-    <p class="jx-g"><label>支払いリンク <input id="jl${i}" value="${esc(r.pay_link || '')}" placeholder="https://…" style="width:14em" onchange="jiLink(${i})"></label>
-      <button onclick="jiMake(${i})" ${jiAmt(r) > 0 ? '' : 'disabled title="0円はリンクを作りません"'}>${jiStale(r) ? 'この人のリンクを作り直す' : 'この人のリンクを作る'}</button>
-      ${jiLinkOk(r) ? `<small><a href="${esc(r.pay_link)}" target="_blank" rel="noopener">開いて確認</a>（${jiYen(r.pay_link_amount)}）</small>` : ''}</p>
-    <p class="jx-g"><button onclick="jiCopy(${i})" ${jiLinkOk(r) ? '' : (jiStale(r) ? 'disabled title="金額が変わっています。リンクを作り直してからコピーします"' : 'disabled title="支払いリンクを作ってからコピーします"')}>文面をコピー</button>
-      <label><input type="checkbox" ${r.sent ? 'checked' : ''} onchange="jiSent(${i},this.checked)"> 送信済み${r.sent && r.sent_at ? `（${esc(r.sent_at.slice(5, 10))}）` : ''}</label></p>
-    ${d}</div>`;
+  let d = jiDaysHtml(days, r.lunch, r.snack);
+  if (d && JI_DAYSOPEN[r.child]) d = d.replace('<details class="ji-days"', '<details class="ji-days" open');
+  const ok = jiLinkOk(r), ready = JI_READY[r.child], zero = !(jiAmt(r) > 0);
+  const label = ready ? 'もう一度押すとコピー' : ok ? '文面をコピー' : jiStale(r) ? 'リンクを作り直して文面をコピー' : 'リンクを作って文面をコピー';
+  return `<div class="jx-det jx-det2">
+    <div class="jx-act"><button class="dbtn" onclick="jiLinkCopy(${i})"${!ok && zero && !ready ? ' disabled title="0円はリンクを作りません"' : ''}>${label}</button>${ok ? `<a class="jx-chk" href="${esc(r.pay_link)}" target="_blank" rel="noopener">リンクを開いて確認 ↗</a>` : ''}</div>
+    ${ready ? `<textarea class="jx-ready" readonly rows="9" onclick="this.select()">${esc(ready.text)}</textarea>` : ''}
+    <label class="jx-sent"><input type="checkbox" ${r.sent ? 'checked' : ''} onchange="jiSent(${i},this.checked)"> 送信済み${r.sent && r.sent_at ? `（${esc(r.sent_at.slice(5, 10))}）` : ''}</label>
+    ${d}
+    <label class="jx-manual">利用料を手で直す <input id="jb${i}" inputmode="numeric" autocomplete="off" value="${Number(r.burden) || 0}" onchange="jiBurden(${i})"> 円</label></div>`;
 }
 function jiPendingDetail(n, c) {
   return `<div class="jx-det"><p><small>${c.state === 'ok' ? `計算した利用料 ${jiYen(c.amount)}（${esc(c.source)}）` : esc(String(c.note || '利用料を計算できません').replace(/^⚠\s*/, ''))}</small></p>
@@ -386,7 +413,7 @@ function jiPanelHtml(m) {
   if ((s.manual || []).length) L.push(`<p><span class="k">手で入れた額のまま</span>${s.manual.map(nm).join('・')}<small>（計算と違います。詳細で確かめてください）</small></p>`);
   if (s.err) L.push(`<p style="color:#9a3412">${esc(s.err)}</p>`);
   return `<div class="jx-panel"><p class="t">✓ 反映が終わりました　<span>${m}月分・${jiHm(q.finished_at || q.screen_claimed_at || q.created_at)}</span></p>${L.join('')}
-    <p class="jx-sub" style="margin-top:6px">次は 2「支払いリンクを作る」を押してください。</p></div>`;
+    <p class="jx-sub" style="margin-top:6px">次は 2「全員の支払いリンクを作る」を押してください。</p></div>`;
 }
 LEO_VIEWS.jippi = async function () {
   if (!canManage()) return '<p>この画面は児発管・管理者・事務の方だけが使えます。</p>';
@@ -403,13 +430,13 @@ LEO_VIEWS.jippi = async function () {
   const pend = jiNewList();
   const help = `<div class="jx-helpbox" id="jxhelp" hidden>
     <p><b>1 上限額管理結果を反映</b>：上限管理botが rsaito@ に届いたこの月の上限管理のメール（他の事業所の一覧表・結果票）を読み、ポータルに入れます。レオが管理する子は、金額がそろえば結果票を作ります。そのあと、全員の利用料を入れます（無償化は0円／上限管理はレオの管理後の額・届いた結果票のレオの負担額／管理なしは総費用額の1割と上限の小さいほう）。手で直した利用料は変えません。メールの送信や保護者への連絡はしません。数分かかります。</p>
-    <p><b>2 支払いリンクを作る</b>：今の合計で Square の支払いリンクを作ります。金額が同じリンクは作り直しません。0円の人は作りません。</p>
+    <p><b>2 全員の支払いリンクを作る</b>：今の合計で Square の支払いリンクを作ります。金額が同じリンクは作り直しません。0円の人は作りません。</p>
     <p><b>3 入金を取り込む</b>：Square の完了した支払いを、一意に分かるときだけ支払済みにします。</p>
     <p>名前を押すと詳細が出ます。利用料は詳細で手で直せます（手で入れた額はボタンでも日誌でも上書きしません）。文面をコピーして、公式LINEで保護者に送ってください。ポータルからは送りません。お昼代は今日の日誌で食事が「あり」の日が1回300円、おやつ代はその日に入れた金額です。調整はお昼・おやつ・利用料とは別に差し引きます。</p></div>`;
   const steps = `<div class="jx-steps">
     <div class="jx-row1"><div class="jx-lab"><span class="jx-n">1</span>${busy ? '反映中' : '利用料を入れる'}</div><button class="b1" onclick="jiReflect()"${dis}>${busy ? '反映中…' : '上限額管理結果を反映'}</button></div>
     <div class="jx-row2">
-      <div class="jx-step"><div class="jx-lab"><span class="jx-n">2</span></div><button class="b2" onclick="jiMake()"${dis || (has ? '' : ' disabled')}>支払いリンクを作る</button></div>
+      <div class="jx-step wide"><div class="jx-lab"><span class="jx-n">2</span></div><button class="b2" onclick="jiMake()"${dis || (has ? '' : ' disabled')}>全員の支払いリンクを作る</button></div>
       <div class="jx-step"><div class="jx-lab"><span class="jx-n">3</span></div><button class="b3" onclick="jiSyncPays()"${dis || (has ? '' : ' disabled')}>入金を取り込む</button></div>
     </div></div>`;
   let list = '';
@@ -461,6 +488,61 @@ async function jiSent(i, on) { const ok = await jiPatch(i, { sent: on, sent_at: 
 async function jiCopy(i) {
   try { await navigator.clipboard.writeText(jiText(JI_ROWS[i])); jiSay(`${JI_ROWS[i].child} さんの文面をコピーしました。公式LINEに貼って送ってください。`); }
   catch (e) { jiSay('コピーできませんでした。'); }
+}
+// 押した瞬間に（待たずに）コピーする。execCommand は古い方法だが、押した直後なら多くのブラウザで動く
+function jiCopySync(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+  document.body.appendChild(ta);
+  const sel = document.getSelection(), saved = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  if (saved && sel) { sel.removeAllRanges(); sel.addRange(saved); }
+  return ok;
+}
+async function jiCopyAsync(text) { try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; } }
+// 詳細のボタン1つ：リンクがなければ作る／古ければ作り直す（「この人のリンクを作る」と同じ jippi-checkout）→ そのリンクを入れた文面（jiText）をコピー
+// リンク作成を待ったあとだとコピーを断るブラウザがあるので、その場合は文面を出して「もう一度押すとコピー」にする
+async function jiLinkCopy(i) {
+  const r0 = JI_ROWS[i]; if (!r0) return;
+  const child = r0.child, name = String(child).replace(/\s/g, '');
+  const done = `${name} さんの文面をコピーしました。公式LINEに貼って送ってください。`;
+  const ready = JI_READY[child];
+  if (ready) {
+    if (jiCopySync(ready.text) || await jiCopyAsync(ready.text)) { delete JI_READY[child]; JI_MSG = done; }
+    else JI_MSG = 'コピーできませんでした。下の文面を選んでコピーしてください。';
+    renderLeoView('jippi'); return;
+  }
+  if (jiLinkOk(r0)) {
+    const text = jiText(r0);
+    if (jiCopySync(text) || await jiCopyAsync(text)) { JI_MSG = done; }
+    else { JI_READY[child] = { text }; JI_MSG = 'コピーできませんでした。もう一度押すとコピーします。'; }
+    renderLeoView('jippi'); return;
+  }
+  if (JI_BUSY) return;
+  if (!(jiAmt(r0) > 0)) { jiSay('0円はリンクを作りません。'); return; }
+  const redo = jiStale(r0);
+  JI_BUSY = true;
+  jiSay(redo ? '支払いリンクを作り直しています…' : '支払いリンクを作っています…');
+  let err = '';
+  try {
+    if (DEMO) { r0.pay_link = 'https://square.link/u/demo'; r0.pay_link_amount = jiAmt(r0); }
+    else {
+      const res = await jiFn({ ym: JI_MONTH, child });
+      const rows = await sb(`leo_jippi?ym=eq.${JI_MONTH}&order=child`);
+      JI_ROWS = rows;
+      const r1 = JI_ROWS.find(x => x.child === child);
+      if (!r1 || !jiLinkOk(r1)) { const x = ((res && res.results) || []).find(y => y.child === child); err = (x && x.error) || jiSummary(res || {}); }
+    }
+  } catch (e) { err = e.message || '支払いリンクを作れませんでした'; }
+  JI_BUSY = false;
+  const r = JI_ROWS.find(x => x.child === child);
+  if (err || !r || !jiLinkOk(r)) { JI_MSG = `支払いリンクを${redo ? '作り直せ' : '作れ'}ませんでした${err ? '：' + err : ''}。文面はコピーしていません。`; renderLeoView('jippi'); return; }
+  const text = jiText(r);
+  if (await jiCopyAsync(text)) { delete JI_READY[child]; JI_MSG = `支払いリンクを${redo ? '作り直し' : '作り'}ました。` + done; }
+  else { JI_READY[child] = { text }; JI_MSG = `支払いリンクを${redo ? '作り直し' : '作り'}ました。コピーができませんでした。「もう一度押すとコピー」を押してください。`; }
+  renderLeoView('jippi');
 }
 async function jiCall(name, body, retried) {
   if (DEMO) throw new Error('見本モードでは呼び出しません');
