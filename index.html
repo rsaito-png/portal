@@ -316,7 +316,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <div id="home" hidden><p id="hi"></p><div id="view"></div>
 <p id="help"></p></div>
 </main>
-<script src="config.js?v=20261211nojisseki"></script>
+<script src="config.js?v=20261211jippibtn"></script>
 <script src="gl.js?v=202610201000"></script>
 <script src="leo_name.js?v=20261028"></script>
 <script src="leo_left.js?v=202610211700"></script>
@@ -393,7 +393,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261211nojisseki';
+  var BUILD = '20261211jippibtn';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -560,12 +560,12 @@ function leoHomeBody(o) {
     if (typeof whoVisible === 'function' && !whoVisible(title)) return '';
     const tiles = (names || []).flatMap(n => vis.filter(t => t[1] === n));
     if (!tiles.length) return '';
-    // 中村友香担当は1行目5個・2行目3個（ゆか先生指定 2026-12-02）。権限で欠けた分は各行の中で詰める
+    // 中村友香担当は1行目5個・2行目も5列の枠でボタンの大きさを1行目とそろえる（ゆか先生指定 2026-12-11）。権限で欠けた分は各行の中で詰める
     if (title === '中村友香担当' && (names || []).length > 5) {
       const rowOf = ns => (ns || []).flatMap(n => vis.filter(t => t[1] === n));
       const r1 = rowOf(names.slice(0, 5)), r2 = rowOf(names.slice(5));
       const grid = (row, n) => row.length ? `<div class="${leoGrid} who-r${n}">${row.map(tileBig).join('')}</div>` : '';
-      return `<h3 class="nx">${title}</h3><div class="who-rows">${grid(r1, 5)}${grid(r2, Math.min(Math.max(r2.length, 3), 4))}</div>`;
+      return `<h3 class="nx">${title}</h3><div class="who-rows">${grid(r1, 5)}${grid(r2, 5)}</div>`;
     }
     return `<h3 class="nx">${title}</h3><div class="${leoGrid}">${tiles.map(tileBig).join('')}</div>`;
   }).join('');
