@@ -119,6 +119,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(st.posts.length === 1 && st.posts[0].child === 'テスト 太郎' && st.posts[0].checked_on === todayJ && st.posts[0].checked_by === '山田 職員' && st.posts[0].note.includes('保護者'), '職員：反映のあとに、原本確認の記録を1件追加する（今日・職員名・メモ）');
   ok(await p.$eval('#jf_msg', e => e.textContent.includes('反映しました。受給者証の原本の確認も記録しました。')), '職員：「反映しました。受給者証の原本の確認も記録しました。」と出る');
   await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.screenshot({ path: OUT + 'review_2_done.png' }); await p.close();
+  // ===== 無償化：保護者が「はい」で今と違うときは、最初からチェックが入り、そのまま反映される =====
+  for (const [mv, exp, lab] of [['yes', true, 'はい'], ['no', false, 'いいえ（今も「いいえ」で同じ）'], ['unknown', false, '分からない']]) {
+    st.subs = [{ ...subOf(30), vals: { ...VALS, mushouka: mv } }]; st.applies.length = 0; st.dialogs.length = 0;
+    p = await mkPage(1280, 1000); await p.goto(BASE + 'index.html#leo/jukyusha', { waitUntil: 'networkidle0' }); await p.waitForSelector('.jf-card');
+    await p.evaluate(() => [...document.querySelectorAll('button')].find(x => x.textContent.includes('確認する')).click()); await p.waitForSelector('.jf-f');
+    ok(await p.$eval('[data-jfc="mushouka"]', e => e.checked) === exp, `職員：無償化「${lab}」のときの最初のチェック＝${exp ? 'あり' : 'なし'}`);
+    if (mv === 'yes') {
+      await p.evaluate(() => [...document.querySelectorAll('button')].find(x => x.textContent.includes('確認して反映')).click()); await sleep(1200);
+      ok(st.applies.length === 1 && st.applies[0].p_vals.mushouka === 'true', '職員：無償化「はい」はそのまま反映される（leo_jf_apply に mushouka=true を送る）');
+    }
+    await p.close();
+  }
   // チェックなし → 記録しない
   st.subs = [subOf(22)]; st.posts.length = 0; st.applies.length = 0; st.dialogs.length = 0;
   p = await mkPage(1280, 1000); await p.goto(BASE + 'index.html#leo/jukyusha', { waitUntil: 'networkidle0' }); await p.waitForSelector('.jf-card');

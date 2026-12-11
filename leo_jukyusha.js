@@ -117,7 +117,7 @@ async function jfReview() {
   const noteTxt = jfNoteText(v, s.created_at);
   const rows = JF_ROWS.concat(noteTxt ? [JF_NOTE] : []).map(([k, col, label]) => {
     const inVal = k === 'note_add' ? noteTxt : k === 'cap_monthly' ? (v.cap_monthly ?? '') : k === 'mushouka' ? (db.mushouka == null ? '' : String(db.mushouka)) : (v[k] ?? ''), c = cur[col], dis = done ? 'disabled' : '';
-    const diff = k !== 'note_add' && inVal !== '' && String(c ?? '') !== String(inVal), on = !done && diff && k !== 'mushouka';
+    const diff = k !== 'note_add' && inVal !== '' && String(c ?? '') !== String(inVal), on = !done && diff && (k !== 'mushouka' || inVal === 'true');   // 無償化は、保護者が「はい」と答えて今の値と違うときだけ最初からチェック（「いいえ」で今が「はい」のときは職員が決める）
     const inp = k === 'note_add' ? `<textarea data-jf="${col}" rows="4" ${dis} style="width:100%;box-sizing:border-box;font-size:14px">${esc(inVal)}</textarea><small>保護者が書いた「支給量等」「その他」から作った文です。直せます。チェックを入れると、いまの備考の下に付け足します（いまの備考は消えません）。</small>`
       : k === 'contract_days' ? `<input type="text" data-jf="${col}" value="${esc(inVal)}" ${dis} inputmode="numeric">${v.amount_text ? `<div class="jf-cur"><small>日数以外に書かれていること（保護者の入力）：${esc(v.amount_text)}</small></div>` : ''}`
       : k === 'mushouka' ? `<select data-jf="${col}" ${dis}><option value=""></option><option value="true" ${inVal === 'true' ? 'selected' : ''}>はい（無償化の対象）</option><option value="false" ${inVal === 'false' ? 'selected' : ''}>いいえ</option></select>${v.mushouka === 'unknown' ? '<div class="jf-cur"><small>保護者の答え：分からない</small></div>' : ''}`
