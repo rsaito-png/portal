@@ -355,10 +355,10 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_sougei_hub.js?v=20261209rodet"></script>
 <script src="leo_shift.js?v=20261125nashi"></script>
 <script src="jippi_burden_lib.js?v=20261211a"></script>
-<script src="leo_jippi.js?v=20261211a"></script>
+<script src="leo_jippi.js?v=20261211intake1"></script>
 <script src="leo_jogan.js?v=20261204steps1"></script>
 <script src="jogan_uke_lib.js?v=20261204steps1"></script>
-<script src="leo_jogan_uke.js?v=20261204steps1"></script>
+<script src="leo_jogan_uke.js?v=20261211intake1"></script>
 <script src="leo_jg_kanri.js?v=20261204steps1"></script>
 <script src="seikyu_send.js?v=20261204ando2"></script>
 <script src="leo_jogan_send.js?v=20261204steps1"></script>
@@ -393,7 +393,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261211row6b';
+  var BUILD = '20261211intake1';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -971,7 +971,7 @@ attachPwToggle('npw');
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
 $('npw').addEventListener('keydown', e => { if (e.key === 'Enter') setPassword(); });
 show();
-</script><script src="pc-scale.js?v=20261128eye"></script>
+</script><script src="pc-scale.js?v=20261211intake1"></script>
 <script src="to-top.js?v=20261105top"></script>
 <script src="leo_back.js?v=20261208uplan"></script>
 </body></html>

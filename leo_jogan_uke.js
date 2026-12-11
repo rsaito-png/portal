@@ -256,6 +256,35 @@
       renderLeoView('jogan_uke');
     } catch (e) { alert(e.message); }
   };
+  // 実費画面「上限額管理結果を反映」から使う（leo_jippi.js）。その月のレオが管理する子のうち、他の事業所の金額がそろった子の結果票を、
+  // 「確定して結果票を作る」と同じ計算・同じ保存（leo_jg_save_result）で作る。最新の版と同じ内容なら作らない。見本（テスト事業所）は対象外。
+  // 戻り値：{ made:[{child,version,kind}], same:[child], skip:[{child,reason}] }。保護者確認が「相違あり」の子は作らずに skip に入れる
+  window.jguAutoResults = async function (ym) {
+    const keep = S.ym, out = { made: [], same: [], skip: [] };
+    const sameLines = (a, b) => Array.isArray(a) && a.length === b.length && b.every((l, i) => String(a[i].office_id) === String(l.office_id) && Number(a[i].total) === Number(l.total) && Number(a[i].after) === Number(l.after));
+    S.ym = ym;
+    try {
+      await load();
+      for (const gr of resultGroups()) {
+        if (gr.test) continue;
+        const { ci, others, problems } = groupCalc(gr), key = 'r|' + gr.child, ask = S.leoAsk[key] || [];
+        if (ask.length === 1 && ask[0] === 'この月のレオの日誌・実績がありません') continue;   // この月にレオを使っていない
+        ask.forEach(a => problems.push('レオの金額 要確認（' + a + '）'));
+        const v = S.leoAuto[key] != null ? Number(S.leoAuto[key]) : null;
+        if ((v == null || Number.isNaN(v)) && !problems.length) problems.push('レオの総費用額が出せません');
+        if (confOf(gr.child).st === 'diff') problems.push('保護者確認が「相違あり」（直し待ち）');
+        if (problems.length) { out.skip.push({ child: gr.child, reason: problems.join('／') }); continue; }
+        const c = JGU.calc({ cap: ci.cap, mushouka: ci.mushouka, leo: { total: v }, others });
+        const last = latestResult(gr.child, false);
+        if (last && !last.provisional && Number(last.result_kind) === Number(c.kind) && sameLines(last.lines, c.lines)) { out.same.push(gr.child); continue; }
+        const sheet = { ym, city_no: ci.city, jukyusha_no: ci.jno, guardian: ci.guardian, child: gr.child, cap: c.cap, kind: c.kind,
+          lines: c.lines, sumTotal: c.sumTotal, sumBurden: c.sumBurden, sumAfter: c.sumAfter, made_on: today() };
+        const ver = await rpcSb('leo_jg_save_result', { p_ym: ym, p_child: gr.child, p_kind: c.kind, p_cap: c.cap, p_leo_total: v, p_leo_source: 'auto', p_lines: c.lines, p_sheet: sheet, p_is_test: false });
+        out.made.push({ child: gr.child, version: ver, kind: c.kind });
+      }
+    } finally { S.ym = keep; }
+    return out;
+  };
   window.jguSheet = function (id) { const r = D.results.find(x => x.id === id); if (r) JGU.openSheet({ ...r.sheet, version: r.version }); };
   window.jguCmpRes = function (child, test) {
     const vs = D.results.filter(r => r.child === child && r.is_test === test), a = vs[vs.length - 2], b = vs[vs.length - 1];
