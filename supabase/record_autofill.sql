@@ -1,11 +1,13 @@
 -- 金斗雲・茶夢の「土曜の記録埋め」を Bot から SQL に置き換える（2026-12-12 会長承認）。
 -- 決まり（不正請求と見られないための厳守事項）
---   1. 利用の根拠がある枠だけ。金斗雲は kin_visit に行がある枠、茶夢は日誌で「出席」の行がある日だけ。行は新しく作らない。
+--   1. 利用の根拠がある枠だけ。茶夢は日誌で「出席」の行がある日だけ（行は新しく作らない）。
+--      金斗雲は、行がある枠に加え、予定（kin_supply／追加の kin_plan_day）があるのに行がない枠にも新しい行を作る（2026-12-12 会長決定。金斗雲監督と同じ）。
+--      ただし kin_plan_day の「休み」と kin_autofill_hold の期間は作らない。
 --   2. 写すのは支援内容の文だけ（金斗雲 content／茶夢 support_note）。署名・署名日時・サ責確認・職員確認・特記・報告①〜⑤・時刻・送迎・食事は写さない。
 --   3. 空欄だけを埋める。手で書かれた記録は上書きしない。署名済み・職員確認済みの記録には触らない。
 --   4. 埋めた記録は本文の先頭に【自動補完…要確認】の印、autofill_at／autofill_src の列にも記録する。写し元は手書きの記録だけ（自動補完の写しの写しはしない）。
 --   5. 2回動いても二重にならない（空欄でなくなった記録は対象外。依頼は source_key で1人1件）。
---   6. 埋められない分（写し元がない・署名済みで空欄）と、予定があるのに記録の行がない枠は、担当者別依頼（staff_todo）にまとめる。山川美恵子さんには依頼しない。
+--   6. 埋められない分（写し元がない・署名済みで空欄）は、担当者別依頼（staff_todo）にまとめる。山川美恵子さんには依頼しない。
 -- 試しモード（p_apply=false、既定）は何も書かず、何をどこへ埋めるかの一覧を返す。
 
 alter table public.kin_visit add column if not exists autofill_at timestamptz;
@@ -17,6 +19,57 @@ alter table public.chamu_service_records add column if not exists autofill_src t
 comment on column public.kin_visit.autofill_at is '記録埋め（record_autofill）が前回記録を写した日時。職員が確認・修正したら本文の印を外す。';
 comment on column public.chamu_journal_line.autofill_at is '記録埋め（record_autofill）が前回記録を写した日時。';
 comment on column public.chamu_service_records.autofill_at is '記録埋め（record_autofill）が前回記録を写した日時。';
+
+-- 自動で記録を作らない期間（入院・休みなど、予定はあるが訪問していない期間）。会長・事務が入れる。
+create table if not exists public.kin_autofill_hold (
+  id bigserial primary key,
+  user_id bigint not null references public.kin_user(id) on delete cascade,
+  from_date date not null,
+  to_date date not null,
+  reason text,
+  created_at timestamptz not null default now(),
+  check (to_date >= from_date)
+);
+alter table public.kin_autofill_hold enable row level security;
+revoke all on public.kin_autofill_hold from anon, public;
+comment on table public.kin_autofill_hold is '金斗雲の記録埋め（record_autofill）が、予定だけの枠に記録を作らない期間。';
+
+-- 二重防止：職員が同じ枠に新しい記録を保存したら、自動で作った未確認の行へその内容を入れ、新しい行は作らない。
+-- 自動で作った行がすでに署名済み・確認済みなら触らず、職員の行をそのまま入れる。
+create or replace function public.kin_visit_absorb_autofill() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare a record;
+begin
+  if new.autofill_at is not null then return new; end if;  -- 記録埋め自身が作る行
+  select v.id into a from public.kin_visit v
+  where v.user_id = new.user_id and v.visit_date = new.visit_date
+    and abs(extract(epoch from v.start_time - new.start_time)) <= 3600
+    and v.autofill_at is not null and v.content like '【自動補完%'
+    and v.sign_status is distinct from '署名済み' and v.signed_at is null
+    and v.signature_url is null and v.signature_png is null
+    and not coalesce(v.staff_confirmed, false) and not coalesce(v.sab_confirmed, false)
+  order by abs(extract(epoch from v.start_time - new.start_time)) limit 1
+  for update;
+  if a.id is null then return new; end if;
+  update public.kin_visit v set
+    staff_name = new.staff_name, service = new.service, start_time = new.start_time, end_time = new.end_time,
+    content = new.content, note = new.note,
+    report1 = new.report1, report2 = new.report2, report3 = new.report3, report4 = new.report4, report5 = new.report5,
+    instruction_id = coalesce(new.instruction_id, v.instruction_id),
+    sign_status = new.sign_status, signed_at = new.signed_at, signer_kind = new.signer_kind,
+    signature_url = new.signature_url, signature_png = new.signature_png, pdf_url = new.pdf_url,
+    staff_confirmed = new.staff_confirmed, sab_confirmed = new.sab_confirmed,
+    addition = new.addition, sign_reason = new.sign_reason, late_signed = coalesce(new.late_signed, v.late_signed),
+    recorded_at = new.recorded_at, staff_confirmed_at = new.staff_confirmed_at,
+    source_file = new.source_file, source_row = new.source_row,
+    updated_by = new.updated_by, updated_at = coalesce(new.updated_at, now()),
+    autofill_at = null
+  where v.id = a.id;
+  return null;
+end $$;
+drop trigger if exists kin_visit_absorb_autofill on public.kin_visit;
+create trigger kin_visit_absorb_autofill before insert on public.kin_visit
+  for each row execute function public.kin_visit_absorb_autofill();
 
 create or replace function public.record_autofill_staff_uid(p_name text) returns uuid
 language sql stable security definer set search_path = public as $$
@@ -36,10 +89,12 @@ declare
   s record;
   stamp text := to_char((now() at time zone 'Asia/Tokyo')::date, 'YYYY-MM-DD');
   mark text;
-  n_fill int := 0; n_todo int := 0; n_todo_staff int := 0;
+  n_fill int := 0; n_new int := 0; n_todo int := 0; n_todo_staff int := 0;
   who uuid;
 begin
   if p_office not in ('金斗雲', '茶夢') then raise exception 'office は 金斗雲 か 茶夢'; end if;
+  -- 同時に2回動いても二重に作らない
+  if p_apply then perform pg_advisory_xact_lock(hashtext('record_autofill:' || p_office)); end if;
   if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 62 then raise exception '期間が正しくありません（62日以内）'; end if;
 
   if p_office = '金斗雲' then
@@ -73,29 +128,57 @@ begin
       n_fill := n_fill + 1;
     end loop;
 
-    -- (b) 予定（週の予定 kin_supply・追加の予定 kin_plan_day）があるのに記録の行がない枠。行は作らず依頼に回す。
+    -- (b) 予定（週の予定 kin_supply・追加の予定 kin_plan_day）があるのに記録の行がない枠。
+    --     2026-12-12 会長決定：金斗雲監督のルーチンと同じく、新しい記録の行を作って前回記録の本文を写す。
+    --     写し元がなければ作らず依頼に回す。同じ人・同じ日・近い時刻（±60分）に記録があれば作らない。
+    --     作らない期間（入院など）は kin_autofill_hold に入れる。
     for r in
       with d as (select generate_series(p_from, p_to, interval '1 day')::date d),
       slots as (
-        select sp.user_id, sp.service, d.d, sp.start_time from public.kin_supply sp join d on extract(dow from d.d) = sp.weekday
-        where sp.weekday is not null and sp.start_time is not null
+        select sp.user_id, sp.service, d.d, sp.start_time, sp.end_time from public.kin_supply sp join d on extract(dow from d.d) = sp.weekday
+        where sp.weekday is not null and sp.start_time is not null and sp.end_time is not null
           and (sp.plan_from is null or d.d >= sp.plan_from) and (sp.plan_to is null or d.d <= sp.plan_to)
           and not exists (select 1 from public.kin_plan_day x where x.user_id = sp.user_id and x.service = sp.service and x.plan_date = d.d and x.kind = '休み')
         union
-        select x.user_id, x.service, x.plan_date, x.start_time from public.kin_plan_day x
-        where x.kind = '追加' and x.start_time is not null and x.plan_date between p_from and p_to
+        select x.user_id, x.service, x.plan_date, x.start_time, x.end_time from public.kin_plan_day x
+        where x.kind = '追加' and x.start_time is not null and x.end_time is not null and x.plan_date between p_from and p_to
       )
-      select sl.*, (select v.staff_name from public.kin_visit v where v.user_id = sl.user_id
-                      and extract(dow from v.visit_date) = extract(dow from sl.d)
-                      and abs(extract(epoch from v.start_time - sl.start_time)) <= 3600 and v.staff_name is not null
-                    order by v.visit_date desc limit 1) staff
+      select sl.*
       from slots sl join public.kin_user u on u.id = sl.user_id
       where (u.contract_start is null or sl.d >= u.contract_start)
         and not exists (select 1 from public.kin_visit v where v.user_id = sl.user_id and v.visit_date = sl.d
                           and abs(extract(epoch from v.start_time - sl.start_time)) <= 3600)
       order by sl.d, sl.start_time
     loop
-      todo := todo || jsonb_build_object('kind', 'no-row', 'user_id', r.user_id, 'date', r.d, 'time', left(r.start_time::text, 5), 'staff', r.staff);
+      if exists (select 1 from public.kin_autofill_hold h where h.user_id = r.user_id and r.d between h.from_date and h.to_date) then
+        continue;
+      end if;
+      select v.id, v.visit_date, v.content, v.staff_name into s from public.kin_visit v
+      where v.user_id = r.user_id and v.visit_date < r.d
+        and extract(dow from v.visit_date) = extract(dow from r.d)
+        and abs(extract(epoch from v.start_time - r.start_time)) <= 3600
+        and coalesce(btrim(v.content), '') <> '' and v.autofill_at is null and v.content not like '【自動補完%'
+      order by v.visit_date desc, v.start_time desc limit 1;
+      if s.id is null or coalesce(btrim(s.staff_name), '') = '' then
+        todo := todo || jsonb_build_object('kind', 'no-source', 'user_id', r.user_id, 'date', r.d, 'time', left(r.start_time::text, 5),
+                  'staff', (select v.staff_name from public.kin_visit v where v.user_id = r.user_id
+                              and extract(dow from v.visit_date) = extract(dow from r.d)
+                              and abs(extract(epoch from v.start_time - r.start_time)) <= 3600 and v.staff_name is not null
+                            order by v.visit_date desc limit 1));
+        continue;
+      end if;
+      items := items || jsonb_build_object('table', 'kin_visit', 'action', 'insert', 'user_id', r.user_id, 'date', r.d, 'time', left(r.start_time::text, 5), 'src_id', s.id, 'src_date', s.visit_date);
+      if p_apply then
+        mark := '【自動補完：前回記録（' || to_char(s.visit_date, 'FMMM/FMDD') || '）の写し・要確認 ' || stamp || '】' || chr(10);
+        insert into public.kin_visit (visit_date, user_id, staff_name, service, start_time, end_time, content,
+                                      sign_status, late_signed, staff_confirmed, sab_confirmed, autofill_at, autofill_src)
+        select r.d, r.user_id, s.staff_name, r.service, r.start_time, r.end_time, left(mark || s.content, 1000),
+               '未署名', 'はい', false, false, now(), 'kin_visit:' || s.id
+        where not exists (select 1 from public.kin_visit v where v.user_id = r.user_id and v.visit_date = r.d
+                            and abs(extract(epoch from v.start_time - r.start_time)) <= 3600);
+      end if;
+      n_fill := n_fill + 1;
+      n_new := n_new + 1;
     end loop;
 
   else
@@ -170,7 +253,7 @@ begin
   end if;
 
   return jsonb_build_object('office', p_office, 'from', p_from, 'to', p_to, 'apply', p_apply,
-    'filled', n_fill, 'todo_items', n_todo, 'todo_staff', n_todo_staff, 'fill', items, 'todo', todo);
+    'filled', n_fill, 'created', n_new, 'todo_items', n_todo, 'todo_staff', n_todo_staff, 'fill', items, 'todo', todo);
 end $$;
 
 revoke all on function public.record_autofill(text, date, date, boolean) from public, anon, authenticated;
