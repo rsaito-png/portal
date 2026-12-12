@@ -5,6 +5,18 @@ create schema if not exists gap_private;
 revoke all on schema gap_private from public;
 revoke all on schema gap_private from anon, authenticated;
 
+
+-- 署名を特定の職員が取る利用者（会長指示 2026-12-12）。行は SQL で入れる（利用者の名前はリポジトリに書かない）。
+-- via は 'wednesday'（その職員への水曜の署名連絡で取る）など、取り方の区別。
+create table if not exists gap_private.sign_assign (
+  user_id bigint primary key,
+  assignee uuid not null,
+  via text not null default 'wednesday',
+  note text,
+  created_at timestamptz not null default now()
+);
+revoke all on gap_private.sign_assign from public, anon, authenticated;
+
 -- 名前の空白を取って比べる
 create or replace function gap_private.nm(t text) returns text language sql immutable as $$ select replace(replace(coalesce(t,''),' ',''),'　','') $$;
 
@@ -42,8 +54,11 @@ leo_left as (select name from public.leo_child_info where left_on is not null an
 -- 会長本人の分は、どの事業所でも記入者の名前で判定する（茶夢は業務日誌の記入者）
 select x.office, x.kind, x.sub, x.label, x.rec_id, x.user_ref, x.user_name, x.item_date, x.staff_name,
        (x.is_chair or exists (select 1 from chair c where gap_private.nm(x.staff_name) <> '' and (gap_private.nm(x.staff_name) = c.fn or gap_private.nm(x.staff_name) = c.nn))) as is_chair,
-       x.ambiguous, x.link,
-       (select today from d) - x.item_date as age_days, to_char(x.item_date, 'YYYY-MM') as bill_ym
+       case when sa.user_id is not null then false else x.ambiguous end as ambiguous, x.link,
+       (select today from d) - x.item_date as age_days, to_char(x.item_date, 'YYYY-MM') as bill_ym,
+       (sa.user_id is not null) as assigned_sign,
+       (select coalesce(nullif(p.nikki_name, ''), p.full_name) from public.staff_profiles p where p.user_id = sa.assignee) as assigned_to,
+       sa.via as assigned_via
 from (
   -- 金斗雲 未署名（自動補完の行は「要確認」に回す）
   select '金斗雲'::text office, 'unsigned'::text kind, 'sign'::text sub, '訪問記録の利用者署名がない'::text label,
@@ -93,7 +108,8 @@ from (
   union all
   select 'レオ', 'empty', 'jisseki', '実績の状況が空欄', j.day || ':' || j.child, j.child, j.child, j.day, null, false, false, '#leo/jisseki'
   from public.leo_jisseki j, d where j.day between d.today - 30 and d.today and coalesce(btrim(j.status), '') = ''
-) x;
+) x
+left join gap_private.sign_assign sa on x.office = '金斗雲' and x.kind = 'unsigned' and sa.user_id::text = x.user_ref;
 revoke all on gap_private.items from public, anon, authenticated;
 
 -- 締めの帯：毎月10日が前月分の請求締め。今日が10日以前なら前月分が対象、11日以降なら今月分が対象（締めは翌月10日）
@@ -108,11 +124,13 @@ from d;
 revoke all on gap_private.deadline from public, anon, authenticated;
 
 -- 画面用（会長と can_manage() だけ行が見える）
+drop view if exists public.v_gap_summary;
+drop view if exists public.v_gap_items;
 create or replace view public.v_gap_items as
 select i.* from gap_private.items i where public.can_manage() or public.is_chair();
 
 create or replace view public.v_gap_summary as
-select i.office, i.kind, i.sub, i.label, i.staff_name, i.is_chair, i.ambiguous,
+select i.office, i.kind, i.sub, i.label, i.staff_name, i.is_chair, i.ambiguous, i.assigned_sign, i.assigned_to, i.assigned_via,
        count(*)::int as n,
        min(i.item_date) as oldest, max(i.item_date) as newest,
        count(*) filter (where i.age_days > 5)::int as n_over5,
@@ -123,7 +141,7 @@ select i.office, i.kind, i.sub, i.label, i.staff_name, i.is_chair, i.ambiguous,
        dl.today, dl.target_ym, dl.prev_ym, dl.next_deadline, (dl.next_deadline - dl.today)::int as days_left
 from gap_private.items i cross join gap_private.deadline dl
 where public.can_manage() or public.is_chair()
-group by i.office, i.kind, i.sub, i.label, i.staff_name, i.is_chair, i.ambiguous, dl.today, dl.target_ym, dl.prev_ym, dl.next_deadline;
+group by i.office, i.kind, i.sub, i.label, i.staff_name, i.is_chair, i.ambiguous, i.assigned_sign, i.assigned_to, i.assigned_via, dl.today, dl.target_ym, dl.prev_ym, dl.next_deadline;
 
 revoke all on public.v_gap_items, public.v_gap_summary from public, anon;
 grant select on public.v_gap_items, public.v_gap_summary to authenticated;

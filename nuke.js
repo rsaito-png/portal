@@ -50,7 +50,7 @@ function nkCss() {
     '.nk .nk-rw summary::-webkit-details-marker{display:none}.nk .nk-rw summary::after{content:"▸";color:var(--nk-g);font-weight:700;justify-self:end}.nk .nk-rw[open] summary::after{content:"▾"}',
     '.nk .nk-rw .sub{display:block;font-size:13px;color:var(--nk-sub)}.nk .nk-rw .age{font-size:13.5px;color:var(--nk-sub)}.nk .nk-rw .age b{color:var(--nk-red)}',
     '.nk .nk-tag{display:inline-block;border-radius:99px;padding:1px 10px;font-size:12.5px;font-weight:700;color:#fff;background:var(--nk-red);white-space:nowrap}',
-    '.nk .nk-tag.e{background:var(--nk-amber)}.nk .nk-tag.a{background:var(--nk-auto)}.nk .nk-tag.p{background:var(--nk-night)}.nk .nk-tag.w{background:#8a958e}.nk .nk-tag.q{background:#a0522d}',
+    '.nk .nk-tag.e{background:var(--nk-amber)}.nk .nk-tag.a{background:var(--nk-auto)}.nk .nk-tag.p{background:var(--nk-night)}.nk .nk-tag.w{background:#8a958e}.nk .nk-tag.q{background:#a0522d}.nk .nk-tag.s{background:#2f6f8f}',
     '.nk .nk-list{padding:4px 20px 12px 30px;background:#fbfaf6}.nk .nk-li{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px dashed #eee6d4;font-size:15px}',
     '.nk .nk-li:last-child{border-bottom:0}.nk .nk-li span{flex:1}.nk .nk-li a{background:var(--nk-g);color:#fff;border-radius:10px;padding:4px 12px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}',
     '.nk .nk-none{padding:10px 30px 14px;color:var(--nk-sub);font-size:15px}',
@@ -77,14 +77,20 @@ function nkOffice(name, color, items) {
   let html = '';
   // 未署名：職員ごと。利用者1人の全職員分が未署名は「取り方を確認」で別にまとめる。会長の分は依頼にしない
   const uns = rows.filter(r => r.kind === 'unsigned');
-  nkGroup(uns.filter(r => !r.ambiguous && !r.is_chair), r => r.staff_name || '').forEach(([s, rs]) => {
+  nkGroup(uns.filter(r => !r.ambiguous && !r.is_chair && !r.assigned_sign), r => r.staff_name || '').forEach(([s, rs]) => {
     const o5 = rs.filter(r => r.age_days > 5).length;
     html += nkRow('未署名', '', nkWho(s) + '　' + rs.length + '件', nkRange(rs), '5日より前 <b>' + o5 + '件</b>（依頼の対象）', rs);
   });
-  nkGroup(uns.filter(r => r.ambiguous), r => r.user_ref || '').forEach(([, rs]) => {
+  nkGroup(uns.filter(r => r.assigned_sign), r => r.user_ref || '').forEach(([, rs]) => {
+    const who = rs[0].assigned_to ? String(rs[0].assigned_to).replace(/[\s　]/g, '').replace(/(シズカ|さん)$/, '') : '担当';
+    const via = rs[0].assigned_via === 'wednesday' ? '水曜の連絡で' : '';
+    const o5 = rs.filter(r => r.age_days > 5).length;
+    html += nkRow('署名担当', 's', esc(rs[0].user_name || '') + 'さんの署名（' + esc(who) + 'さんが' + via + '取る）　' + rs.length + '件', '土曜の職員への依頼には入れません' + (via ? '。' + esc(who) + 'さんへの水曜の署名連絡で扱います' : ''), '5日より前 ' + o5 + '件　' + nkRange(rs), rs);
+  });
+    nkGroup(uns.filter(r => r.ambiguous && !r.assigned_sign), r => r.user_ref || '').forEach(([, rs]) => {
     html += nkRow('取り方を確認', 'q', esc(rs[0].user_name || '') + ' さんの記録　' + rs.length + '件', 'この方だけ全職員分が未署名です。職員の抜けとは限らないので、依頼は出しません', nkRange(rs), rs);
   });
-  const ch = uns.filter(r => r.is_chair && !r.ambiguous);
+  const ch = uns.filter(r => r.is_chair && !r.ambiguous && !r.assigned_sign);
   if (ch.length) html += nkRow('会長分', 'w', '会長の分　' + ch.length + '件', '依頼は出しません', nkRange(ch), ch);
   nkGroup(rows.filter(r => r.kind === 'empty'), r => (r.is_chair ? '会長' : r.staff_name || '') + '|' + r.label).forEach(([k, rs]) => {
     const s = rs[0].is_chair ? '会長の分' : rs[0].staff_name ? nkWho(rs[0].staff_name) : rs[0].label;

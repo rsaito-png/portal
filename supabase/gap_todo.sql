@@ -3,6 +3,7 @@
 -- 決まり：会長本人の分は依頼にしない／未署名は直近5日を除く／自動補完の行は除く／
 --   利用者1人について全職員分が未署名（gap_private.items.ambiguous）は依頼にせず画面に印だけ／
 --   同じ職員・同じ種類で開いている依頼があれば重ねない（日付違いも含む）／期限は2週間後／
+--   署名を特定の職員が取る利用者（gap_private.sign_assign）は依頼にしない／
 --   宮本さんには依頼しない、金斗雲の依頼を山川さんには出さない（会長指示）。
 create or replace function public.gap_register_todos(p_apply boolean default false)
 returns table(office text, kind text, staff_name text, assignee uuid, n int, oldest date, newest date, source_key text, action text)
@@ -17,6 +18,7 @@ begin
       from gap_private.items i
       where i.office in ('金斗雲', '茶夢') and i.kind in ('unsigned', 'empty')
         and not i.is_chair and not i.ambiguous
+        and not coalesce(i.assigned_sign, false) -- 署名を特定の職員が水曜の連絡で取る利用者は、土曜の依頼にしない
         and coalesce(gap_private.nm(i.staff_name), '') <> ''
         and (i.kind <> 'unsigned' or i.age_days > 5)
         and gap_private.nm(i.staff_name) not like '宮本%'
