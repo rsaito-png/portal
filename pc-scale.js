@@ -15,8 +15,8 @@
     var els=[root].concat(Array.prototype.slice.call(root.querySelectorAll('*')));
     els.forEach(function(e){
       if(e.dataset&&e.dataset.pcs)return;
-      // 児童別表示と型表などの入力表（.sheet-scroll）、児童の利用・送迎予定（.calv）は拡大しない。型表は全画面でも右端まで1画面に収める（2026-11-13）。児童別表示は印刷様式の大きさのまま。送迎予定は棒と名前列の文字が切れないようにする（2026-11-13）。実費画面（.jx）は画面側で大きさを決める（2026-12-11）。
-      if(e.closest&&e.closest('.jd,.sheet-scroll,.calv,.jx')){if(e.dataset)e.dataset.pcs='1';return;}
+      // 児童別表示と型表などの入力表（.sheet-scroll）、児童の利用・送迎予定（.calv）は拡大しない。型表は全画面でも右端まで1画面に収める（2026-11-13）。児童別表示は印刷様式の大きさのまま。送迎予定は棒と名前列の文字が切れないようにする（2026-11-13）。実費画面（.jx）は画面側で大きさを決める（2026-12-11）。会長ページのお知らせ欄（.cn）も画面側で決める（2026-12-12）。
+      if(e.closest&&e.closest('.jd,.sheet-scroll,.calv,.jx,.cn')){if(e.dataset)e.dataset.pcs='1';return;}
       var t=e.tagName;if(t==='SCRIPT'||t==='STYLE'||t==='SVG'||t==='svg'||t==='CANVAS'||t==='BR')return;
       if(e.classList&&e.classList.contains('pw-toggle')){if(e.dataset)e.dataset.pcs='1';return;}
       var cs=getComputedStyle(e),fs=parseFloat(cs.fontSize);
