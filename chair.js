@@ -50,6 +50,7 @@ async function renderChair() {
       ${i.status === 'done' ? ` <button class="back" style="width:auto;padding:8px 18px;font-size:16px" onclick="chairUndo(${i.id})">戻す</button>` : btn ? ` <button style="width:auto;padding:8px 18px;font-size:16px" onclick="chairDone(${i.id})">完了</button>` : ''}</div></div>`;
     const cnt = bks.map(b => [b, open.filter(i => i.bucket === b).length]);
     $('view').innerHTML = back + `<h3 class="nx" style="font-size:22px">👑 会長ページ</h3>
+      <div id="nuke_chair"></div>
       <div id="contact_inbox">読み込み中…</div>
       <div class="card"><input id="ch_in" maxlength="1000" placeholder="思いついたことを一行で" style="font-size:20px;padding:14px"
         onkeydown="if(event.key==='Enter')chairSend()"><button style="font-size:22px;padding:14px;margin-top:8px" onclick="chairSend()">送る</button><div id="ch_m" style="font-size:20px;color:#2e6b4f;min-height:1.4em;margin-top:6px"></div></div>
@@ -66,6 +67,7 @@ async function renderChair() {
 `;
     chairList(); chairCur(); if (typeof bnChair === 'function') bnChair();
     if (typeof contactInboxMount === 'function') contactInboxMount();
+    if (typeof nukeChairBox === 'function') nukeChairBox();
   } catch (e) { $('view').innerHTML = back + `<p>${esc(e.message)}</p>`; }
 }
 // 手で書き足すToDo。各担当セクションの一番下から入れる。そのセクションの担当で固定（ai_at を入れて朝のAI整理の振り分けで上書きされない）
