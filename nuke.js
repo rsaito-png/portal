@@ -24,12 +24,12 @@ function nkCss() {
   document.head.insertAdjacentHTML('beforeend', '<style id="nk_css">' + [
     '.nk{--nk-red:#c4452c;--nk-amber:#b7791f;--nk-auto:#6b5aa7;--nk-night:#2c3a6b;--nk-g:#2f7350;--nk-line:#e2d9c4;--nk-sub:#4f6157;--nk-gold:#e9b949}',
     '.nk .nk-title{display:flex;align-items:flex-end;gap:6px 16px;flex-wrap:wrap;margin:12px 0 2px}',
-    '.nk .nk-title h3{font-size:34px;margin:0;white-space:nowrap}.nk .nk-alias{font-family:"Kaisei Opti",serif;color:var(--nk-sub);font-size:17px;padding-bottom:6px}',
+    '.nk .nk-title h3{font-size:34px!important;margin:0!important;white-space:nowrap;display:block!important}.nk .nk-alias{font-family:"Kaisei Opti",serif;color:var(--nk-sub);font-size:17px;padding-bottom:6px}',
     '.nk .nk-stamp{margin-left:auto;width:76px;height:76px;border:3px solid var(--nk-red);color:var(--nk-red);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-6deg);font-family:"Kaisei Opti",serif;font-weight:700;line-height:1.05;background:rgba(196,69,44,.05)}',
     '.nk .nk-stamp b{font-size:30px}.nk .nk-stamp small{font-size:12px}',
     '.nk .nk-lead{color:var(--nk-sub);font-size:15px;margin:2px 0 12px}',
-    '.nk .nk-tabs{display:flex;gap:6px;margin-bottom:10px}.nk .nk-tabs button{flex:1;margin:0;min-height:0;padding:7px 0;border-radius:99px;border:1.5px solid var(--nk-line);background:#fff;color:#21302a;font-weight:700;font-size:14px;width:auto}',
-    '.nk .nk-tabs button.on{background:var(--nk-g);border-color:var(--nk-g);color:#fff}',
+    '.nk .nk-tabs{display:flex;gap:6px;margin-bottom:10px}.nk .nk-tabs button{flex:1;margin:0!important;min-height:0!important;padding:7px 0!important;border-radius:99px!important;border:1.5px solid var(--nk-line)!important;background:#fff!important;color:#21302a!important;font-weight:700;font-size:14px!important;width:auto!important;box-shadow:none!important}',
+    '.nk .nk-tabs button.on{background:var(--nk-g)!important;border-color:var(--nk-g)!important;color:#fff!important}',
     '.nk .nk-dl{display:flex;gap:14px;margin-bottom:14px}.nk .nk-dlc{flex:1.25;background:var(--nk-night);color:#fff;border-radius:22px;padding:12px 20px}',
     '.nk .nk-dlc .k{font-size:14px;opacity:.88}.nk .nk-dlc .big{font-family:"Kaisei Opti",serif;font-size:36px;font-weight:700;line-height:1.15}.nk .nk-dlc .big small{font-size:18px}',
     '.nk .nk-bar{height:10px;background:rgba(255,255,255,.2);border-radius:99px;margin:6px 0 4px;position:relative}.nk .nk-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--nk-gold)}',
@@ -40,7 +40,7 @@ function nkCss() {
     '.nk .u .n{color:var(--nk-red)}.nk .e .n{color:var(--nk-amber)}.nk .a .n{color:var(--nk-auto)}.nk .p .n{color:var(--nk-night)}',
     '.nk .nk-sc.a,.nk .nk-chip.a{border:1.5px dashed var(--nk-auto);background:#f7f4fc}',
     '.nk .nk-off{background:#fffefa;border:1px solid var(--nk-line);border-radius:22px;margin-bottom:16px;box-shadow:0 10px 22px -16px rgba(33,48,42,.45);overflow:hidden}',
-    '.nk .nk-oh{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:12px 20px;border-left:10px solid var(--c)}.nk .nk-oh h4{font-family:"Kaisei Opti",serif;font-size:26px;margin:0}',
+    '.nk .nk-oh{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:12px 20px;border-left:10px solid var(--c)}.nk .nk-oh h4{font-family:"Kaisei Opti",serif!important;font-size:26px!important;margin:0!important}',
     '.nk .nk-oh .who{font-size:14px;color:var(--nk-sub)}.nk .nk-oh .tot{margin-left:auto;font-weight:700;font-size:15px}.nk .nk-oh .tot b{font-family:"Kaisei Opti",serif;font-size:28px;color:var(--nk-red)}',
     '.nk .nk-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 20px 12px 30px}',
     '.nk .nk-chip{border-radius:14px;padding:6px 12px;border:1.5px solid var(--nk-line);background:#fcfaf3}.nk .nk-chip .n{font-size:26px}.nk .nk-chip .l{font-size:13px;font-weight:700}',
@@ -55,10 +55,10 @@ function nkCss() {
     '.nk .nk-li:last-child{border-bottom:0}.nk .nk-li span{flex:1}.nk .nk-li a{background:var(--nk-g);color:#fff;border-radius:10px;padding:4px 12px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}',
     '.nk .nk-none{padding:10px 30px 14px;color:var(--nk-sub);font-size:15px}',
     '.nk .nk-note{background:#fff8e1;border:1.5px dashed var(--nk-gold);border-radius:14px;padding:8px 14px;font-size:13.5px;margin-top:10px}',
-    '@media (min-width:900px){.nk .nk-tabs{display:none}.nk .nk-title h3{font-size:42px}.nk .nk-lead{font-size:18px}.nk .nk-dlc .big{font-size:42px}.nk .nk-sc .n{font-size:38px}.nk .nk-sc .l{font-size:17px}.nk .nk-sc .d{font-size:15px}.nk .nk-oh h4{font-size:30px}.nk .nk-chip .n{font-size:30px}.nk .nk-chip .l{font-size:15px}.nk .nk-rw summary{font-size:18px}.nk .nk-rw .sub{font-size:15px}.nk .nk-li{font-size:17px}}',
+    '@media (min-width:900px){.nk .nk-tabs{display:none}.nk .nk-title h3{font-size:44px!important}.nk .nk-lead{font-size:18px}.nk .nk-dlc .big{font-size:42px}.nk .nk-sc .n{font-size:38px}.nk .nk-sc .l{font-size:17px}.nk .nk-sc .d{font-size:15px}.nk .nk-oh h4{font-size:32px!important}.nk .nk-chip .n{font-size:30px}.nk .nk-chip .l{font-size:15px}.nk .nk-rw summary{font-size:18px}.nk .nk-rw .sub{font-size:15px}.nk .nk-li{font-size:17px}}',
     '@media (max-width:899px){.nk .nk-dl{flex-direction:column;gap:10px}.nk .nk-sum{grid-template-columns:1fr 1fr;gap:8px}.nk .nk-chips{grid-template-columns:1fr 1fr;padding:0 14px 10px 20px}',
     '.nk .nk-oh{padding:10px 14px}.nk .nk-rw summary{grid-template-columns:1fr 20px;padding:9px 14px 9px 20px;gap:2px 8px}.nk .nk-rw summary>*{grid-column:1}.nk .nk-rw summary::after{grid-column:2;grid-row:1/4}',
-    '.nk .nk-list{padding:4px 14px 10px 20px}.nk .nk-title h3{font-size:28px}.nk .nk-alias{order:3;width:100%;padding:0;font-size:14px}.nk .nk-stamp{width:58px;height:58px}.nk .nk-stamp b{font-size:22px}}'
+    '.nk .nk-list{padding:4px 14px 10px 20px}.nk .nk-title h3{font-size:30px!important}.nk .nk-alias{order:3;width:100%;padding:0;font-size:14px}.nk .nk-stamp{width:58px;height:58px}.nk .nk-stamp b{font-size:22px}}'
   ].join('') + '</style>');
 }
 function nkItemList(rows) {
