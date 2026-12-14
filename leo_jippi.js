@@ -21,6 +21,14 @@ function jiPayHtml(r) {
   }
   return '未払い';
 }
+// 一覧の「支払」のらん（合計の右）。支払済みなら緑の「✓ 済」と日付（12/3）、それ以外はうすい「—」
+function jiPaidMark(r) {
+  if (r.paid_at) {
+    const d = new Date(r.paid_at).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' });
+    return `<span class="jx-paid" title="支払済み"><b>✓ 済</b><small>${esc(d)}</small></span>`;
+  }
+  return '<span class="jx-nopay">—</span>';
+}
 
 const jiSay = t => { JI_MSG = t; const m = $('jmsg'); if (m) m.textContent = t; };
 const jiSummary = r => {
@@ -312,6 +320,18 @@ const JX_CSS = `
 #view .jx table.jx-t tr.jx-tr{cursor:pointer}
 #view .jx table.jx-t td.nm{font-weight:700;font-size:17px}
 #view .jx table.jx-t td.tot{font-weight:700}
+#view .jx table.jx-t th.pay, #view .jx table.jx-t td.pay{text-align:center;padding-left:6px;padding-right:8px}
+#view .jx .jx-paid{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;color:#1e8a4c;white-space:nowrap}
+#view .jx .jx-paid b{font-weight:700;font-size:15px}
+#view .jx .jx-paid small{font-size:11.5px;color:#4f9a6d;font-weight:600}
+#view .jx .jx-nopay{color:#c3c7c1}
+#view .jx .jx-card .jx-r1 .pay{flex:none;min-width:2.6em;text-align:center;display:inline-flex;justify-content:center}
+@media (max-width:700px) and (min-width:600px){
+ #view .jx table.jx-t th, #view .jx table.jx-t td{padding-left:6px;padding-right:6px}
+ #view .jx table.jx-t td{font-size:15px}
+ #view .jx table.jx-t td.nm{font-size:16px}
+ #view .jx .jx-car{margin-right:3px}
+}
 #view .jx table.jx-t tr.pending td{color:#8a8f8b;background:#faf9f5}
 #view .jx table.jx-t tr.jx-detrow{display:none}
 #view .jx table.jx-t tr.jx-detrow.open{display:table-row}
@@ -364,6 +384,8 @@ const JX_CSS = `
  #view .jx table.jx-t th{font-size:28px;padding:12px 18px}
  #view .jx table.jx-t td{padding:14px 18px}
  #view .jx table.jx-t td.nm{font-size:32px}
+ #view .jx .jx-paid b{font-size:30px}
+ #view .jx .jx-paid small{font-size:22px}
  #view .jx .jx-det{font-size:26px}
  #view .jx .jx-det small{font-size:22px!important}
  #view .jx .jx-det input:not([type]){font-size:26px;padding:8px 10px}
@@ -441,15 +463,15 @@ LEO_VIEWS.jippi = async function () {
     </div></div>`;
   let list = '';
   if (!sp) {
-    const tr = (r, i) => `<tr class="jx-tr${JI_OPEN[r.child] ? ' open' : ''}" data-jxc="${esc(r.child)}" onclick="jiToggle(this.dataset.jxc)"><td class="l nm"><span class="jx-car">▸</span>${esc(r.child)}</td><td>${jiYen(r.burden || 0)}</td><td>${jiFood(r)}</td><td class="tot">${jiYen(jiAmt(r))}</td></tr>
-      <tr class="jx-detrow${JI_OPEN[r.child] ? ' open' : ''}" data-jxc="${esc(r.child)}"><td colspan="4">${jiDetailHtml(r, i, days[r.child])}</td></tr>`;
-    const tp = ([n, c]) => `<tr class="jx-tr pending${JI_OPEN[n] ? ' open' : ''}" data-jxc="${esc(n)}" onclick="jiToggle(this.dataset.jxc)"><td class="l nm"><span class="jx-car">▸</span>${esc(n)}</td><td>${c.state === 'ok' ? jiYen(c.amount) : '―'}</td><td>―</td><td class="tot">―</td></tr>
-      <tr class="jx-detrow${JI_OPEN[n] ? ' open' : ''}" data-jxc="${esc(n)}"><td colspan="4">${jiPendingDetail(n, c)}</td></tr>`;
-    list = `<table class="jx-t"><thead><tr><th class="l">名前</th><th>利用料</th><th>お昼・おやつ</th><th>合計</th></tr></thead><tbody>${JI_ROWS.map(tr).join('')}${pend.map(tp).join('')}</tbody></table>`;
+    const tr = (r, i) => `<tr class="jx-tr${JI_OPEN[r.child] ? ' open' : ''}" data-jxc="${esc(r.child)}" onclick="jiToggle(this.dataset.jxc)"><td class="l nm"><span class="jx-car">▸</span>${esc(r.child)}</td><td>${jiYen(r.burden || 0)}</td><td>${jiFood(r)}</td><td class="tot">${jiYen(jiAmt(r))}</td><td class="pay">${jiPaidMark(r)}</td></tr>
+      <tr class="jx-detrow${JI_OPEN[r.child] ? ' open' : ''}" data-jxc="${esc(r.child)}"><td colspan="5">${jiDetailHtml(r, i, days[r.child])}</td></tr>`;
+    const tp = ([n, c]) => `<tr class="jx-tr pending${JI_OPEN[n] ? ' open' : ''}" data-jxc="${esc(n)}" onclick="jiToggle(this.dataset.jxc)"><td class="l nm"><span class="jx-car">▸</span>${esc(n)}</td><td>${c.state === 'ok' ? jiYen(c.amount) : '―'}</td><td>―</td><td class="tot">―</td><td class="pay"><span class="jx-nopay">—</span></td></tr>
+      <tr class="jx-detrow${JI_OPEN[n] ? ' open' : ''}" data-jxc="${esc(n)}"><td colspan="5">${jiPendingDetail(n, c)}</td></tr>`;
+    list = `<table class="jx-t"><thead><tr><th class="l">名前</th><th>利用料</th><th>お昼・おやつ</th><th>合計</th><th class="pay">支払</th></tr></thead><tbody>${JI_ROWS.map(tr).join('')}${pend.map(tp).join('')}</tbody></table>`;
   } else {
-    const card = (r, i) => `<div class="jx-card${JI_OPEN[r.child] ? ' open' : ''}" data-jxc="${esc(r.child)}"><div class="jx-head" onclick="jiToggle(this.parentElement.dataset.jxc)"><div class="jx-r1"><span class="nm"><span class="jx-car">▸</span>${esc(r.child)}</span><span class="tot">${jiYen(jiAmt(r))}</span></div>
+    const card = (r, i) => `<div class="jx-card${JI_OPEN[r.child] ? ' open' : ''}" data-jxc="${esc(r.child)}"><div class="jx-head" onclick="jiToggle(this.parentElement.dataset.jxc)"><div class="jx-r1"><span class="nm"><span class="jx-car">▸</span>${esc(r.child)}</span><span class="tot">${jiYen(jiAmt(r))}</span><span class="pay">${jiPaidMark(r)}</span></div>
       <div class="jx-r2"><span>利用料 ${jiYen(r.burden || 0)}　${jiFood(r) === '―' ? '' : jiFood(r)}</span></div></div>${jiDetailHtml(r, i, days[r.child])}</div>`;
-    const cp = ([n, c]) => `<div class="jx-card pending${JI_OPEN[n] ? ' open' : ''}" data-jxc="${esc(n)}"><div class="jx-head" onclick="jiToggle(this.parentElement.dataset.jxc)"><div class="jx-r1"><span class="nm"><span class="jx-car">▸</span>${esc(n)}</span><span class="tot">―</span></div>
+    const cp = ([n, c]) => `<div class="jx-card pending${JI_OPEN[n] ? ' open' : ''}" data-jxc="${esc(n)}"><div class="jx-head" onclick="jiToggle(this.parentElement.dataset.jxc)"><div class="jx-r1"><span class="nm"><span class="jx-car">▸</span>${esc(n)}</span><span class="tot">―</span><span class="pay"><span class="jx-nopay">—</span></span></div>
       <div class="jx-r2"><span>利用料 ${c.state === 'ok' ? jiYen(c.amount) : '―'}</span></div></div>${jiPendingDetail(n, c)}</div>`;
     list = `<div class="jx-cards">${JI_ROWS.map(card).join('')}${pend.map(cp).join('')}</div>`;
   }
