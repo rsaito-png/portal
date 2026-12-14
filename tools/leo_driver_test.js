@@ -87,7 +87,7 @@ for (const [a, b] of [
   ['async kata()', 'async keikaku()'],
 ]) assert.ok(!between(leo, a, b).includes('filingDriverName'), a);
 
-assert.ok(between(leo, 'async haichi()', 'async edits()').includes('filingDriverName'));
+assert.ok(!leo.includes('async haichi()'), 'レオの職員配置表は外した（出退勤は打刻で管理）');
 assert.ok(between(leo, 'async nikki()', 'async jisseki()').includes('nikkiShownValue'));
 assert.ok(between(leo, 'async jisseki()', '// 保護者の実績・実費の確認').includes('filingTripDrivers'));
 assert.ok(between(leo, 'LEO_VIEWS.diary', 'async function saveDiary').includes('filingDriverName'));

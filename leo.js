@@ -24,10 +24,6 @@ const DEMO_DATA = {
     { 児童名: '児童B', 現在の期: '1期', 現在の計画期間: '2026年3月〜2026年8月', 次期開始月: '2026年9月', フォーム送付目安日: '至急', 計画書作成: '済', 原案署名: '済', 本案署名: '未' },
     { 児童名: '児童C', 現在の期: '3期', 現在の計画期間: '2026年10月〜2027年3月', 次期開始月: '2027年4月', フォーム送付目安日: '2027/03/15', 計画書作成: '済', 原案署名: '済', 本案署名: '済' },
   ],
-  haichi: [
-    { 日付: '(今日)', 曜日: '', 利用児童数: '3', 職員名: '職員X', '役割(日誌)': '送迎運転手・保育士', '常勤/非常勤': '常勤', 配置開始: '10:00', 配置終了: '18:00', '配置時間(h)': '7.00' },
-    { 日付: '(今日)', 曜日: '', 利用児童数: '3', 職員名: '職員Y', '役割(日誌)': '送迎運転手', '常勤/非常勤': '非常勤', 配置開始: '14:00', 配置終了: '18:00', '配置時間(h)': '4.00' },
-  ],
   edits: [
     { day: '(今日)', row_key: '9', field: 'pick_time', old_value: '14:30', new_value: '14:40', who: '職員X', edited_at: '(今日 15:02)', status: '未反映' },
     { day: '(今日)', row_key: '10', field: 'drop_place', old_value: '自宅', new_value: '〇〇園', who: '職員Y', edited_at: '(今日 16:20)', status: '衝突', apply_note: 'シートの値が変わっていました（今の値: △△）' },
@@ -95,7 +91,7 @@ async function loadNikki() {
 }
 const byDay = rows => { const m = {}; rows.forEach(r => (m[r.day] = m[r.day] || []).push(r)); return Object.entries(m); };
 const noTab = () => '<p>この期間の日誌タブがまだありません（日誌は毎朝作られ、夜22時に取り込みます）。</p>';
-// 配置表・型表・管理表：ポータルで入力したもの（leo_master）があればそれを使い、なければGoogleからの写し（leo_sheet）
+// 型表・管理表：ポータルで入力したもの（leo_master）があればそれを使い、なければGoogleからの写し（leo_sheet）
 const sheetRows = async kind => { if (DEMO) return (MASTER_DEMO[kind] || DEMO_DATA[kind]);
   const m = await sb(`leo_master?kind=eq.${kind}&order=row_no`); return m.length ? m.map(r => r.data) : (await sb(`leo_sheet?kind=eq.${kind}&order=row_no`)).map(r => r.data); };
 // 見本：児童Bは10月末の退所予定、児童Dは退所済み。本番の退所日は leo_child_info.left_on（型表は触らない）
@@ -603,7 +599,7 @@ const LEO_VIEWS = {
     return renderMasterEditor('kata');
   },
   async keikaku() {
-    const [rows, LEFT] = await Promise.all([sheetRows('keikaku'), loadLeftIndex()]);
+    const [rows, LEFT] = await Promise.all([trackRows(), loadLeftIndex()]);
     const tday = today(), t = new Date(tday + 'T00:00:00+09:00'), mg = canManage();
     const due = r => { // 期限＝次期開始月の1日。送付目安日が「至急」なら期限切れ扱い
       const m = String(r['次期開始月']).match(/(\d{4})年(\d{1,2})月/); return m ? new Date(+m[1], +m[2] - 1, 1) : null; };
@@ -622,18 +618,6 @@ const LEO_VIEWS = {
     const live = list.filter(x => !leftDone(LEFT, x.r['児童名'], tday)), gone = list.filter(x => leftDone(LEFT, x.r['児童名'], tday));
     return `<h3>個別支援計画 管理表</h3>${demoNote()}<p class="note">赤＝期限切れ、黄＝30日以内。期限は「次期開始月」の1日として計算しています。退所日を過ぎた児童は下に分けています（行は残しています）。${mg ? '各カードの「管理表の行を直す」から、<a href="#leo/plan">個別支援計画（管理）</a>の同じ欄を開けます。' : ''}</p>` +
       live.map(card).join('') + (gone.length ? `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:bold">退所した児童（${gone.length}人・記録は残しています）</summary>${gone.map(card).join('')}</details>` : '');
-  },
-  async haichi() {
-    const rows = await sheetRows('haichi');
-    const t = today().replace(/-/g, '/');
-    const days = [...new Set(rows.map(r => r['日付']))];
-    const pick = DEMO ? days : days.filter(d => d >= t).slice(0, 7);
-    const show = pick.length ? pick : days.slice(-3);
-    return `<h3>職員配置表（見るだけ）</h3>${demoNote()}<p class="note">日誌から作られた配置です（${pick.length ? '今日以降' : '直近'}）。職員名は届け出上の名前です。<b>配置の手直しは <a href="#leo/master">配置表・型表・管理表・送迎の配慮の入力（#leo/master）</a> で行います。</b></p>` + show.map(d => {
-      const rs = rows.filter(r => r['日付'] === d);
-      return `<h4>${esc(d)}（${esc(rs[0]['曜日'])}） 児童${esc(rs[0]['利用児童数'])}人</h4><table><tr><th>職員</th><th>時間</th><th>役割</th></tr>${rs.map(r =>
-        `<tr><td>${esc(filingDriverName(r['職員名'], r['日付']))}<br><small>${esc(r['常勤/非常勤'])}</small></td><td>${esc(r['配置開始'])}〜${esc(r['配置終了'])}</td><td><small>${esc(r['役割(日誌)'])}</small></td></tr>`).join('')}</table>`;
-    }).join('');
   },
   async edits() {
     if (ROLE !== '事務') return '<p>事務の方だけが見られる画面です。</p>';
@@ -1479,7 +1463,7 @@ LEO_VIEWS.home = async function () {
       if (String(sub).includes('<a ')) return `<div class="card rec" style="display:block;${edge}">${head}</div>`;
       return `<a class="card rec" href="${href}" style="display:block;text-decoration:none;color:#222;${edge}">${head}</a>`; }).join('')
       : '<p>今日やることはありません。</p>') +
-    `<p class="note">計画の記録は <a href="#leo/plan">個別支援計画</a>、型表と送迎の配慮は <a href="#leo/kata">送迎 型表</a>（現場もここから直せます）、管理表・配置表は <a href="#leo/master">入力画面</a>、児童ごとの受給者証・送迎・連絡先は <a href="#leo/userinfo">利用者情報</a> から。</p>`;
+    `<p class="note">計画の記録は <a href="#leo/plan">個別支援計画</a>、型表と送迎の配慮は <a href="#leo/kata">送迎 型表</a>（現場もここから直せます）、児発管の入力は <a href="#leo/master">入力画面</a>、児童ごとの受給者証・送迎・連絡先は <a href="#leo/userinfo">利用者情報</a> から。</p>`;
 };
 
 async function leoRecordDay(day) {
@@ -3861,8 +3845,8 @@ function monPrint() {
   w.document.close();
 }
 
-// ===== 型表・送迎の配慮はレオの職員が直す。管理表・配置表は児発管・管理者・事務 =====
-const MASTER_LABEL = { kata: '送迎 型表', keikaku: '個別支援計画 管理表', haichi: '職員配置表', care: '送迎の配慮（児童ごと）' };
+// ===== 型表・送迎の配慮はレオの職員が直す。入力画面（#leo/master）は児発管・管理者・事務 =====
+const MASTER_LABEL = { kata: '送迎 型表', care: '送迎の配慮（児童ごと）' };
 const STAFF_MASTER_LABEL = { kata: '送迎 型表', care: '送迎の配慮（児童ごと）' };
 let MASTER_KIND = 'kata';
 // 型表の画面上の列順だけ。data-c は保存されている列名のまま（迎え時間＝迎え開始、送り時間＝送り終了、送り場所＝送り場所（空欄なら自宅））。ここに無い列は今の順でうしろ。
@@ -4069,11 +4053,8 @@ async function saveCare() {
 // ===== 加算・人員の要件チェック（請求CSVの前に） =====
 async function billChecks(nikki, flags) {
   const out = [], by = {}; nikki.filter(n => n.kind === '利用').forEach(n => (by[n.day] ||= new Set()).add(n.child));
-  let hai = []; try { hai = await sheetRows('haichi'); } catch (e) { }
-  const staffOn = d => new Set(hai.filter(r => String(r['日付'] || '').replace(/\//g, '-').slice(0, 10) === d).map(r => r['職員名'])).size;
   for (const [d, s] of Object.entries(by)) {
     if (s.size > 10) out.push(`${fmtDay(d)}：利用${s.size}人（定員10）。定員超過になっていないか確認`);
-    const n = staffOn(d); if (hai.length && n < 2) out.push(`${fmtDay(d)}：配置表の職員が${n}人。児童指導員・保育士等2人以上が必要（人員欠如減算に注意）`);
   }
   flags.filter(f => f.absent_support && !(f.absent_note || '').trim()).forEach(f => out.push(`${fmtDay(f.day)} ${f.child}：欠席時対応の記録内容が空です`));
   const ab = new Set(nikki.filter(n => n.kind === '欠席').map(n => n.day + n.child));

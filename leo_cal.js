@@ -546,7 +546,7 @@ LEO_VIEWS.cal = async function () {
     h += calForm(e, [...new Set(ch.map(x => (typeof canonChildName === 'function' ? canonChildName(x.name) : x.name)).filter(Boolean))].sort(), typeof leoPickerNames === 'function' ? leoPickerNames(staffPick) : staffPick);
   }
   h += calWrap(`<p class="calv-date">${head}</p><p class="calv-hint">横軸は時刻、色の棒は児童の利用時間です。棒をタップすると、迎え（☆）・送り（★）の担当・時刻・場所と、保護者の備考が出ます。</p>${body}`);
-  if (!embed) h += `<p style="margin-top:12px;font-size:13px;line-height:1.5">関連：<a href="#leo/sougei">送迎</a>・<a href="#leo/kata">送迎 型表</a>・<a href="#leo/haichi">職員配置表</a>${canManage() ? '・<a href="#leo/userinfo">利用者情報</a>' : ''}</p>
+  if (!embed) h += `<p style="margin-top:12px;font-size:13px;line-height:1.5">関連：<a href="#leo/sougei">送迎</a>・<a href="#leo/kata">送迎 型表</a>${canManage() ? '・<a href="#leo/userinfo">利用者情報</a>' : ''}</p>
     <p style="font-size:13px;color:#666;line-height:1.5">退所日の翌日以降の児童は、この画面には出しません（予定の記録は消していません。型表の保存も不要です）。</p>
     <p style="font-size:13px;color:#666;line-height:1.5">11/1まではGoogleカレンダーの予定を毎時取り込んでいます（Google側は変えません）。ポータルで直した予定はそのまま残ります。</p>`;
   else h += `<p style="font-size:13px;color:#666;line-height:1.5">退所日の翌日以降の児童は、この画面には出しません（予定の記録は消していません。型表の保存も不要です）。</p>`;

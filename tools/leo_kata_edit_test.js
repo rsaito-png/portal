@@ -1,4 +1,4 @@
-// 現場職員が #leo/kata で型表と送迎の配慮を直し、管理表・配置表は児発管側のまま。
+// 現場職員が #leo/kata で型表と送迎の配慮を直す。入力画面（#leo/master）も型表と送迎の配慮だけ（管理表・配置表のタブは外した）。
 // node tools/leo_kata_edit_test.js
 const fs = require('fs');
 const path = require('path');
@@ -68,8 +68,13 @@ const master = () => run('LEO_VIEWS.master()');
   run("DUTY = '児発管'");
   run("MASTER_KIND = 'haichi'");
   html = await master();
-  assert.ok(html.includes('職員配置表'), '児発管は配置表も開ける');
-  assert.ok(html.includes('個別支援計画 管理表'));
+  assert.strictEqual(run('MASTER_KIND'), 'kata', '外した配置表の選択は型表に戻す');
+  assert.ok(!html.includes('職員配置表'), '配置表のタブは外した');
+  run("MASTER_KIND = 'keikaku'");
+  html = await master();
+  assert.strictEqual(run('MASTER_KIND'), 'kata', '外した管理表の選択は型表に戻す');
+  assert.ok(!html.includes('個別支援計画 管理表'), '管理表のタブは外した');
+  assert.ok(html.includes('送迎の配慮（児童ごと）'), '配慮のタブは残す');
   assert.ok(html.includes("renderLeoView('master')"));
 
   run("MASTER_KIND = 'kata'");
@@ -105,14 +110,14 @@ const master = () => run('LEO_VIEWS.master()');
   assert.ok(calls[2].path.includes('rpc/leo_kata_apply') && calls[2].method === 'POST');
   assert.ok(msg.textContent.includes('1行を保存') && msg.textContent.includes('今日以降の予定に反映'));
 
-  run("MASTER_KIND = 'keikaku'");
+  await master();
   calls.length = 0;
   sandbox.document.querySelectorAll = sel => (sel === 'tr.mrow' ? [{
     querySelectorAll: () => [{ dataset: { c: '児童名' }, value: '児童A' }],
   }] : []);
   await run('saveMaster()');
-  assert.ok(calls[0].path.includes('kind=eq.keikaku'), '児発管の管理表は今までどおり kind で保存');
-  assert.ok(!calls[0].path.includes('kind=eq.kata'));
+  assert.ok(calls[0].path.includes('kind=eq.kata'), '入力画面は型表として保存（管理表のタブは外した）');
+  assert.ok(!calls[0].path.includes('kind=eq.keikaku') && !calls[0].path.includes('kind=eq.haichi'), '管理表・配置表には保存しない');
 
   const sql = read('supabase/leo_kata_staff.sql');
   const plan = read('supabase/leo_plan.sql');
