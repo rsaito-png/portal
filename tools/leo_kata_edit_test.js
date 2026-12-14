@@ -1,4 +1,4 @@
-// 現場職員が #leo/kata で型表と送迎の配慮を直す。入力画面（#leo/master）も型表と送迎の配慮だけ（管理表・配置表のタブは外した）。
+// 現場職員が #leo/kata で型表と送迎の配慮（右端の列、leo_child_care）を直す。入力画面（#leo/master）も同じ型表だけ（管理表・配置表・配慮のタブは外した）。
 // node tools/leo_kata_edit_test.js
 const fs = require('fs');
 const path = require('path');
@@ -42,19 +42,20 @@ const master = () => run('LEO_VIEWS.master()');
   assert.ok(html.includes('onclick="saveMaster()"'), '保存できる');
   assert.ok(html.includes('data-c="児童名"'), '列名で保存する');
   assert.ok(html.includes('value="児童A"'), '見本の行が出る');
-  assert.ok(html.includes('送迎の配慮（児童ごと）'), '配慮のタブ');
-  assert.ok(html.includes("renderLeoView('kata')"), 'タブは型表の画面に留まる');
+  assert.ok(!html.includes('class="ptabs"'), 'タブは型表だけなのでタブのボタンは出さない');
+  assert.ok(html.includes('class="kata-care" data-c="送迎の配慮"'), '送迎の配慮は型表の右端の列');
+  assert.ok(/<th data-c="送迎の配慮">送迎の配慮<\/th><\/tr>/.test(html), '送迎の配慮の列は右端');
   assert.ok(!html.includes('個別支援計画 管理表'), '管理表のタブは出さない');
   assert.ok(!html.includes('職員配置表'), '配置表のタブは出さない');
   assert.ok(!html.includes('この画面は児発管'), '現場支援員でも開く');
 
   run("MASTER_KIND = 'care'");
   html = await kata();
-  assert.ok(html.includes('<h3>送迎の配慮</h3>'));
-  assert.ok(html.includes('onclick="saveCare()"'));
-  assert.ok(html.includes('レオの職員が直せます'));
-  assert.ok(html.includes('data-c="児童A"'));
-  assert.ok(html.includes('助手席の後ろ'));
+  assert.strictEqual(run('MASTER_KIND'), 'kata', '外した配慮のタブの選択は型表に戻す');
+  assert.ok(html.includes('<h3>送迎 型表</h3>'), '配慮のタブは無く型表');
+  assert.ok(!html.includes('onclick="saveCare()"'), '別の配慮の保存ボタンは無い');
+  assert.ok(html.includes('data-kid="児童B" value="（見本）助手席の後ろ。降車時は母へ直接引き渡し。"'), '見本の配慮が児童Bの行に出る');
+  assert.ok(!html.includes('data-kid="児童A" value="（'), '配慮の無い児童は空');
 
   run("MASTER_KIND = 'keikaku'");
   html = await kata();
@@ -74,8 +75,9 @@ const master = () => run('LEO_VIEWS.master()');
   html = await master();
   assert.strictEqual(run('MASTER_KIND'), 'kata', '外した管理表の選択は型表に戻す');
   assert.ok(!html.includes('個別支援計画 管理表'), '管理表のタブは外した');
-  assert.ok(html.includes('送迎の配慮（児童ごと）'), '配慮のタブは残す');
-  assert.ok(html.includes("renderLeoView('master')"));
+  assert.ok(!html.includes('送迎の配慮（児童ごと）'), '配慮のタブは外した（型表の列にした）');
+  assert.ok(!html.includes('class="ptabs"'), '入力画面もタブのボタンは出さない');
+  assert.ok(html.includes('class="kata-care"'), '入力画面の型表にも送迎の配慮の列');
 
   run("MASTER_KIND = 'kata'");
   msg.textContent = '';

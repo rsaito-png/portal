@@ -3846,8 +3846,12 @@ function monPrint() {
 }
 
 // ===== 型表・送迎の配慮はレオの職員が直す。入力画面（#leo/master）は児発管・管理者・事務 =====
-const MASTER_LABEL = { kata: '送迎 型表', care: '送迎の配慮（児童ごと）' };
-const STAFF_MASTER_LABEL = { kata: '送迎 型表', care: '送迎の配慮（児童ごと）' };
+// 2026-12-14：送迎の配慮（児童ごと）は型表の右端の列にした。タブは型表だけ。
+const MASTER_LABEL = { kata: '送迎 型表' };
+const STAFF_MASTER_LABEL = { kata: '送迎 型表' };
+const KATA_CARE_COL = '送迎の配慮';
+// 児童名の照らし合わせ：空白（全角・半角）を除いて比べる
+const kataCareKey = n => String(n || '').replace(/[\s\u3000]/g, '');
 let MASTER_KIND = 'kata';
 // 型表の画面上の列順だけ。data-c は保存されている列名のまま（迎え時間＝迎え開始、送り時間＝送り終了、送り場所＝送り場所（空欄なら自宅））。ここに無い列は今の順でうしろ。
 const KATA_COL_SLOTS = [
@@ -3893,17 +3897,22 @@ async function renderMasterEditor(view) {
   if (view !== 'kata' && !canManage()) return '<p>この画面は児発管・管理者・事務だけです。</p>';
   const labels = masterLabels(view);
   if (!labels[MASTER_KIND]) MASTER_KIND = 'kata';
-  const tabs = '<p class="ptabs">' + Object.entries(labels).map(([k, l]) => `<button class="${k === MASTER_KIND ? 'on' : ''}" onclick="MASTER_KIND='${k}';renderLeoView('${view}')">${l}</button>`).join('') + '</p>';
-  if (MASTER_KIND === 'care') {
-    const [kids, cc, LEFT] = await Promise.all([[...new Set((await sheetRows('kata')).map(r => r['児童名']).filter(Boolean))], DEMO ? [{ child: '児童A', note: '（見本）助手席の後ろ。降車時は母へ直接引き渡し。' }] : sb('leo_child_care'), loadLeftIndex()]);
-    const C2 = Object.fromEntries(cc.map(x => [x.child, x.note])), tday = today();
-    return `<h3>送迎の配慮</h3>${demoNote()}${tabs}<p class="note">座席・チャイルドシート・引き渡す相手・酔いやすさ・アレルギーなど。送迎画面で運転手に出ます。レオの職員が直せます。退所の印は表示だけです（ここを保存しても型表は変わりません）。</p>
-      ${kids.map(k => `<label>${esc(k)}${leftDone(LEFT, k, tday) ? '（退所）' : leftOnOf(LEFT, k) ? '（退所予定）' : ''}<input class="care" data-c="${esc(k)}" value="${esc(C2[k] || '')}"></label>`).join('')}<button onclick="saveCare()">保存</button><div id="ms_msg"></div>`;
-  }
+  // タブが1つだけならタブのボタンは出さない
+  const tabs = Object.keys(labels).length > 1 ? '<p class="ptabs">' + Object.entries(labels).map(([k, l]) => `<button class="${k === MASTER_KIND ? 'on' : ''}" onclick="MASTER_KIND='${k}';renderLeoView('${view}')">${l}</button>`).join('') + '</p>' : '';
   const own = DEMO ? [] : await sb(`leo_master?kind=eq.${MASTER_KIND}&order=row_no`), g = DEMO ? DEMO_DATA[MASTER_KIND] : (await sb(`leo_sheet?kind=eq.${MASTER_KIND}&order=row_no`)).map(r => r.data);
   const rows = kataSortRows(own.length ? own.map(r => r.data) : g, MASTER_KIND);
-  let cols = [...new Set([...g, ...rows].flatMap(Object.keys))];
+  let cols = [...new Set([...g, ...rows].flatMap(Object.keys))].filter(c => c !== KATA_CARE_COL);
   if (MASTER_KIND === 'kata') cols = orderKataCols(cols);
+  // 送迎の配慮：leo_child_care（児童ごと1つ）。型表の行には保存しない
+  let CARE_ROWS = [];
+  if (MASTER_KIND === 'kata') {
+    CARE_ROWS = DEMO ? [{ child: '児童B', note: '（見本）助手席の後ろ。降車時は母へ直接引き渡し。' }] : await sb('leo_child_care?select=child,note').catch(() => []);
+    cols = cols.concat([KATA_CARE_COL]);
+  }
+  const careMap = {};
+  (CARE_ROWS || []).forEach(x => { const k = kataCareKey(x.child); if (k && !careMap[k]) careMap[k] = x.note || ''; });
+  const careOf = r => careMap[kataCareKey(r['児童名'])] || '';
+  const careCell = r => `<td><input class="kata-care" data-c="${KATA_CARE_COL}" data-kid="${esc(r['児童名'] ?? '')}" value="${esc(careOf(r))}" oninput="kataCareSync(this);fitMasterInput(this)"></td>`;
   // 型表の迎え担当・送り担当はプルダウン（在籍のレオ職員＋保護者）。祥先生は「横田　祥」に統一（2026-11-10）
   const kataDrv = MASTER_KIND === 'kata' && typeof driverOptionsHtml === 'function'
     ? [...await leoDriverNames().catch(() => []), '保護者'] : null;
@@ -3917,8 +3926,9 @@ async function renderMasterEditor(view) {
     if (missing.length) kataWarn = `<p style="color:#c00">型表の「${missing.map(esc).join('、')}」は、まだ利用者情報に登録がありません。このままでは予定に入りません。保存すると、契約書があれば自動で登録して今日以降の予定に入れます。契約も無いときは、先に利用者情報へ登録してください。</p>`;
   }
   return `<h3>${title}</h3>${demoNote()}${tabs}
+    ${MASTER_KIND === 'kata' ? '<p class="note">右端の「送迎の配慮」は児童ごとに1つです。同じ児童の行はどれを直しても同じ内容になり、送迎画面で運転手に出ます。「保存」で型表と一緒に残ります。</p>' : ''}
     ${MASTER_KIND === 'kata' ? '' : `<p class="note">${masterSheetNote(MASTER_KIND, own.length)}文字は切れずに全部出ます。窓が狭いときは表を横に滑らせてください。</p>`}${kataWarn}
-    <div class="sheet-scroll"><table class="msheet"><tr><th class="ms-drag-h" title="行の左の ⠿ をつかんで動かすと並べ替えできます">↕</th>${cols.map(c => `<th data-c="${esc(c)}">${esc(MASTER_KIND === 'kata' ? kataColLabel(c) : c)}</th>`).join('')}</tr>${[...rows, {}].map(r => `<tr class="mrow"><td class="ms-drag" onpointerdown="msDragStart(event)" title="つかんだまま上下に動かすと、好きな行の間に入れられます">⠿</td>${cols.map(c => `<td>${kataDrv && KATA_DRIVER_COLS[c] ? `<select class="kata-drv" data-c="${esc(c)}" style="min-width:9em">${driverOptionsHtml(kataDrv, r[c] ?? '')}</select>` : `<input data-c="${esc(c)}" value="${esc(r[c] ?? '')}" oninput="fitMasterInput(this)">`}</td>`).join('')}</tr>`).join('')}</table></div>
+    <div class="sheet-scroll"><table class="msheet"><tr><th class="ms-drag-h" title="行の左の ⠿ をつかんで動かすと並べ替えできます">↕</th>${cols.map(c => `<th data-c="${esc(c)}">${esc(MASTER_KIND === 'kata' ? kataColLabel(c) : c)}</th>`).join('')}</tr>${[...rows, {}].map(r => `<tr class="mrow"><td class="ms-drag" onpointerdown="msDragStart(event)" title="つかんだまま上下に動かすと、好きな行の間に入れられます">⠿</td>${cols.map(c => c === KATA_CARE_COL ? careCell(r) : `<td>${kataDrv && KATA_DRIVER_COLS[c] ? `<select class="kata-drv" data-c="${esc(c)}" style="min-width:9em">${driverOptionsHtml(kataDrv, r[c] ?? '')}</select>` : `<input data-c="${esc(c)}" value="${esc(r[c] ?? '')}" oninput="${MASTER_KIND === 'kata' && c === '児童名' ? 'kataCareKid(this);' : ''}fitMasterInput(this)">`}</td>`).join('')}</tr>`).join('')}</table></div>
     <button onclick="renderLeoView('${view}').then(()=>{})" style="display:none"></button><button onclick="addMasterRow()">＋ 行を足す</button> <button onclick="saveMaster()">保存</button><div id="ms_msg"></div>`;
 }
 // 型表などの入力欄。短い列は中身（曜日は1文字、時刻は HH:MM）に合わせ、見出しは折り返す。保存する中身は変えない。
@@ -3980,6 +3990,47 @@ function fitMasterInput(el) {
   const need = Math.ceil(masterTextPx(basis, cs.font) + masterPad(cs) + 4);
   if (need > el.getBoundingClientRect().width + 1) el.style.width = need + 'px';
 }
+// 送迎の配慮：同じ児童の行をそろえる（画面だけ。保存は「保存」）
+const kataCareRowKid = i => { const t = i.closest('tr.mrow'), k = t && t.querySelector('input[data-c="児童名"]'); return k ? k.value : (i.dataset.kid || ''); };
+function kataCareSync(el) {
+  const name = kataCareRowKid(el), kid = kataCareKey(name);
+  el.dataset.kid = name;
+  if (!kid) return;
+  document.querySelectorAll('input.kata-care').forEach(i => {
+    if (i !== el && kataCareKey(kataCareRowKid(i)) === kid && i.value !== el.value) i.value = el.value;
+  });
+}
+// 児童名を書きかえたら、その児童の送迎の配慮を出す
+function kataCareKid(el) {
+  const tr = el.closest('tr.mrow'), c = tr && tr.querySelector('input.kata-care');
+  if (!c) return;
+  const kid = kataCareKey(el.value);
+  c.dataset.kid = el.value;
+  if (!kid) { c.value = ''; return; }
+  const other = [...document.querySelectorAll('input.kata-care')].find(i => i !== c && kataCareKey(kataCareRowKid(i)) === kid);
+  if (other) c.value = other.value;
+}
+// 型表の保存のときに、送迎の配慮を leo_child_care に保存（変わった児童だけ）
+async function saveKataCare() {
+  const inputs = [...document.querySelectorAll('tr.mrow input.kata-care')];
+  if (!inputs.length) return '';
+  const cur = await sb('leo_child_care?select=child,note');
+  const byKey = {};
+  (cur || []).forEach(x => { const k = kataCareKey(x.child); if (k && !(k in byKey)) byKey[k] = x; });
+  const want = {};
+  inputs.forEach(i => {
+    const name = String(kataCareRowKid(i) || '').trim(), k = kataCareKey(name);
+    if (k && !(k in want)) want[k] = { name, note: i.value.trim() };
+  });
+  const out = [];
+  Object.entries(want).forEach(([k, w]) => {
+    const old = byKey[k];
+    if (old) { if (String(old.note || '').trim() !== w.note) out.push({ child: old.child, note: w.note || null }); }
+    else if (w.note) out.push({ child: w.name, note: w.note });
+  });
+  if (out.length) await sb('leo_child_care?on_conflict=child', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(out) });
+  return out.length ? `送迎の配慮を${out.length}人分保存しました。` : '';
+}
 function addMasterRow() {
   const t = document.querySelector('tr.mrow:last-child');
   const row = t.cloneNode(true);
@@ -4021,8 +4072,10 @@ function kataSortRows(rows, kind) {
   return rows.map((r, i) => [r, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
 }
 async function saveMaster() {
-  const rows = kataSortRows([...document.querySelectorAll('tr.mrow')].map(tr => Object.fromEntries([...tr.querySelectorAll('input, select.kata-drv')].map(i => [i.dataset.c, i.value.trim()]).filter(([, v]) => v))).filter(o => Object.keys(o).length), MASTER_KIND);
+  const rows = kataSortRows([...document.querySelectorAll('tr.mrow')].map(tr => Object.fromEntries([...tr.querySelectorAll('input:not(.kata-care), select.kata-drv')].map(i => [i.dataset.c, i.value.trim()]).filter(([, v]) => v))).filter(o => Object.keys(o).length), MASTER_KIND);
   const m = $('ms_msg'); if (DEMO) { m.textContent = `見本モードなので保存しません（${rows.length}行）。`; return; }
+  let careMsg = '';
+  const saveCareCol = async () => { if (document.querySelector('tr.mrow input.kata-care')) { try { careMsg = await saveKataCare(); } catch (e) { careMsg = '送迎の配慮は保存できませんでした：' + e.message; } } };
   try { await sb(`leo_master?kind=eq.${MASTER_KIND}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
     if (rows.length) await sb('leo_master', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(rows.map((d, i) => ({ kind: MASTER_KIND, row_no: i + 1, data: d }))) });
     if (MASTER_KIND === 'kata') {
@@ -4032,12 +4085,14 @@ async function saveMaster() {
         if (r && Array.isArray(r.registered) && r.registered.length) bits.push('利用者情報へ登録：' + r.registered.map(x => x.name || x).join('、') + '。');
         if (r && Array.isArray(r.renamed) && r.renamed.length) bits.push('名前を揃えました：' + r.renamed.map(x => `${x.from}→${x.to}`).join('、') + '。');
         if (r && Array.isArray(r.unregistered) && r.unregistered.length) bits.push('まだ利用者情報にも契約にもいないため、予定に入れていません：' + r.unregistered.join('、') + '。先に利用者情報へ登録してください。');
-        await kataRerender(bits.join(''));
+        await saveCareCol();
+        await kataRerender(bits.join('') + careMsg);
         return;
       } catch (e) { /* トリガーでも追従する。失敗しても型表自体は保存済み */ }
     }
-    if (MASTER_KIND === 'kata') return kataRerender(`${rows.length}行を保存しました。`);
-    m.textContent = `${rows.length}行を保存しました。`; } catch (e) { m.textContent = e.message; }
+    await saveCareCol();
+    if (MASTER_KIND === 'kata') return kataRerender(`${rows.length}行を保存しました。` + careMsg);
+    m.textContent = `${rows.length}行を保存しました。` + careMsg; } catch (e) { m.textContent = e.message + (careMsg ? '（' + careMsg + '）' : ''); }
 }
 // 保存後に画面を描き直して、曜日ごとの並びを見せる（メッセージは残す）
 async function kataRerender(msg) {

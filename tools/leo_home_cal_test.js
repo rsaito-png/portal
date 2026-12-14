@@ -380,7 +380,7 @@ assert.strictEqual(leo.mine['児発管'].join('|'), '');
 assert.strictEqual(leo.mine['事務'].join('|'), '利用者情報（児童ごと）');
 assert.strictEqual(leo.who[0][0], '中村友香担当');
 assert.strictEqual(leo.who[1][0], '事務担当');
-assert.strictEqual(leo.who[0][1].join('|'), '来月の利用予定（保護者に聞く）|送迎の型表・配慮の入力|緊急連絡|個別支援計画（管理）|モニタリングシート|受給者証の入力（保護者から）|月末チェック|サービス提供実績記録|保護者の実績確認|緊急連絡');
+assert.strictEqual(leo.who[0][1].join('|'), '来月の利用予定（保護者に聞く）|送迎 型表の入力|緊急連絡|個別支援計画（管理）|モニタリングシート|受給者証の入力（保護者から）|月末チェック|サービス提供実績記録|保護者の実績確認|緊急連絡');
 assert.ok(leo.who[0][1].indexOf('個別支援計画（管理）') + 1 === leo.who[0][1].indexOf('モニタリングシート'), '中村の欄は計画のすぐ隣にモニタリングシート');
 assert.ok(!leo.who[0][1].includes('日誌（見る・直す）'), '中村友香担当の欄から日誌を外す');
 assert.strictEqual(leo.who[1][1].join('|'), '利用料実費請求|国保連請求|保護者の実績確認|サービス提供実績記録表|上限管理');
@@ -517,11 +517,11 @@ assert.ok(mgr.includes('中村友香担当') && mgr.includes('事務担当'), '�
   assert.ok(nakamura.slice(0, nakamura.indexOf('中村友香担当')).includes('href="#leo/nikki"'), '児発管の毎日やるに日誌は残す');
   assert.ok(sec.includes('href="#leo/master"'), '中村の欄に入力画面');
   const masterBtn = (sec.match(/<a class="tile big" href="#leo\/master"[^>]*>[\s\S]*?<\/a>/) || [])[0] || '';
-  assert.ok(masterBtn.includes('</span>型表・<br>配慮の入力</a>'), '担当のボタン題名は型表・配慮の入力（配慮の入力は二行目）');
+  assert.ok(masterBtn.includes('</span>型表の<br>入力</a>'), '担当のボタン題名は型表の入力（入力は二行目）');
   assert.ok(!masterBtn.includes('送迎の配慮の入力'), '担当のボタンは短い題名');
-  assert.strictEqual(leo.tiles.find(t => t[2] === '#leo/master')[1], '送迎の型表・配慮の入力', 'タイル本体の名前は送迎の型表・配慮の入力（配置表・管理表は外した）');
+  assert.strictEqual(leo.tiles.find(t => t[2] === '#leo/master')[1], '送迎 型表の入力', 'タイル本体の名前は送迎 型表の入力（配置表・管理表は外した）');
   assert.strictEqual(leo.tiles.find(t => t[2] === '#leo/master')[6], '児発管');
-  assert.strictEqual(leo.short['送迎の型表・配慮の入力'], '型表・配慮の入力');
+  assert.strictEqual(leo.short['送迎 型表の入力'], '型表の入力');
 
   assert.ok(sec.includes('href="#leo/jukyusha"') && sec.includes('受給者証の入力（保護者から）'), '中村の欄に受給者証');
   assert.ok(sec.includes('href="#leo/jidobetsu"') && sec.includes('サービス提供<br>実績記録'), '中村の欄にサービス提供実績記録（実績記録は二行目）');
@@ -569,7 +569,7 @@ assert.ok(mgr.includes('中村友香担当') && mgr.includes('事務担当'), '�
   assert.ok(!leo.who[0][1].includes('利用契約書・重要事項説明書'), '中村の欄に契約書を重ねない');
   assert.ok(leo.who[1][1].includes('利用料実費請求'), '事務担当の欄には残す');
   assert.ok(leo.groups[1][2].includes('利用料実費請求'), '事務・計画にも残す');
-  assert.ok(!leo.who[1][1].includes('送迎の型表・配慮の入力'), '事務担当の欄には置かない');
+  assert.ok(!leo.who[1][1].includes('送迎 型表の入力'), '事務担当の欄には置かない');
   assert.ok(leo.groups[0][2].includes('送迎'), '現場の送迎はそのまま');
   const jim = renderLeoHome('事務', '管理者');
   const jsec = jim.slice(jim.indexOf('事務担当'));
