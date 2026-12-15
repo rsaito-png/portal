@@ -36,7 +36,7 @@ sandbox.$ = () => null;
 vm.createContext(sandbox);
 vm.runInContext(read('leo_left.js'), sandbox, { filename: 'leo_left.js' });
 vm.runInContext(read('gl.js'), sandbox, { filename: 'gl.js' });
-vm.runInContext(read('leo.js') + '\nthis.__m = { LEO_VIEWS, monGoalsFromHonan, monGoalList, monPrintHtml, monDiaryLines, monOffice };', sandbox, { filename: 'leo.js' });
+vm.runInContext(read('leo.js') + '\nthis.__m = { LEO_VIEWS, monGoalsFromHonan, monGoalList, monPrintHtml, monDiaryLines, monOffice, monMaskNames };', sandbox, { filename: 'leo.js' });
 const { LEO_VIEWS, monGoalsFromHonan, monGoalList, monPrintHtml, monDiaryLines, monOffice } = sandbox.__m;
 
 (async () => {
@@ -129,6 +129,19 @@ const { LEO_VIEWS, monGoalsFromHonan, monGoalList, monPrintHtml, monDiaryLines, 
   const plan = await LEO_VIEWS.plan();
   assert.ok(plan.includes('モニタリングシートを開く'));
   assert.ok(plan.includes('#leo/monitoring?child=' + encodeURIComponent('児童A')));
+
+  // 人名を〇〇にかえる（見本の名前だけ）
+  const { monMaskNames } = sandbox.__m;
+  const others = ['見本 たろう', '試験 はなこ'];
+  const mask = t => monMaskNames(t, '本人 さくら', others).text;
+  assert.strictEqual(mask('たろうくんと一緒に遊びました（6月）。'), '〇〇くんと一緒に遊びました（6月）。');
+  assert.strictEqual(mask('公園ではなこちゃんが順番をゆずりました（5月）。'), '公園で〇〇ちゃんが順番をゆずりました（5月）。');
+  assert.strictEqual(mask('山田先生と散歩しました（7月）。'), '〇〇先生と散歩しました（7月）。');
+  assert.strictEqual(mask('先生に手伝ってもらいました（7月）。'), '職員に手伝ってもらいました（7月）。');
+  assert.strictEqual(mask('見本 たろうが来ました。試験はなこと遊びました。'), '〇〇が来ました。〇〇と遊びました。');
+  assert.strictEqual(mask('ちゃんと座って食べられました（6月）。赤ちゃんの声がしても落ち着けました（6月）。'), 'ちゃんと座って食べられました（6月）。赤ちゃんの声がしても落ち着けました（6月）。');
+  assert.strictEqual(mask('さくらちゃんと呼ばれて笑いました（6月）。'), 'さくらちゃんと呼ばれて笑いました（6月）。', '本人の名前はかえない');
+  assert.strictEqual(monMaskNames('〇〇くんと遊びました。', '本人 さくら', others).count, 0);
 
   const rules = await import('file://' + path.join(root, 'supabase/functions/monitoring-eval/rules.js'));
   const okRow = [{ goal: '衣服を整える。', trend: '自分で上着を整えました（5月）。公園で順番をゆずりました（6月）。', rating: 3, issues: 'これからも活動の中で様子を見守っていきます。' }];

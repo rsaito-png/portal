@@ -3816,6 +3816,59 @@ async function monSave(force) {
     if (msg && force) msg.textContent = '保存しました。';
   } catch (e) { if (msg) msg.textContent = e.message; }
 }
+// モニタリングシート：AIの評価文に人名が残っていたら「〇〇」にかえる（2026-12-15）。
+// 見つけ方はサーバの検査（monitoring-eval/rules.js）と同じ：〇〇くん・〇〇ちゃん・先生、ほかの児童の名前。
+// 本人（そのシートの児童）の名前はかえない。「ちゃんと」「赤ちゃん」など人名でない言葉はかえない。
+function monNameParts(n) {
+  const raw = String(n || '').trim();
+  const parts = raw.split(/[\s\u3000]+/).filter(Boolean);
+  const out = new Set([planNormName(raw)]);
+  // 名簿は「姓 名」。本文では名だけ（例：たろうくん）で出ることも多いので名も見る（1文字の名はふつうの言葉と重なるので見ない）
+  if (parts.length >= 2 && parts[parts.length - 1].length >= 2) out.add(parts[parts.length - 1]);
+  return [...out].filter(x => x.length >= 2);
+}
+function monMaskNames(text, child, otherNames) {
+  let t = String(text || '');
+  let count = 0;
+  const selfNorm = planNormName(child);
+  const selfParts = new Set(monNameParts(child));
+  if (selfNorm) selfParts.add(selfNorm);
+  const isSelf = s => { const k = planNormName(s); return !!k && [...selfParts].some(p => p === k || (k.length >= 2 && p.endsWith(k))); };
+  const escRe = c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // 1. ほかの児童の名前（名簿から）。長いものから先にかえる。空白入り（姓 名）の書き方にも当てる
+  const others = [];
+  for (const n of otherNames || []) {
+    if (!planNormName(n) || planNormName(n) === selfNorm) continue;
+    for (const p of monNameParts(n)) if (!isSelf(p)) others.push(p);
+  }
+  for (const p of [...new Set(others)].sort((a, b) => b.length - a.length)) {
+    const re = new RegExp(p.split('').map(escRe).join('[\\s\\u3000]?'), 'g');
+    t = t.replace(re, () => { count++; return '〇〇'; });
+  }
+  const notName = /^(?:お|皆|みん|みな|たく|坊|ぼっ|赤|あか|おじ|おば|兄|姉|弟|妹|隣|となり|こっち|そっち|あっち|どっち)$/;
+  // 2. 〇〇くん・〇〇ちゃん（「ちゃんと」「赤ちゃん」などは人名ではないので除く）
+  t = t.replace(/([^\s、。「」（）()]{1,16}?)(くん|ちゃん)(?!と|氏)/g, (m, pre, suf) => {
+    if (suf === 'ちゃん' && /[赤あ]$/.test(pre)) return m;
+    if (/〇〇$/.test(pre)) return m;
+    let i = pre.length;
+    while (i > 0 && !/[はがをにへとでもやのねよ、。！!？?「」（）()\s\u3000]/.test(pre[i - 1])) i--;
+    const name = pre.slice(i);
+    if (!name || notName.test(name) || isSelf(name)) return m;
+    count++;
+    return pre.slice(0, i) + '〇〇' + suf;
+  });
+  // 3. 〇〇先生は「〇〇」に、先生だけなら「職員」に（本人あての呼び方はそのまま）
+  t = t.replace(/([^\s、。「」（）()]{0,16}?)先生/g, (m, pre) => {
+    let i = pre.length;
+    while (i > 0 && !/[はがをにへとでもやのねよ、。！!？?「」（）()\s\u3000]/.test(pre[i - 1])) i--;
+    const name = pre.slice(i);
+    if (name && isSelf(name)) return m;
+    count++;
+    return pre.slice(0, i) + (name ? '〇〇先生' : '職員');
+  });
+  t = t.replace(/〇〇(?:[\s\u3000]*〇〇)+/g, '〇〇');
+  return { text: t, count };
+}
 async function monEval() {
   const msg = $('mon_msg');
   const got = monSnapNow();
@@ -3846,15 +3899,29 @@ async function monEval() {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { if (msg) msg.textContent = j.error || '評価を作れませんでした。'; return; }
     const made = j.rows || [];
+    // 人名が残っていたら自動で〇〇にかえる（目標文は計画書の原文なのでそのまま）
+    const monNames = [...document.querySelectorAll('#mon_child option')].map(o => o.value).filter(Boolean);
+    let masked = 0;
     monFillRows(got.rows.map((row, i) => {
       const hit = made[i] || {};
-      return { goal: row.goal, trend: hit.trend || '', rating: hit.rating == null ? '' : String(hit.rating), issues: hit.issues || '' };
+      const tr = monMaskNames(hit.trend || '', got.child, monNames);
+      const is = monMaskNames(hit.issues || '', got.child, monNames);
+      masked += tr.count + is.count;
+      return { goal: row.goal, trend: tr.text, rating: hit.rating == null ? '' : String(hit.rating), issues: is.text };
     }));
     if (j.update_label && $('mon_label') && !got.update_label) $('mon_label').value = j.update_label;
     window.MON_SOURCE = 'AI';
     await monSave(true);
     window.MON_SOURCE = '手入力';
-    if (msg) msg.textContent = j.warning ? j.warning : '評価を入れました。確認して直してから印刷してください。';
+    let warn = String(j.warning || '');
+    if (warn && masked) {
+      // 人名の注意は、もう〇〇にかえたので出さない。ほかの注意だけ残す
+      const head = warn.split('\n')[0];
+      const rest = warn.split('\n').slice(1).filter(l => l && !/人名|他の児童の名前|職員名/.test(l));
+      warn = rest.length ? [head, ...rest].join('\n') : '';
+    }
+    const note = masked ? '人名を〇〇にかえました。' : '';
+    if (msg) msg.textContent = [note, warn || (note ? '確認して直してから印刷してください。' : '')].filter(Boolean).join('\n') || '評価を入れました。確認して直してから印刷してください。';
   } catch (e) { if (msg) msg.textContent = e.message; }
 }
 function monPrint() {
