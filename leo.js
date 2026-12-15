@@ -3538,7 +3538,23 @@ function monGoalsFromHonan(text) {
       short_term.push(l.replace(/^目標[：:]\s*/, ''));
     });
   }
-  return { long_term, short_term };
+  // 古いGoogleドキュメントから取り込んだ計画書は【長期目標】の見出しがなく、「長期目標：〜」や【個別支援目標と内容】の書き方になっている。
+  // 今までの読み方で取れなかったときだけ、その書き方から読む（取れていた計画書の結果は変えない）。
+  let lt = long_term, st = short_term;
+  if (!lt) {
+    const m = plain.match(/^[ \t]*[-・]?[ \t]*長期目標[ \t]*[：:][ \t]*(\S[^\n]*)$/m);
+    if (m) lt = m[1].trim();
+  }
+  if (!st.length) {
+    const kobetsu = section(/【\s*個別支援目標[^】]*】/);
+    if (kobetsu) {
+      kobetsu.split('\n').map(l => l.trim()).forEach(l => {
+        const gm = l.match(/^目標[：:][ \t]*(\S.*)$/);
+        if (gm) st.push(gm[1].trim());
+      });
+    }
+  }
+  return { long_term: lt, short_term: st };
 }
 function monGoalList(parsed) {
   const out = [];
@@ -3804,8 +3820,15 @@ async function monEval() {
   const msg = $('mon_msg');
   const got = monSnapNow();
   if (!got.child) { if (msg) msg.textContent = '児童を選んでください。'; return; }
-  const goals = got.rows.map(r => r.goal.trim()).filter(Boolean);
-  if (!goals.length) { if (msg) msg.textContent = '目標を入れてから押してください。'; return; }
+  let goals = got.rows.map(r => r.goal.trim()).filter(Boolean);
+  // 目標の欄が全部空なら、計画書から読んだ目標（画面を開いたときに読んだもの）を表に入れてから評価する。
+  const planSrc = (window.MON_PLAN_ROWS || []).map(g => String(g || '').trim()).filter(Boolean);
+  if (!goals.length && planSrc.length) {
+    monFillRows(planSrc.map(g => ({ goal: g })));
+    got.rows = monReadRows();
+    goals = got.rows.map(r => r.goal.trim()).filter(Boolean);
+  }
+  if (!goals.length) { if (msg) msg.textContent = planSrc.length ? '目標を入れてから押してください。' : '目標の欄が空で、計画書からも目標を取り出せませんでした。目標を入れてから押してください。'; return; }
   if (got.rows.some(r => r.trend || r.issues || r.rating) && !confirm('AIの評価で、いまの推移・評価・課題を上書きします。よろしいですか？')) return;
   if (DEMO) {
     monFillRows(got.rows.map(r => r.goal.trim() ? { goal: r.goal, trend: '公園で鬼ごっこをして、友だちに順番をゆずる姿がありました（5月）。', rating: '3', issues: 'できたことを一緒に喜びながら、これからも活動の中で様子を見守っていきます。' } : r));

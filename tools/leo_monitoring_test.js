@@ -61,6 +61,12 @@ const { LEO_VIEWS, monGoalsFromHonan, monGoalList, monPrintHtml, monDiaryLines, 
   assert.strictEqual(parsed.short_term.join('|'), '衣服を自分で整える。|もう一度やってみる。');
   assert.strictEqual(monGoalList(parsed)[0], parsed.long_term);
 
+  // 古いGoogleドキュメントの書き方（「長期目標：〜」と【個別支援目標と内容】）。見本の文。
+  const oldStyle = '個別支援計画書（本案）\n\n【総合的な援助の方針】\n\n方針の文。\n\n長期目標：落ち着いて過ごす。\n\n短期目標：得意な活動で落ち着く。\n\n【個別支援目標と内容】\n\n1.  健康・生活\n    目標：安全に過ごす。\n    支援内容：見守る。\n2.  運動・感覚\n    目標：静かな場所で落ち着く。\n    支援内容：部屋を用意する。\n\n以上説明を受けました。\n';
+  const oldParsed = monGoalsFromHonan(oldStyle);
+  assert.strictEqual(oldParsed.long_term, '落ち着いて過ごす。', '古い書き方の長期目標');
+  assert.strictEqual(oldParsed.short_term.join('|'), '安全に過ごす。|静かな場所で落ち着く。', '古い書き方の領域ごとの目標');
+
   const lines = monDiaryLines([
     { day: '2026-05-01', child: '児童A', activity_text: '鬼ごっこをした。' },
     { day: '2026-05-01', child: '児童B', text: '別の子の記録' },
