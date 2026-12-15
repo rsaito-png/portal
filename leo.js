@@ -1147,7 +1147,7 @@ async function hyView(oid = 'leo') {
   const isNew = r => unread ? unread.has(r.id) : r.id > seen;
   const notRead = r => staff.filter(p => !(readers[r.id] || new Set()).has(p.user_id)).map(p => p.nikki_name);
   const dt = d => new Date(d).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  return `<h3>ヒヤリハット（${esc(H.office)}）</h3>${demoNote()}<p class="note">ヒヤッとしたこと・ハッとしたこと、けがや事故につながりそうだったこと、再発防止のため全員で共有したいことを書いてください。すぐ直せて問題にならなかった軽微なことは書かなくて大丈夫です。全員で読んで、同じことを起こさないための記録です（責める記録ではありません）。</p>
+  return `<h3>ヒヤリハット（${esc(H.office)}）</h3>${demoNote()}
     <details class="card" ${/new=1|from=line/.test(location.hash + location.search) ? "open" : ""}><summary><b>＋ 報告する</b></summary>
       <div class="rec"><label>いつ<input type="datetime-local" id="hy_at"></label>
       <label>どこで<input id="hy_place" placeholder="${esc(H.place)}"></label>
