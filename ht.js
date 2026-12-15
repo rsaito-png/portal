@@ -345,9 +345,47 @@ function htComm() {
     const sib = l.joint_id ? D.cl.filter(x => x.joint_id === l.joint_id) : [l], names = sib.map(x => (D.com.find(c => c.id === x.committee_id) || {}).name || x.committee_id).join('・');
     const fx = htFixed(l), open = l.joint_id ? `htJointForm('${esc(l.joint_id)}')` : `htCommOpen('${l.id}')`;
     return `<tr><td>${fx ? '' : '<span class="chip now">下書き</span><br>'}${htFmtDT(l.held_at)}${fx ? '' : '<br><small>（予定）</small>'}</td><td>${l.joint_id ? '<span class="chip">合同</span> ' : ''}${esc(names)}</td><td>${esc(l.office_ids.map(htOffName).join('、'))}</td><td>${esc(l.decisions || '').slice(0, 80)}</td><td>${fx ? `<button class="htb g" onclick="htMinutes('${l.id}')">議事録PDF</button>` : `<button class="htb" onclick="${open}">開く</button>`}</td></tr>`; }).join('');
-  return `${htCommHow()}<h4>委員会ごとの状況</h4><div class="htw"><table class="htt"><tr><th>委員会</th><th>前回開催</th><th>次回期限</th><th>今年度の予定</th><th></th></tr>${rows}</table></div>
+  return `${htCommHow()}${htGbBox()}<h4>委員会ごとの状況</h4><div class="htw"><table class="htt"><tr><th>委員会</th><th>前回開催</th><th>次回期限</th><th>今年度の予定</th><th></th></tr>${rows}</table></div>
   <h4>開催記録（議事録）</h4><div class="htw"><table class="htt"><tr><th>日時</th><th>委員会</th><th>対象事業所</th><th>決定事項</th><th></th></tr>${logs || '<tr><td colspan=5>まだ開催記録がありません</td></tr>'}</table></div>${htLogList('cl')}
   <p class="note">「下書き」は開催前の議題・議事録の案です。前回開催・期限・議事録PDFには数えません。「見本」も数えません。合同で開いた回は、選んだ委員会それぞれの開催記録として数えます。</p>`;
+}
+// ---------- 委員会タブの「Grok Botに頼む」（Edge Function ht-bot-request 経由。頼める人＝public.ht_bot_can_ask()：全事業所の管理者＋ht_bot_allowed）
+const HTGB = { can: null, ok: true, rows: [], loaded: false, busy: false, msg: '' };
+const HTGB_ST = { '受付': ['#fff0b3', '受け付けました'], '送信待ち': ['#fff0b3', '受け付けました（送るのを待っています）'], '対応中': ['#d9e8fb', '対応しています'], '完了': ['#d6ecd9', '完了'], '確認待ち': ['#ffe0b3', '確認をお願いします'], 'お断り': ['#fbd9d9', 'お断り'], 'エラー': ['#fbd9d9', 'エラー'] };
+function htGbSess() { try { return JSON.parse(localStorage.getItem('sess') || '{}') || {}; } catch (e) { return {}; } }
+async function htGbLoad() {
+  const C = window.PORTAL_CONFIG, s = htGbSess(), h = { apikey: C.supabaseKey, Authorization: 'Bearer ' + (s.token || ''), 'Content-Type': 'application/json' };
+  try { const r = await fetch(C.supabaseUrl + '/rest/v1/rpc/ht_bot_can_ask', { method: 'POST', headers: h, body: '{}' }); HTGB.can = r.ok && (await r.json()) === true; } catch (e) { HTGB.can = false; }
+  if (HTGB.can) { const r = await htTry('ht_bot_requests?select=id,created_at,request_text,status,reply_text&requester_email=eq.' + encodeURIComponent(HT.D.me) + '&order=created_at.desc&limit=10'); HTGB.ok = r.ok; HTGB.rows = r.rows || []; }
+  HTGB.loaded = true; htGbPaint();
+}
+function htGbPaint() { const el = document.getElementById('htgb'); if (!el) return; const t = document.getElementById('htgb_text'), v = t ? t.value : ''; el.outerHTML = htGbBox(); const n = document.getElementById('htgb_text'); if (n && v) n.value = v; }
+function htGbBox() {
+  if (!HTGB.loaded) { setTimeout(htGbLoad, 0); return '<div id="htgb"></div>'; }
+  if (!HTGB.can) return '<div id="htgb"></div>';
+  const list = !HTGB.ok ? '<p style="font-size:24px">読み込めませんでした。「更新」を押してください。</p>' : !HTGB.rows.length ? '<p style="font-size:24px">まだ頼んだことはありません。</p>'
+    : HTGB.rows.map(r => { const [bg, lb] = HTGB_ST[r.status] || ['#eee', r.status]; return `<div class="htbot-item"><div class="htbot-head"><span>${esc(htFmtDT(r.created_at))}</span><span class="chip" style="background:${bg}">${esc(lb)}</span></div><div class="htbot-req">${esc(r.request_text)}</div>${r.reply_text ? `<div class="htbot-reply"><b>Grok Botからの返事</b><div>${esc(r.reply_text).replace(/\n/g, '<br>')}</div></div>` : ''}</div>`; }).join('');
+  return `<div id="htgb" class="htbot" style="font-size:26px"><b style="font-size:34px;display:block">🤖 Grok Botに頼む</b>
+    <p style="font-size:24px;margin:4px 0">頼めること：議事録の下書き、日にちの変更、受講状況のまとめ。返事はあとでここに届きます。</p>
+    <textarea id="htgb_text" rows="4" maxlength="2000" style="font-size:26px" placeholder="例：12/22（火）13:30で合同委員会の議事録の下書きを作って"></textarea>
+    <button type="button" class="htb" id="htgb_send" style="font-size:30px;padding:12px 18px;width:100%" onclick="htGbSend()"${HTGB.busy ? ' disabled' : ''}>Grok Botに頼む</button>
+    ${HTGB.msg ? `<p style="font-size:24px;margin:6px 0"><b>${esc(HTGB.msg)}</b></p>` : ''}
+    <div class="htbot-hist"><h4 style="font-size:26px">頼んだこと（新しい10件） <button type="button" class="htb g" style="font-size:24px" onclick="htGbLoad()">更新</button></h4>${list}</div></div>`;
+}
+async function htGbSend() {
+  const t = document.getElementById('htgb_text'), body = (t && t.value || '').trim();
+  if (!body) { alert('頼みたいことを書いてください'); if (t) t.focus(); return; }
+  if (body.length > 2000) { alert('2000文字以内にしてください'); return; }
+  const C = window.PORTAL_CONFIG, s = htGbSess();
+  HTGB.busy = true; HTGB.msg = '送っています…'; htGbPaint();
+  try {
+    const r = await fetch(C.supabaseUrl + '/functions/v1/ht-bot-request', { method: 'POST', headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + (s.token || ''), 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || ('エラー ' + r.status));
+    const tt = document.getElementById('htgb_text'); if (tt) tt.value = '';
+    HTGB.msg = '受け付けました。返事はあとでここに届きます。';
+  } catch (e) { HTGB.msg = '送れませんでした：' + e.message; }
+  HTGB.busy = false; await htGbLoad();
 }
 // 委員会のやり方（いちばん上・大きな文字）
 function htCommHow() {
