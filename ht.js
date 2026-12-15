@@ -241,7 +241,7 @@ function htGuide() {
   const pass = mine.find(htPassed);
   const mats = D.mat.filter(x => x.training_id === t.id && x.active);
   const big = 'font-size:28px!important;padding:14px 18px!important;display:block!important;width:100%!important;margin:8px 0!important;text-align:center;box-sizing:border-box';
-  const vid = mats.map(x => `<a class="htb g" style="${big};text-decoration:none" href="${esc(x.url)}" target="_blank" rel="noopener">① ${esc(x.kind)}を見る${x.minutes ? '（約' + x.minutes + '分）' : ''}</a>`).join('');
+  const vid = mats.slice().sort((a, b) => (a.sort || 0) - (b.sort || 0)).map((x, i) => `<a class="htb g" style="${big};text-decoration:none${i ? ';opacity:.8;font-size:24px!important' : ''}" href="${esc(x.url)}" target="_blank" rel="noopener">${i ? '【参考・任意】' : '① '}${esc(x.kind)}を見る${x.minutes ? '（約' + x.minutes + '分）' : ''}</a>`).join('');
   const done = pass ? `<p style="font-size:26px;margin:8px 0">✅ 受講済みです（${htFmtD(pass.taken_at)}${pass.rate != null ? '・得点 ' + pass.rate + '%' : ''}）。</p>` : '';
   return `<div id="htguide" class="htmo now" style="font-size:26px"><b style="font-size:28px">${esc(t.name)}のやり方</b>${done}
     ${vid}${canQuiz ? `<button class="htb" style="${big}" onclick="htQuiz('${t.id}')">② テストを受ける</button>` : ''}
