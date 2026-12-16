@@ -88,13 +88,16 @@ language sql
 set search_path to ''
 as $function$ select private.ht_mark_own_watched(p_training_id) $function$;
 
-revoke all on function public.ht_mark_own_watched(text) from public;
+revoke all on function public.ht_mark_own_watched(text) from public, anon;  -- 既定権限で anon に付くため外す
 grant execute on function public.ht_mark_own_watched(text) to authenticated, service_role;
 
--- まだ済んでいない T10 の依頼（id 120〜124）の文面から「テスト」を外す。済んだ 125 はそのまま。状態は変えない。メールは出ない。
-update public.staff_todo
-   set title = '【法定研修】こども性暴力防止法 従事者研修（動画約17分を見て「視聴しました」を押す）',
-       note = replace(note,
-         '要点動画（約17分）を見たら、法定研修の「こども性暴力防止法」から「テストを受ける」で10問と感想を入れてください。',
-         '要点動画（約17分）を見たら、法定研修の「こども性暴力防止法」で「視聴しました（受講済みにする）」を押してください。テストはありません。')
- where source_key like 'ht:T10:%' and status <> 'done';
+-- 注意：依頼（staff_todo 120〜124）の文面は変えていない。
+-- 当初は下の UPDATE で「テスト」を外す予定だったが、MCP からの実行は staff_todo_guard に
+-- 「指示の内容は本人は変えられません」で拒否され、全体が巻き戻った（トリガーは止めていない）。
+-- そのため 120〜124 の題名と説明は「→テスト提出」「テストを受ける…10問と感想」のまま。
+-- update public.staff_todo
+--    set title = '【法定研修】こども性暴力防止法 従事者研修（動画約17分を見て「視聴しました」を押す）',
+--        note = replace(note,
+--          '要点動画（約17分）を見たら、法定研修の「こども性暴力防止法」から「テストを受ける」で10問と感想を入れてください。',
+--          '要点動画（約17分）を見たら、法定研修の「こども性暴力防止法」で「視聴しました（受講済みにする）」を押してください。テストはありません。')
+--  where source_key like 'ht:T10:%' and status <> 'done';
