@@ -1147,7 +1147,20 @@ async function hyView(oid = 'leo') {
   const isNew = r => unread ? unread.has(r.id) : r.id > seen;
   const notRead = r => staff.filter(p => !(readers[r.id] || new Set()).has(p.user_id)).map(p => p.nikki_name);
   const dt = d => new Date(d).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  return `<h3>ヒヤリハット（${esc(H.office)}）</h3>${demoNote()}
+  // 2026-12-16：カードは「12月1日 16:15　場所　種類」「名前　サービス」の2行。その下は三角で開く
+  const dtHy = d => { const o = {}; new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(d)).forEach(p => o[p.type] = p.value); return `${+o.month}月${+o.day}日 ${o.hour}:${o.minute}`; };
+  const hyCss = `<style>
+.hy-card .hy-l1,.hy-card .hy-l2{line-height:1.5;overflow-wrap:anywhere}
+.hy-card .hy-l2{font-weight:400}
+.hy-card details.hy-det{margin:4px 0 0}
+.hy-card details.hy-det>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 2px;color:#2f7350;font-size:inherit;user-select:none}
+.hy-card details.hy-det>summary::-webkit-details-marker{display:none}
+.hy-card details.hy-det>summary::before{content:'▶';font-size:.85em;display:inline-block;transition:transform .15s}
+.hy-card details.hy-det[open]>summary::before{transform:rotate(90deg)}
+.hy-card .hy-body,.hy-card .hy-body p,.hy-card .hy-body .note,.hy-card .hy-body label{font-size:1em!important;line-height:1.6}
+.hy-card .hy-body p{margin:6px 0}
+</style>`;
+  return `<h3>ヒヤリハット（${esc(H.office)}）</h3>${hyCss}${demoNote()}
     <details class="card" ${/new=1|from=line/.test(location.hash + location.search) ? "open" : ""}><summary><b>＋ 報告する</b></summary>
       <div class="rec"><label>いつ<input type="datetime-local" id="hy_at"></label>
       <label>どこで<input id="hy_place" placeholder="${esc(H.place)}"></label>
@@ -1158,13 +1171,15 @@ async function hyView(oid = 'leo') {
       <label>その場でしたこと<textarea id="hy_resp" rows="2"></textarea></label>
       <label>次に起こさないための工夫（思いつけば）<textarea id="hy_prev" rows="2"></textarea></label>
       <button onclick="hySave('${oid}')">送る</button><div id="hy_msg"></div></div></details>
-    ${rows.map(r => `<div class="card rec" style="${r.status === '未確認' ? 'border-left:6px solid #d33' : ''}">
-      ${isNew(r) ? '<span class="badge">新着</span> ' : ''}<b>${esc(r.kind)}</b>　${dt(r.occurred_at)}　${esc(r.place || '')}${r.child_label ? '　' + esc(r.child_label) : ''}${r.service ? `　<span class="note">${esc(r.service)}</span>` : ''}
-      <p style="white-space:pre-wrap">${esc(r.what)}</p>${r.response ? `<p class="note">その場の対応：${esc(r.response)}</p>` : ''}
-      ${r.prevention ? `<p><b>再発防止：</b>${esc(r.prevention)}</p>` : ''}${r.manager_comment ? `<p class="note">確認者より：${esc(r.manager_comment)}</p>` : ''}
+    ${rows.map(r => `<div class="card rec hy-card" style="${r.status === '未確認' ? 'border-left:6px solid #d33' : ''}">
+      <div class="hy-l1">${isNew(r) ? '<span class="badge">新着</span> ' : ''}${[dtHy(r.occurred_at), esc(r.place || ''), esc(r.kind || '')].filter(Boolean).join('　')}</div>
+      ${r.child_label || r.service ? `<div class="hy-l2">${[r.child_label ? esc(r.child_label) : '', r.service ? esc(r.service) : ''].filter(Boolean).join('　')}</div>` : ''}
+      <details class="hy-det"><summary aria-label="くわしく見る"></summary><div class="hy-body">
+      <p style="white-space:pre-wrap">${esc(r.what)}</p>${r.response ? `<p>その場の対応：${esc(r.response)}</p>` : ''}
+      ${r.prevention ? `<p><b>再発防止：</b>${esc(r.prevention)}</p>` : ''}${r.manager_comment ? `<p>確認者より：${esc(r.manager_comment)}</p>` : ''}
       <p class="note">${r.source === 'LINE' ? 'LINEから・' : ''}${r.status}${staff.length ? (notRead(r).length ? '　まだ読んでいない人：' + notRead(r).map(esc).join('、') : '　全員読みました') : ''}</p>
       ${canManage() && r.status === '未確認' ? `<label>再発防止の改善策<textarea id="hp_${r.id}" rows="2">${esc(r.prevention || '')}</textarea></label>
-        <label>ひとこと（全員に見えます）<input id="hc_${r.id}"></label><button onclick="hyCheck(${r.id}, '${oid}')">確認した</button>` : ''}</div>`).join('') || '<p>まだ報告はありません。</p>'}`;
+        <label>ひとこと（全員に見えます）<input id="hc_${r.id}"></label><button onclick="hyCheck(${r.id}, '${oid}')">確認した</button>` : ''}</div></details></div>`).join('') || '<p>まだ報告はありません。</p>'}`;
 }
 LEO_VIEWS.hiyari = () => hyView('leo');
 // 金斗雲・茶夢のヒヤリハット（#kintoun/hiyari・#chamu/hiyari）
