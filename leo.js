@@ -2430,7 +2430,6 @@ LEO_VIEWS.check = async function () {
     : `<div class="card" style="background:#f3e0d4"><b>0件になったら「済」です。</b>安藤さんへ「上限管理を始められます」と届きます。</div>`;
   return `<h3>${y}年${m}月分の月末チェック</h3>${demoNote()}
     <p class="ptabs"><button type="button" onclick="leoCheckShift(-1)">← 前の月</button> <b>${y}年${m}月</b>${chip} <button type="button" onclick="leoCheckShift(1)">次の月 →</button></p>
-    <p class="note">問題がある行だけを出しています。ボタンを押して直し、戻ってくると件数が更新されます。全部直して要修正が0件になったら、私への依頼で「済」を押します。</p>
     ${fixRows.length ? fixRows.map(leoCheckRowHtml).join('') : '<p>要修正はありません。</p>'}
     ${warnRows.length ? `<div id="chk_warn"><h4>注意（「済」の条件には入りません）</h4>` + warnRows.map(leoCheckRowHtml).join('') + '</div>' : ''}
     ${chairRows.length ? `<div id="chk_chair"><h4>齊藤さんへ（受給者証・契約の期限）</h4>` + chairRows.map(leoCheckRowHtml).join('') + '</div>' : ''}
