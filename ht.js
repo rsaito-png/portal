@@ -221,7 +221,7 @@ function htTrain() {
     <td><span class="chip ok">証跡あり ${s.evOk}</span><br><span class="chip ng">証跡なし ${s.evNg}</span>${s.unconf ? `<br><small>未確認 ${s.unconf}</small>` : ''}</td>
     <td>${mats.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.kind)}</a>`).join('　')}</td>
     <td><button class="htb g" onclick="htImpl('${t.id}')">実施記録PDF</button><button class="htb g" onclick="htCert()">受講証明書</button>
-    ${canQuiz ? `<br><button class="htb" onclick="htQuiz('${t.id}')">テストを受ける</button><br><small>点数・気づき・計画は自動で記録されます</small><br>` : ''}
+    ${canQuiz ? (htWatchOnly(t.id) ? `<br><button class="htb" onclick="htWatched('${t.id}')">視聴しました（受講済みにする）</button><br><small>動画を見たら押すだけです。テストはありません</small><br>` : `<br><button class="htb" onclick="htQuiz('${t.id}')">テストを受ける</button><br><small>点数・気づき・計画は自動で記録されます</small><br>`) : ''}
     ${canEdit ? `<button class="htb g" onclick="htRecForm('${t.id}')">紙で受けた分の記録を入力</button>` : ''}
     ${D.isAll ? `<button class="htb" onclick="htConfirm('${t.id}')"${s.unconf ? '' : ' disabled style="opacity:.4"'}>統括責任者確認</button>` : ''}</td></tr>`; }).join('');
   const ev = D.ev.filter(e => e.active && htAppliesScope(e)).map(e => {
@@ -230,6 +230,15 @@ function htTrain() {
   return htGuide() + `<div class="htw"><table class="htt"><tr><th>研修</th><th>受講</th><th>証跡</th><th>教材</th><th></th></tr>${rows}</table></div>
   <p class="note">「実施記録PDF」「受講証明書」は印刷画面が開きます（「PDFに保存」を選べます）。事業所を選んでいるときはその事業所分、「全事業所」のときは事業所ごとに1枚ずつ出ます。手入力の記録は「証跡なし」と区別して表示されます。</p>
   <h4>訓練・点検・計画見直し</h4><div class="htw"><table class="htt"><tr><th>項目</th><th>予定月</th><th>実施</th><th></th></tr>${ev}</table></div>${htLogList('rec')}${htLogList('evl')}`;
+}
+// 見るだけで受講済みになる研修（2026-12-16 齊藤さん：T10 こども性暴力防止法はテストなし）
+const htWatchOnly = id => id === 'T10';
+async function htWatched(tid) {
+  const D = HT.D, t = D.tr.find(x => x.id === tid); if (!t) return;
+  const me = htMeStaff();
+  if (me && D.rec.some(r => r.fy === HT.fy && r.staff_id === me.id && r.training_id === tid && htPassed(r))) { alert('もう受講済みです。'); return; }
+  try { await htRpc('ht_mark_own_watched', { p_training_id: tid }); alert('受講済みにしました。'); await htRefresh(); }
+  catch (e) { alert(e.message); }
 }
 // 「私への依頼」のリンク（#ht/train/T01）から来たときの手順。動画→テストの2つだけ。記録はテストの提出で自動で入る
 function htMeStaff() { const D = HT.D; return D.myStaff || D.staff.find(s => (s.email || '').toLowerCase() === D.me) || null; }
@@ -243,6 +252,9 @@ function htGuide() {
   const big = 'font-size:28px!important;padding:14px 18px!important;display:block!important;width:100%!important;margin:8px 0!important;text-align:center;box-sizing:border-box';
   const vid = mats.slice().sort((a, b) => (a.sort || 0) - (b.sort || 0)).map((x, i) => `<a class="htb g" style="${big};text-decoration:none${i ? ';opacity:.8;font-size:24px!important' : ''}" href="${esc(x.url)}" target="_blank" rel="noopener">${i ? '【参考・任意】' : '① '}${esc(x.kind)}を見る${x.minutes ? '（約' + x.minutes + '分）' : ''}</a>`).join('');
   const done = pass ? `<p style="font-size:26px;margin:8px 0">✅ 受講済みです（${htFmtD(pass.taken_at)}${pass.rate != null ? '・得点 ' + pass.rate + '%' : ''}）。</p>` : '';
+  if (htWatchOnly(t.id)) return `<div id="htguide" class="htmo now" style="font-size:26px"><b style="font-size:28px">${esc(t.name)}のやり方</b>${done}
+    ${vid}${canQuiz && !pass ? `<button class="htb" style="${big}" onclick="htWatched('${t.id}')">② 視聴しました（受講済みにする）</button>` : ''}
+    <p style="font-size:24px;margin:6px 0">①の動画（約17分）を見たら、②を押すだけです。テストはありません。押すと<b>受講済みとして自動で記録</b>され、依頼も自動で「済」になります。</p></div>`;
   return `<div id="htguide" class="htmo now" style="font-size:26px"><b style="font-size:28px">${esc(t.name)}のやり方</b>${done}
     ${vid}${canQuiz ? `<button class="htb" style="${big}" onclick="htQuiz('${t.id}')">② テストを受ける</button>` : ''}
     <p style="font-size:24px;margin:6px 0">テストの答え・気づき・計画を書いて「提出する」を押すだけです。点数・気づき・計画は<b>自動で記録</b>され、合格すれば依頼も自動で「済」になります。</p></div>`;
@@ -266,6 +278,7 @@ function htRecForm(tid) {
 }
 // ポータルで受講。閲覧のみはサーバが本人の行だけ採点して入れる。編集者の代理入力は従来どおり。
 function htQuiz(tid) {
+  if (htWatchOnly(tid)) return htWatched(tid);
   const D = HT.D, t = D.tr.find(x => x.id === tid), qs = D.qs.filter(q => q.training_id === tid);
   const viewOnly = htViewOnly();
   let cand;
@@ -509,7 +522,7 @@ function htImpl(tid) {
   const pages = htScope().filter(o => htApplies(t, o)).map(o => {
     const recs = D.rec.filter(r => r.fy === HT.fy && r.training_id === tid && r.offices.includes(o.id)), targets = htTargets(t, o), doneIds = new Set(recs.filter(htPassed).map(r => r.staff_id));
     const un = targets.filter(s => !doneIds.has(s.id)), mats = D.mat.filter(x => x.training_id === tid && x.active), conf = recs.filter(r => r.confirmed_at).sort((a, b) => b.confirmed_at.localeCompare(a.confirmed_at))[0];
-    const fmt = mats.some(x => x.kind === '動画') ? (mats.some(x => x.kind !== '動画') ? '動画視聴＋資料学習＋確認テスト' : '動画視聴＋確認テスト') : '資料学習＋確認テスト';
+    const fmt = htWatchOnly(tid) ? '動画視聴' : mats.some(x => x.kind === '動画') ? (mats.some(x => x.kind !== '動画') ? '動画視聴＋資料学習＋確認テスト' : '動画視聴＋確認テスト') : '資料学習＋確認テスト';
     return `<div class="pg"><h1>研修実施記録</h1>${htKV([['法人名', esc(corp)], ['事業所', esc(o.name) + '（' + esc(o.types.join('・')) + '）'], ['研修名', esc(t.name)], ['法定根拠', esc(t.basis || '')], ['年度', htRe(HT.fy)], ['実施期間', recs.length ? htFmtD(recs[recs.length - 1].taken_at) + ' 〜 ' + htFmtD(recs[0].taken_at) : '（記録なし）'], ['形式', fmt], ['講師・教材', esc(t.owner || '')], ['使用資料', mats.map(x => esc(x.title) + '<br><span class="nt">' + esc(x.url) + '</span>').join('<br>') || '—']])}
       <b>参加者一覧</b><table class="l"><tr><th>氏名</th><th>職種</th><th>受講日時</th><th>送信アカウント（本人確認）</th><th>点数</th><th>合否</th><th>証跡</th><th>所感</th></tr>${recs.map(r => { const s = D.staff.find(x => x.id === r.staff_id) || {}; return `<tr><td>${esc(r.staff_name)}</td><td>${esc(s.job || '')}</td><td>${htFmtDT(r.taken_at)}</td><td>${esc(r.submit_email || '')}</td><td>${r.rate ?? '-'}</td><td>${esc(r.passed || '')}</td><td>${esc(htEvLabel(r))}</td><td>${esc(r.impression || '')}</td></tr>`; }).join('') || '<tr><td colspan=8>なし</td></tr>'}</table>
       <b>未受講者</b><p>${un.map(s => esc(s.name)).join('、') || 'なし'}</p>
