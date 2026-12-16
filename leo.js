@@ -971,7 +971,7 @@ LEO_VIEWS.jidobetsu = async function () {
     service: JD_CHILD ? leoJidoService(JD_CHILD, kinds, pack.nk) : '',
     dayLink: day => '#leo/nikki?day=' + encodeURIComponent(day),
   });
-  const hint = '<p class="note jd-staff noprint">日付を押すと、その日の日誌が開きます。開始・終了や食事は日誌で直せます。</p>';
+  const hint = '';
   if (!JD_CHILD) return html + hint;
   let packLink;
   try { packLink = await jdConfirmPack(JD_CHILD, JD_MONTH); }

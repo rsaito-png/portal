@@ -295,8 +295,8 @@
       <div class="jd-pairs jd-money">${pair('お昼代', money(sheet && sheet.lunch))}${pair('おやつ代', money(sheet && sheet.snack))}${pair('利用者負担', money(sheet && sheet.burden))}${sheet && sheet.adjust ? pair('調整', money(sheet.adjust)) : ''}${pair('合計', money(sheet && sheet.total, 'jd-total'))}</div>
       ${v.jippiMissing ? '<p class="jd-miss">実費の記録を一部読めません。お昼代・おやつ代は、読めた分だけです。</p>' : (v.missing ? '<p class="jd-miss">食事の記録を一部読めません。備考は、読めた分だけです。</p>' : '')}
       ${table}
-    </div>${sheet ? '' : '<p class="note noprint">お子さまを選ぶと、その子の月の実績が上の表に出ます。</p>'}
-    <p class="note jd-staff noprint">上の表は職員の確認用です。保護者へは、下の「保護者へ送る」のコピーから送ります。</p></div>`;
+    </div>
+</div>`;
   }
   const api = {
     leoMealNorm, leoClip, leoMealFlag, leoMealPrefill, leoSnackYenValue, leoDayLogBody, leoMealBody,
