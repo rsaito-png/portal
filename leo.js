@@ -481,7 +481,7 @@ function leoSougeiMineHtml(me, rows, events, care, opts) {
     return `<h4>${fmtDay(d)}</h4>` + (jobs.length ? `<table><tr><th>時刻</th><th></th><th>児童</th><th>場所</th><th>車</th></tr>${jobs.map(tr).join('')}</table>` : '<p>担当はありません。</p>');
   }).join('');
   const extra = (events || []).filter(e => !logged.has(e.day) && !leoCalHidden(e) && (e.kind === '迎え' || e.kind === '送り') && same(e.staff, me));
-  const extraHtml = extra.length ? `<p class="note">${LEO_PLAN_NOTE}</p>${leoPlanTableHtml(extra, CARE)}` : '';
+  const extraHtml = extra.length ? `${leoPlanTableHtml(extra, CARE)}` : '';
   const inner = `${body}${extraHtml}`;
   if (opts && opts.embedded) return inner || '<p>担当はありません。</p>';
   return `<h3>${PLABEL[PERIOD]}の送迎（${esc(me) || '名前未登録'} さんの担当）</h3>${periodTabs('sougei')}${demoNote()}${inner}<p class="note"><a href="#leo/sougeiall">みんなの送迎を見る</a></p>`;
@@ -507,7 +507,7 @@ function leoSougeiAllHtml(rows, events, care, opts) {
     return `<h4>${fmtDay(d)}　${bad ? `<span style="color:#c00">未確定 ${bad}件</span>` : '全て確定'}</h4>${goneHtml}<div class="sheet-scroll"><table class="sougei-view"><tr><th>時刻</th><th></th><th>児童</th><th>場所</th><th>担当</th><th>車</th></tr>${jobs.map(j =>
       `<tr><td>${j.cal === 'del' ? '' : esc(j.t || '')}</td><td>${esc(j.k)}</td><td>${esc(j.c)}${CARE[j.c] ? `<br><small style="color:#c60">⚠ ${esc(CARE[j.c])}</small>` : ''}${leoCalMark(!!j.cal)}</td><td>${j.cal === 'del' ? '' : esc(j.p)}</td><td>${j.cal === 'del' ? '' : cell(j.dr, '未定')}</td><td>${j.cal === 'del' ? '' : cell(j.car, '未定')}</td></tr>`).join('')}</table></div>`;
   }).join('');
-  const planHtml = plan.length ? `<p class="note">${LEO_PLAN_NOTE}</p>${leoPlanTableHtml(plan, CARE)}` : '';
+  const planHtml = plan.length ? `${leoPlanTableHtml(plan, CARE)}` : '';
   const body = (nikkiHtml || planHtml) ? `${nikkiHtml}${planHtml}` : noTab();
   if (opts && opts.embedded) return body || '<p>この日の送迎はありません。</p>';
   return `<h3>${PLABEL[PERIOD]}の送迎（全員分）</h3>${periodTabs('sougeiall')}${demoNote()}<p><a href="#leo/sougei">自分の担当だけ見る</a>　<small>変更はカレンダー・日誌が正です。赤字は未確定（担当者か車が空）。</small></p>${body}`;

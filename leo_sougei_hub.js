@@ -108,12 +108,25 @@ function sgHubSyncDay(day) {
 }
 
 function sgHubCss() {
+  // 2026-12-16：送迎ページ上部のボタンを軽く・小さく整理。この画面（.sg-hub）の中だけ。
+  const B = 'html body.ui-app main ' + '.sg-hub'.repeat(20) + ' ';
+  const base = ['button', 'button:hover', 'button.on', 'button.on:hover'].map(x => B + x);
+  const off = ['button', 'button:hover'].map(x => B + '.sg-hub-tabs ' + x + ':not(.on), ' + B + '.sg-hub-seg ' + x + ':not(.on)').join(',');
+  const on = ['', ':hover'].map(x => B + '.sg-hub-tabs button.on' + x + ', ' + B + '.sg-hub-seg button.on' + x).join(',');
+  const lite = ['', ':hover'].map(x => B + '.sg-hub-nav button.sg-hub-lite' + x + ', ' + B + '.sg-hub-nav button.sg-hub-ico' + x).join(',');
   return `<style>
-.sg-hub h3{margin:8px 0 10px}
-.sg-hub .sg-hub-nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
-.sg-hub .sg-hub-nav input[type=date]{width:auto;min-width:11em;margin:0;font-size:16px;padding:6px 8px}
-.sg-hub .sg-hub-lab{font-size:13px;color:#555;font-weight:700;margin-right:4px}
+.sg-hub h3{margin:6px 0 8px}
+.sg-hub .sg-hub-nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:0 0 8px}
+.sg-hub .sg-hub-nav input[type=date]{width:auto;min-width:9.5em;max-width:100%;margin:0 2px;font-size:14px;padding:3px 6px;min-height:32px;height:32px;box-sizing:border-box}
+.sg-hub .sg-hub-lab{font-size:12px;color:#5f6f66;font-weight:700;margin:0 2px 0 0;white-space:nowrap}
 .sg-hub .ptabs{margin:0 0 8px}
+.sg-hub .sg-hub-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.sg-hub .sg-hub-tabs,.sg-hub .sg-hub-seg{display:inline-flex;flex-wrap:nowrap;align-items:stretch;max-width:100%;border:1px solid #b9cdbf;border-radius:999px;background:#fff;padding:2px;box-sizing:border-box}
+${base.join(',')}{width:auto !important;display:inline-block !important;margin:0 !important;min-height:0 !important;height:auto !important;box-shadow:none !important;background-image:none !important;line-height:1.3 !important;font-weight:700 !important;white-space:nowrap}
+${off}{background:#fff !important;color:#2f7350 !important;border:0 !important;border-radius:999px !important;padding:4px 12px !important;font-size:13px !important}
+${on}{background:#2f7350 !important;color:#fff !important;border:0 !important;border-radius:999px !important;padding:4px 12px !important;font-size:13px !important}
+${lite}{background:#fff !important;color:#2f7350 !important;border:1px solid #b9cdbf !important;border-radius:8px !important;padding:3px 9px !important;font-size:13px !important;min-height:32px !important}
+${['', ':hover'].map(x => B + '.sg-hub-nav button.sg-hub-ico' + x).join(',')}{padding:3px 8px !important;font-size:12px !important;min-width:30px}
 .sg-hub .sg-hub-note{font-size:13px;color:#666;line-height:1.5;margin:0 0 10px}
 </style>`;
 }
@@ -123,18 +136,18 @@ function sgHubBtn(cls, on, click, label) {
 function sgHubChrome() {
   const d = SG_HUB.day || sgHubToday();
   const kata = SG_HUB.tab === 'kata';
-  const nav = kata ? '' : `<p class="calbar sg-hub-nav"><style>.sg-hub .calbar button{width:auto !important;display:inline-block !important;padding:6px 12px !important;margin:2px !important}</style>
-    <button type="button" onclick="sgHubMove(-1)" aria-label="前の日">◀</button>
+  const nav = kata ? '' : `<p class="calbar sg-hub-nav">
+    <button type="button" class="sg-hub-ico" onclick="sgHubMove(-1)" aria-label="前の日">◀</button>
     <input type="date" value="${d}" onchange="if(this.value)sgHubGo(this.value)" aria-label="日付">
-    <button type="button" onclick="sgHubMove(1)" aria-label="次の日">▶</button>
-    <button type="button" onclick="sgHubGoToday()">今日</button>
-    <button type="button" onclick="sgOpenMonth('${d}')">月</button></p>
-    <p class="ptabs"><span class="sg-hub-lab">見せ方</span>${sgHubBtn('', SG_HUB.view === 'time', "sgHubSetView('time')", '時間順')}${sgHubBtn('', SG_HUB.view === 'child', "sgHubSetView('child')", '子どもごと')}${sgHubBtn('', SG_HUB.view === 'list', "sgHubSetView('list')", '一覧')}</p>
-    <p class="ptabs"><span class="sg-hub-lab">絞り込み</span>${sgHubBtn('', SG_HUB.who === 'all', "sgHubSetWho('all')", '全員')}${sgHubBtn('', SG_HUB.who === 'mine', "sgHubSetWho('mine')", '自分だけ')}</p>`;
+    <button type="button" class="sg-hub-ico" onclick="sgHubMove(1)" aria-label="次の日">▶</button>
+    <button type="button" class="sg-hub-lite" onclick="sgHubGoToday()">今日</button>
+    <button type="button" class="sg-hub-lite" onclick="sgOpenMonth('${d}')">月</button></p>
+    <p class="ptabs sg-hub-row"><span class="sg-hub-lab">見せ方</span><span class="sg-hub-seg">${sgHubBtn('', SG_HUB.view === 'time', "sgHubSetView('time')", '時間順')}${sgHubBtn('', SG_HUB.view === 'child', "sgHubSetView('child')", '子どもごと')}${sgHubBtn('', SG_HUB.view === 'list', "sgHubSetView('list')", '一覧')}</span></p>
+    <p class="ptabs sg-hub-row"><span class="sg-hub-lab">絞り込み</span><span class="sg-hub-seg">${sgHubBtn('', SG_HUB.who === 'all', "sgHubSetWho('all')", '全員')}${sgHubBtn('', SG_HUB.who === 'mine', "sgHubSetWho('mine')", '自分だけ')}</span></p>`;
   return `<div class="sg-hub">${sgHubCss()}
     <button class="back" onclick="location.hash='leo'">← レオへ</button>
     <h3>送迎</h3>
-    <p class="ptabs">${sgHubBtn('', !kata, "sgHubTab('plan')", '予定')}${sgHubBtn('', kata, "sgHubTab('kata')", '型表')}</p>
+    <p class="ptabs"><span class="sg-hub-tabs">${sgHubBtn('', !kata, "sgHubTab('plan')", '予定')}${sgHubBtn('', kata, "sgHubTab('kata')", '型表')}</span></p>
     ${nav}
     <div id="sg_hub_body"></div></div>`;
 }
@@ -178,9 +191,8 @@ async function sgHubListHtml(day, who) {
     if (nk.length && typeof leoSougeiMineHtml === 'function') return leoSougeiMineHtml(me, nk, ev, CARE, opts);
     const plan = ev.filter(e => (e.kind === '迎え' || e.kind === '送り') && !(typeof leoCalHidden === 'function' && leoCalHidden(e)) && (typeof same === 'function' ? same(e.staff, me) : false));
     if (!plan.length) return `<p>担当はありません。</p>`;
-    const note = typeof LEO_PLAN_NOTE === 'string' ? `<p class="note">${LEO_PLAN_NOTE}</p>` : '';
-    if (typeof leoPlanTableHtml === 'function') return note + leoPlanTableHtml(plan, CARE);
-    return note + '<p>担当の予定があります。</p>';
+    if (typeof leoPlanTableHtml === 'function') return leoPlanTableHtml(plan, CARE);
+    return '<p>担当の予定があります。</p>';
   }
   if (typeof leoSougeiAllHtml === 'function') return leoSougeiAllHtml(nk, ev, CARE, opts);
   return '<p>一覧を出せません。</p>';

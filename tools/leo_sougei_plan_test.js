@@ -177,8 +177,8 @@ const open = [{ day, kind: '利用', child: '児童A', pick_driver: '', pick_car
 assert.ok(leoTileStatus(open, events, day).includes('未確定'), '日誌の空欄は未確定のまま');
 
 const emptyHtml = leoSougeiAllHtml([], events, { '児童A': '（見本）助手席の後ろ' });
-assert.ok(emptyHtml.includes(LEO_PLAN_NOTE));
-assert.ok(emptyHtml.includes('予定表から表示（日誌取り込み前）'));
+assert.ok(!emptyHtml.includes(LEO_PLAN_NOTE), '予定表の注記は出さない（2026-12-16 削除）');
+assert.ok(!emptyHtml.includes('予定表から表示（日誌取り込み前）'), '予定表の注記は出さない（2026-12-16 削除）');
 assert.ok(emptyHtml.includes('連先生'));
 assert.ok(emptyHtml.includes('友香先生'));
 assert.ok(emptyHtml.includes('見本小学校'));
@@ -201,7 +201,7 @@ assert.strictEqual(leoTileStatus([], childOnly, day), '予定表 1人');
 
 const mixed = leoSougeiAllHtml(nikki, events, {});
 assert.ok(mixed.includes('全て確定'));
-assert.ok(mixed.includes('予定表から表示'), '別の日に日誌が無ければ、その日だけ予定表');
+assert.ok(!mixed.includes('予定表から表示'), '予定表の注記は出さない（2026-12-16 削除）');
 assert.ok(mixed.includes('児童C'));
 
 const none = leoSougeiAllHtml([], [], {});
@@ -230,7 +230,7 @@ assert.ok(!between(leo, 'async kids()', 'async kata()').includes('filingDriverNa
 assert.ok(index.includes('leoTileStatus'));
 assert.ok(index.includes('leoKidTile'));
 assert.ok(!index.includes('select=day,kind,child,kids,staff,start_time,place,kid_places,kid_times,car'));
-assert.ok(yotei.includes('LEO_PLAN_NOTE'));
+assert.ok(!yotei.includes('予定表から表示'), '予定表の注記は出さない（2026-12-16 削除）');
 assert.ok(!yotei.includes('if (DEMO) return old.call(this)'));
 assert.ok(yotei.includes('leoSougeiMineHtml'));
 assert.ok(yotei.includes('same(e.staff, me)'));
@@ -296,11 +296,12 @@ vm.runInContext(`
     return [];
   };
   const all = await LEO_VIEWS.sougeiall();
-  if (!all.includes('予定表から表示（日誌取り込み前）')) throw new Error('sougeiall note');
+  if (all.includes('予定表から表示')) throw new Error('sougeiall note should be gone');
+  if (!all.includes('予定表')) throw new Error('sougeiall plan table');
   if (!all.includes('連先生') || !all.includes('1号車') || !all.includes('見本小学校')) throw new Error('sougeiall fields');
   if (all.includes('この期間の日誌タブがまだありません')) throw new Error('sougeiall still empty');
   const mine = await LEO_VIEWS.sougei();
-  if (!mine.includes('予定表から表示（日誌取り込み前）')) throw new Error('sougei note');
+  if (mine.includes('予定表から表示')) throw new Error('sougei note should be gone');
   if (!mine.includes('児童A') || !mine.includes('1号車')) throw new Error('sougei mine');
   if (mine.includes('児童B')) throw new Error('sougei leaked another driver');
   const kids = await LEO_VIEWS.kids();

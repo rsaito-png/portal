@@ -144,13 +144,12 @@ window.ytCopyAll = ytCopyAll; window.ytPlan = ytPlan; window.ytCommit = ytCommit
     if (nk && nk.length && typeof leoSougeiMineHtml === 'function') return leoSougeiMineHtml(me, nk, ev, CARE);
     const plan = (ev || []).filter(e => (e.kind === '迎え' || e.kind === '送り') && !(typeof leoCalHidden === 'function' && leoCalHidden(e)));
     if (!plan.length) return old.call(this);
-    const planNote = `<p class="note">${typeof LEO_PLAN_NOTE === 'string' ? LEO_PLAN_NOTE : '予定表から表示（日誌取り込み前）'}</p>`;
     const mine = plan.filter(e => same(e.staff, me)), days = {};
     mine.forEach(e => (days[e.day] = days[e.day] || []).push(e));
     const card = e => { const pl = e.kid_places || {}, kt = e.kid_times || {};
       return `<div class="card" style="border-left:6px solid ${e.kind === '迎え' ? '#2a7' : '#d70'}"><div style="font-size:20px"><b>${e.kind === '迎え' ? '☆ 迎え' : '★ 送り'}　${esc(e.start_time || '')}〜${esc(e.end_time || '')}</b></div>
         ${(e.kids || []).map((k, i) => `<div style="font-size:18px;margin-top:6px">${i + 1}. <b>${esc(k)}</b>　${esc(kt[k] || '')}　${esc(pl[k] || '')}${CARE[k] ? `<br><small style="color:#c60">⚠ ${esc(CARE[k])}</small>` : ''}</div>`).join('')}${e.car ? `<div style="margin-top:6px">車：${esc(e.car)}</div>` : ''}</div>`; };
-    return `<h3>${PLABEL[PERIOD]}の送迎（${esc(me) || '名前未登録'} さんの担当）</h3>${periodTabs('sougei')}${planNote}` + (Object.keys(days).length ? Object.keys(days).sort().map(d => `<h4>${fmtDay(d)}</h4>${days[d].sort((x, y) => (x.start_time || '').localeCompare(y.start_time || '')).map(card).join('')}`).join('') : '<p style="font-size:18px">担当はありません。</p>')
+    return `<h3>${PLABEL[PERIOD]}の送迎（${esc(me) || '名前未登録'} さんの担当）</h3>${periodTabs('sougei')}` + (Object.keys(days).length ? Object.keys(days).sort().map(d => `<h4>${fmtDay(d)}</h4>${days[d].sort((x, y) => (x.start_time || '').localeCompare(y.start_time || '')).map(card).join('')}`).join('') : '<p style="font-size:18px">担当はありません。</p>')
       + `<p class="note"><a href="#leo/sougeiall">みんなの送迎を見る</a></p>`;
   };
 })();
