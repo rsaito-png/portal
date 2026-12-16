@@ -34,8 +34,6 @@ LEO_VIEWS.yotei = async function () {
       ${r.answers ? `<button onclick="ytShow(${r.id},'${esc(ytCanon(r.child))}')">回答を見る</button>` : ''}</div><div id="yt_${r.id}"></div></div>`;
   return `<h3>📅 来月の利用予定（保護者に聞く）</h3>${demoNote()}
     <p class="ptabs"><button onclick="ytAddMonth(-1)">← 前の月</button> <b style="font-size:18px">${YT_MONTH.slice(0, 4)}年${mn}月分</b> <button onclick="ytAddMonth(1)">次の月 →</button></p>
-    <p class="note">保護者の画面（ログイン不要・児童ごとの専用リンク）で、曜日ごとの学校お迎え時刻、お休み、保護者が送る・迎えに来る日、追加利用、送り先が違う日を聞きます。前回・型表の内容が最初から入っています。
-    <b>やること：①下の「全員分まとめてコピー」→ 公式LINEに児童ごとに貼って送る　②回答がそろったら「予定を作る」で確認して確定</b></p>
     ${!YT_ROWS.length ? `<div class="card"><p>${mn}月分の依頼はまだありません。</p>${mgr ? `<button onclick="ytOpen()">${mn}月分のリンクを作る（型表の児童。退所日がこの月より前の子は除く。作るだけで、誰にも送りません）</button><span id="yt_om"></span>` : ''}</div>`
     : `<p style="font-size:18px"><b>${done.length} / ${YT_ROWS.length}人 回答済み</b>${left.length ? `（まだ：${left.map(r => esc(ytFace(r.child))).join('、')}）` : ' ✅ 全員そろいました'}</p>${mgr ? `<div class="card"><button onclick="ytCopyAll('send')">全員分まとめてコピー（児童ごとのLINE文面つき）</button> <button onclick="ytCopyAll('remind')">まだの人だけ催促の文をまとめてコピー</button><br><small>児童ごとに「■名前」の見出しで区切ります。見出しごとに分けて、それぞれのご家庭にだけ送ってください（リンクは家庭ごとに別です）。</small><div id="yt_all"></div></div>` : ''}${done.length ? `<p class="note">回答があった子を、上から新しい順にしています。</p>` : ''}${done.map(row).join('')}${left.map(row).join('')}
       ${mgr ? `<div class="card"><h3>${mn}月分の予定を作る</h3><p class="note">回答のあった児童だけ、お休み・母の送迎・追加も合わせて ${mn}月の 利用・迎え・送り を作ります。曜日の場所・時刻は型表どおりです。場所や時刻が違うときは、例外を型表に足してください（回答の曜日の場所・時刻では上書きしません）。未回答の児童は型表から予定を作りません（そのご家庭にはリンクを再送してください）。退所日の翌日以降の児童は入れません。この操作では型表を変更しません。まず確認だけ（何も書き込みません）。</p><button onclick="ytPlan()">${mn}月分の予定を作る（確認してから確定）</button><div id="yt_plan"></div></div>` : ''}`}

@@ -1160,7 +1160,7 @@ async function hyView(oid = 'leo') {
 .hy-card .hy-body,.hy-card .hy-body p,.hy-card .hy-body .note,.hy-card .hy-body label{font-size:1em!important;line-height:1.6}
 .hy-card .hy-body p{margin:6px 0}
 </style>`;
-  return `<h3>ヒヤリハット（${esc(H.office)}）</h3>${hyCss}${demoNote()}
+  return `<h3>ヒヤリハット（${esc(H.office)}）</h3>${oid === 'leo' ? hyCss : ''}${demoNote()}
     <details class="card" ${/new=1|from=line/.test(location.hash + location.search) ? "open" : ""}><summary><b>＋ 報告する</b></summary>
       <div class="rec"><label>いつ<input type="datetime-local" id="hy_at"></label>
       <label>どこで<input id="hy_place" placeholder="${esc(H.place)}"></label>
@@ -1171,7 +1171,7 @@ async function hyView(oid = 'leo') {
       <label>その場でしたこと<textarea id="hy_resp" rows="2"></textarea></label>
       <label>次に起こさないための工夫（思いつけば）<textarea id="hy_prev" rows="2"></textarea></label>
       <button onclick="hySave('${oid}')">送る</button><div id="hy_msg"></div></div></details>
-    ${rows.map(r => `<div class="card rec hy-card" style="${r.status === '未確認' ? 'border-left:6px solid #d33' : ''}">
+    ${oid === 'leo' ? rows.map(r => `<div class="card rec hy-card" style="${r.status === '未確認' ? 'border-left:6px solid #d33' : ''}">
       <div class="hy-l1">${isNew(r) ? '<span class="badge">新着</span> ' : ''}${[dtHy(r.occurred_at), esc(r.place || ''), esc(r.kind || '')].filter(Boolean).join('　')}</div>
       ${r.child_label || r.service ? `<div class="hy-l2">${[r.child_label ? esc(r.child_label) : '', r.service ? esc(r.service) : ''].filter(Boolean).join('　')}</div>` : ''}
       <details class="hy-det"><summary aria-label="くわしく見る"></summary><div class="hy-body">
@@ -1179,7 +1179,14 @@ async function hyView(oid = 'leo') {
       ${r.prevention ? `<p><b>再発防止：</b>${esc(r.prevention)}</p>` : ''}${r.manager_comment ? `<p>確認者より：${esc(r.manager_comment)}</p>` : ''}
       <p class="note">${r.source === 'LINE' ? 'LINEから・' : ''}${r.status}${staff.length ? (notRead(r).length ? '　まだ読んでいない人：' + notRead(r).map(esc).join('、') : '　全員読みました') : ''}</p>
       ${canManage() && r.status === '未確認' ? `<label>再発防止の改善策<textarea id="hp_${r.id}" rows="2">${esc(r.prevention || '')}</textarea></label>
-        <label>ひとこと（全員に見えます）<input id="hc_${r.id}"></label><button onclick="hyCheck(${r.id}, '${oid}')">確認した</button>` : ''}</div></details></div>`).join('') || '<p>まだ報告はありません。</p>'}`;
+        <label>ひとこと（全員に見えます）<input id="hc_${r.id}"></label><button onclick="hyCheck(${r.id}, '${oid}')">確認した</button>` : ''}</div></details></div>`).join('')
+      : rows.map(r => `<div class="card rec" style="${r.status === '未確認' ? 'border-left:6px solid #d33' : ''}">
+      ${isNew(r) ? '<span class="badge">新着</span> ' : ''}<b>${esc(r.kind)}</b>　${dt(r.occurred_at)}　${esc(r.place || '')}${r.child_label ? '　' + esc(r.child_label) : ''}${r.service ? `　<span class="note">${esc(r.service)}</span>` : ''}
+      <p style="white-space:pre-wrap">${esc(r.what)}</p>${r.response ? `<p class="note">その場の対応：${esc(r.response)}</p>` : ''}
+      ${r.prevention ? `<p><b>再発防止：</b>${esc(r.prevention)}</p>` : ''}${r.manager_comment ? `<p class="note">確認者より：${esc(r.manager_comment)}</p>` : ''}
+      <p class="note">${r.source === 'LINE' ? 'LINEから・' : ''}${r.status}${staff.length ? (notRead(r).length ? '　まだ読んでいない人：' + notRead(r).map(esc).join('、') : '　全員読みました') : ''}</p>
+      ${canManage() && r.status === '未確認' ? `<label>再発防止の改善策<textarea id="hp_${r.id}" rows="2">${esc(r.prevention || '')}</textarea></label>
+        <label>ひとこと（全員に見えます）<input id="hc_${r.id}"></label><button onclick="hyCheck(${r.id}, '${oid}')">確認した</button>` : ''}</div>`).join('') || '<p>まだ報告はありません。</p>'}`;
 }
 LEO_VIEWS.hiyari = () => hyView('leo');
 // 金斗雲・茶夢のヒヤリハット（#kintoun/hiyari・#chamu/hiyari）
@@ -3746,7 +3753,7 @@ LEO_VIEWS.monitoring = async function () {
   MON_LOADED = sel ? JSON.stringify({ child: sel, term, from, to, update_label: label, rows: rows.map(monNormCell) }) : '';
   const opt = n => `<option value="${esc(n)}"${n === sel ? ' selected' : ''}>${esc(n)}${leftDone(roster.LEFT, n, roster.tday) ? '（退所）' : ''}</option>`;
   const css = `<style>.mon-tbl{width:100%;border-collapse:collapse;margin:8px 0}.mon-tbl th,.mon-tbl td{border:1px solid #ccd;padding:6px;vertical-align:top}.mon-tbl th{background:#f6f1e6;font-size:14px}.mon-tbl textarea,.mon-tbl select{width:100%;box-sizing:border-box;font-size:15px}.mon-tbl .mon-rating{width:5em}</style>`;
-  const form = !sel ? '<p class="note">児童を選ぶと、今の期の目標が出ます。計画書から取れないときは、行を足して手で入れられます。</p>' : `
+  const form = !sel ? '' : `
     <p class="note">${saved ? `保存してある表です。出典：${esc(saved.source || '')}。` : (planGoals.length ? '個別支援計画（本案）の目標を入れました。評価はまだ空です。' : '計画書から目標を取り出せませんでした。行を足して、目標を手で入れてください。')}</p>
     <p class="note" id="mon_draftnote">評価は下書きです。確認して直してから印刷してください。</p>
     <input type="hidden" id="mon_id" value="${esc(id)}">
@@ -3766,7 +3773,6 @@ LEO_VIEWS.monitoring = async function () {
     </p>
     <p class="note">欄を離れたときと「保存」で保存します。AIで評価を作るときは、いまの推移・評価・課題がある場合、上書きしてよいか確認します。印刷はA4横です。</p>`;
   return `<h3>モニタリングシート（相談員へ渡す印刷）</h3>${demoNote()}${css}
-    <p class="note">個別支援計画の目標を左に置き、その期間の日誌から評価した表です。相談員に渡す前に、人が読んで直します。退所した児童は一覧に出しません。</p>
     <label style="display:block;margin:8px 0">児童<br>
       <select id="mon_child" onchange="monOpen(this.value)" style="font-size:18px;padding:8px;width:100%;max-width:28em">
         <option value="">選んでください</option>
@@ -4031,7 +4037,6 @@ async function renderMasterEditor(view) {
     if (missing.length) kataWarn = `<p style="color:#c00">型表の「${missing.map(esc).join('、')}」は、まだ利用者情報に登録がありません。このままでは予定に入りません。保存すると、契約書があれば自動で登録して今日以降の予定に入れます。契約も無いときは、先に利用者情報へ登録してください。</p>`;
   }
   return `<h3>${title}</h3>${demoNote()}${tabs}
-    ${MASTER_KIND === 'kata' ? '<p class="note">右端の「送迎の配慮」は児童ごとに1つです。同じ児童の行はどれを直しても同じ内容になり、送迎画面で運転手に出ます。「保存」で型表と一緒に残ります。</p>' : ''}
     ${MASTER_KIND === 'kata' ? '' : `<p class="note">${masterSheetNote(MASTER_KIND, own.length)}文字は切れずに全部出ます。窓が狭いときは表を横に滑らせてください。</p>`}${kataWarn}
     <div class="sheet-scroll"><table class="msheet"><tr><th class="ms-drag-h" title="行の左の ⠿ をつかんで動かすと並べ替えできます">↕</th>${cols.map(c => `<th data-c="${esc(c)}">${esc(MASTER_KIND === 'kata' ? kataColLabel(c) : c)}</th>`).join('')}</tr>${[...rows, {}].map(r => `<tr class="mrow"><td class="ms-drag" onpointerdown="msDragStart(event)" title="つかんだまま上下に動かすと、好きな行の間に入れられます">⠿</td>${cols.map(c => c === KATA_CARE_COL ? careCell(r) : `<td>${kataDrv && KATA_DRIVER_COLS[c] ? `<select class="kata-drv" data-c="${esc(c)}" style="min-width:9em">${driverOptionsHtml(kataDrv, r[c] ?? '')}</select>` : `<input data-c="${esc(c)}" value="${esc(r[c] ?? '')}" oninput="${MASTER_KIND === 'kata' && c === '児童名' ? 'kataCareKid(this);' : ''}fitMasterInput(this)">`}</td>`).join('')}</tr>`).join('')}</table></div>
     <button onclick="renderLeoView('${view}').then(()=>{})" style="display:none"></button><button onclick="addMasterRow()">＋ 行を足す</button> <button onclick="saveMaster()">保存</button><div id="ms_msg"></div>`;

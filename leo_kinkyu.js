@@ -135,7 +135,7 @@ async function kkView() {
     ? `<button onclick="kkSaveEdit()">保存</button> <button onclick="kkCancel()">やめる</button>`
     : `<button onclick="window.print()">🖨️ 印刷（A4・縦）</button>${can ? ` <button onclick="kkEditStart()">✏️ 編集して保存</button> <button onclick="kkNewStart()">＋ 新規入力</button>` : ''}`;
   return `<div class="kk"><style>${KK_CSS}</style>${typeof demoNote === 'function' ? demoNote() : ''}
-    <p class="note">年齢が小さい子から順です。${KK.edit ? '番号を直したら「保存」を押してください。空にしてもかまいません。' : '番号を押すと電話がかかります。'}</p>
+    ${KK.edit ? '<p class="note">番号を直したら「保存」を押してください。空にしてもかまいません。</p>' : ''}
     <div class="kk-bar">${bar}</div>
     <p id="kk_msg" class="kk-msg${KK.err ? ' err' : ''}">${esc(KK.msg)}</p>
     ${newBox}

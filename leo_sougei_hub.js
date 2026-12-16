@@ -127,6 +127,9 @@ ${off}{background:#fff !important;color:#2f7350 !important;border:0 !important;b
 ${on}{background:#2f7350 !important;color:#fff !important;border:0 !important;border-radius:999px !important;padding:4px 12px !important;font-size:13px !important}
 ${lite}{background:#fff !important;color:#2f7350 !important;border:1px solid #b9cdbf !important;border-radius:8px !important;padding:3px 9px !important;font-size:13px !important;min-height:32px !important}
 ${['', ':hover'].map(x => B + '.sg-hub-nav button.sg-hub-ico' + x).join(',')}{padding:3px 8px !important;font-size:12px !important;min-width:30px}
+.sg-hub .sg-hub-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 8px}
+.sg-hub .sg-hub-line .sg-hub-nav{margin:0}
+.sg-hub .sg-hub-grp{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%}
 .sg-hub .sg-hub-note{font-size:13px;color:#666;line-height:1.5;margin:0 0 10px}
 </style>`;
 }
@@ -136,19 +139,20 @@ function sgHubBtn(cls, on, click, label) {
 function sgHubChrome() {
   const d = SG_HUB.day || sgHubToday();
   const kata = SG_HUB.tab === 'kata';
-  const nav = kata ? '' : `<p class="calbar sg-hub-nav">
+  const nav = kata ? '' : `<span class="calbar sg-hub-nav">
     <button type="button" class="sg-hub-ico" onclick="sgHubMove(-1)" aria-label="前の日">◀</button>
     <input type="date" value="${d}" onchange="if(this.value)sgHubGo(this.value)" aria-label="日付">
     <button type="button" class="sg-hub-ico" onclick="sgHubMove(1)" aria-label="次の日">▶</button>
     <button type="button" class="sg-hub-lite" onclick="sgHubGoToday()">今日</button>
-    <button type="button" class="sg-hub-lite" onclick="sgOpenMonth('${d}')">月</button></p>
-    <p class="ptabs sg-hub-row"><span class="sg-hub-lab">見せ方</span><span class="sg-hub-seg">${sgHubBtn('', SG_HUB.view === 'time', "sgHubSetView('time')", '時間順')}${sgHubBtn('', SG_HUB.view === 'child', "sgHubSetView('child')", '子どもごと')}${sgHubBtn('', SG_HUB.view === 'list', "sgHubSetView('list')", '一覧')}</span></p>
-    <p class="ptabs sg-hub-row"><span class="sg-hub-lab">絞り込み</span><span class="sg-hub-seg">${sgHubBtn('', SG_HUB.who === 'all', "sgHubSetWho('all')", '全員')}${sgHubBtn('', SG_HUB.who === 'mine', "sgHubSetWho('mine')", '自分だけ')}</span></p>`;
+    <button type="button" class="sg-hub-lite" onclick="sgOpenMonth('${d}')">月</button></span>`;
+  const filters = kata ? '' : `<div class="sg-hub-line sg-hub-line2">
+    <span class="sg-hub-grp"><span class="sg-hub-lab">見せ方</span><span class="sg-hub-seg">${sgHubBtn('', SG_HUB.view === 'time', "sgHubSetView('time')", '時間順')}${sgHubBtn('', SG_HUB.view === 'child', "sgHubSetView('child')", '子どもごと')}${sgHubBtn('', SG_HUB.view === 'list', "sgHubSetView('list')", '一覧')}</span></span>
+    <span class="sg-hub-grp"><span class="sg-hub-lab">絞り込み</span><span class="sg-hub-seg">${sgHubBtn('', SG_HUB.who === 'all', "sgHubSetWho('all')", '全員')}${sgHubBtn('', SG_HUB.who === 'mine', "sgHubSetWho('mine')", '自分だけ')}</span></span></div>`;
   return `<div class="sg-hub">${sgHubCss()}
     <button class="back" onclick="location.hash='leo'">← レオへ</button>
     <h3>送迎</h3>
-    <p class="ptabs"><span class="sg-hub-tabs">${sgHubBtn('', !kata, "sgHubTab('plan')", '予定')}${sgHubBtn('', kata, "sgHubTab('kata')", '型表')}</span></p>
-    ${nav}
+    <div class="sg-hub-line sg-hub-line1"><span class="sg-hub-tabs">${sgHubBtn('', !kata, "sgHubTab('plan')", '予定')}${sgHubBtn('', kata, "sgHubTab('kata')", '型表')}</span>${nav}</div>
+    ${filters}
     <div id="sg_hub_body"></div></div>`;
 }
 
