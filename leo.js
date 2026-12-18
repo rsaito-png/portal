@@ -3021,6 +3021,25 @@ async function planData() {
   const assess = [...afs.filter(x => x && x.status !== 'rejected').map(x => ({ child: x.child, at: x.created_at })), ...cas.map(x => ({ child: x.name, at: '' }))];
   return { rows, plans, links, sends, clinks, staff, assess, mon: ans.map(a => ({ ...L[a.token], answers: a.answers, submitted_at: a.submitted_at })) };
 }
+// 担当者会議録の本文にある「開催日」を読む。令和X年M月D日・YYYY年M月D日・YYYY/M/D・YYYY-M-D（全角数字・全角の区切りも可）。読めなければ null
+function planKaigiHeldDate(text) {
+  const z = String(text || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/／/g, '/').replace(/－|ー|−/g, '-');
+  const m = z.match(/開催日\s*[:：]\s*(?:(令和|平成)\s*(元|\d{1,2})|(\d{4}))\s*[年\/-]\s*(\d{1,2})\s*[月\/-]\s*(\d{1,2})\s*日?/);
+  if (!m) return null;
+  const n = m[2] === '元' ? 1 : +m[2];
+  const y = m[1] === '令和' ? 2018 + n : m[1] === '平成' ? 1988 + n : +m[3], mo = +m[4], da = +m[5];
+  const dt = new Date(y + '-' + String(mo).padStart(2, '0') + '-' + String(da).padStart(2, '0') + 'T00:00:00+09:00');
+  if (isNaN(dt) || dt.getMonth() + 1 !== mo || dt.getDate() !== da) return null;
+  return dt;
+}
+// 進み具合に使う会議日：会議録の開催日 → kaigi_on → 自動計算の d.kaigi
+function planKaigiDate(p, d) {
+  const held = p ? planKaigiHeldDate(p.kaigi) : null;
+  if (held) return held;
+  const on = p && /^\d{4}-\d{2}-\d{2}/.test(String(p.kaigi_on || '')) ? new Date(String(p.kaigi_on).slice(0, 10) + 'T00:00:00+09:00') : null;
+  if (on && !isNaN(on)) return on;
+  return d ? d.kaigi : null;
+}
 // 個別支援計画（管理）の児童1人分。カードの赤い行（act）と、開始月・期間の急ぎ（flags）はここだけ。画面のボタンや文面は変えない。
 function planChildStatus(r, D0, LEFT, tday, t) {
   const N = s => String(s || '').replace(/\s/g, '');
@@ -3052,7 +3071,8 @@ function planChildStatus(r, D0, LEFT, tday, t) {
   if (p && p.genan_consent_at && !p.honan_consent_at) pend('本案の同意', S.filter(x => x.kind === 'doui' && x.plan_id === p.id && x.doc === '本案'), 'doui', '本案');
   const monOk = firstPlan || !!mon || !!r['フォーム回答日'] || honanSent;
   const smOk = firstPlan || !!sm || honanSent;
-  const done = [monOk, smOk, !!(p && p.genan && p.honan && p.assessment && p.kaigi), !!(p && p.plan_made), !!(p && p.genan_consent_at), honanSent || !!(p && p.genan_consent_at && d && t >= d.kaigi), honanDone];
+  const kaigiDate = planKaigiDate(p, d);
+  const done = [monOk, smOk, !!(p && p.genan && p.honan && p.assessment && p.kaigi), !!(p && p.plan_made), !!(p && p.genan_consent_at), honanSent || !!(p && p.genan_consent_at && kaigiDate && t >= kaigiDate), honanDone];
   const st = honanDone ? 7 : (done.indexOf(false) < 0 ? 7 : done.indexOf(false));
   const answered = !firstPlan && !!(mon || r['フォーム回答日']);
   const flags = planCardFlags({ st, start: d && d.start, periodTo: r._track && r._track.period_to, today: t, waiting: wait.length > 0, answered, active: !gone && !leavingBeforeNext });
@@ -3067,7 +3087,7 @@ function planChildStatus(r, D0, LEFT, tday, t) {
   else if (st === 2) act = p ? '計画書の4書類を確認する' : '計画書のひな形を作る';
   else if (st === 3) act = '内容を確認して「計画書作成＝済」にする';
   else if (st === 4) act = W ? `原案の同意の返事待ち（${W.days}日経過）` : '原案を保護者に送る';
-  else if (st === 5) act = `担当者会議を行う${d ? '（' + ds(d.kaigi) + '）' : ''}。終わったら本案を送る`;
+  else if (st === 5) act = `担当者会議を行う${kaigiDate ? '（' + ds(kaigiDate) + '）' : ''}。終わったら本案を送る`;
   else act = W ? `本案の同意の返事待ち（${W.days}日経過）` : '本案を保護者に送る';
   return { name, m, d, gone, ldate, nextIso, leavingBeforeNext, cur: curN, n, term, p, now, mon, sm, wait, done, st, answered, flags, W, act, key: N(name), firstPlan, firstAssess, honanDone, honanSent };
 }
@@ -3315,6 +3335,8 @@ async function planEdit(id) {
 }
 async function planSave(id) {
   const b = Object.fromEntries(['assessment', 'genan', 'kaigi', 'honan'].map(k => [k, $('pe_' + k).value]));
+  const held = planKaigiHeldDate(b.kaigi);
+  if (held) b.kaigi_on = isoD(held); // 会議録の開催日を直したら、会議日（kaigi_on）も合わせる
   if (DEMO) { $('pe_msg').textContent = '見本モードなので保存しません。'; return; }
   try { await sb(`leo_plans?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(b) }); $('pe_msg').textContent = '保存しました。'; } catch (e) { $('pe_msg').textContent = e.message; }
 }

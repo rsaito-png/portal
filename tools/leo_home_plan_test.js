@@ -31,7 +31,7 @@ sandbox.$ = () => ({ textContent: '', style: {}, value: '', innerHTML: '' });
 vm.createContext(sandbox);
 vm.runInContext(read('leo_left.js'), sandbox, { filename: 'leo_left.js' });
 vm.runInContext(read('gl.js'), sandbox, { filename: 'gl.js' });
-vm.runInContext(read('leo.js') + '\nthis.__leo = { LEO_VIEWS, planData, loadLeftIndex, today, planChildStatus, planHomeTodos, planUrgencyLabel, planDocsFromAssess, planDatesFromStart, planSkeleton, staffMonPeriod, leoYmShift, leoKakuninHomeItems, leoTodoItem, leoCloseWindow, leoCloseItems, setDuty(v) { DUTY = v; } };', sandbox, { filename: 'leo.js' });
+vm.runInContext(read('leo.js') + '\nthis.__leo = { LEO_VIEWS, planData, loadLeftIndex, today, planChildStatus, planHomeTodos, planUrgencyLabel, planDocsFromAssess, planDatesFromStart, planKaigiDate, planKaigiHeldDate, planSkeleton, staffMonPeriod, leoYmShift, leoKakuninHomeItems, leoTodoItem, leoCloseWindow, leoCloseItems, setDuty(v) { DUTY = v; } };', sandbox, { filename: 'leo.js' });
 
 const plain = v => JSON.parse(JSON.stringify(v));
 const planChildStatus = sandbox.__leo.planChildStatus;
@@ -164,6 +164,31 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.strictEqual(s.done[5], true);
   assert.strictEqual(s.st, 6);
   assert.strictEqual(s.act, '本案の同意の返事待ち（0日経過）');
+}
+
+// 会議録の本文の開催日を直していれば、自動計算の会議日（12/30）や kaigi_on よりそちらを優先する
+{
+  const row = { 児童名: '西山 琴', 現在の期: '3期', 次期開始月: '2027年1月', フォーム回答日: '2026/12/01', 本案署名: '未', _track: { term_no: 3, period_from: '2026-07-01', period_to: '2026-12-31', next_start: '2027-01-01' } };
+  const plan = { id: 40, child: '西山 琴', term_no: 4, ...docs, genan_consent_at: '2026-12-15T00:00:00+09:00', kaigi_on: '2026-12-30',
+    kaigi: '#T 個別支援計画策定に係る担当者会議録\n#R 開催日：令和8年12月17日\n#R 場所：レオ' };
+  const staff = [{ child: '西山 琴', term: '第4期', text: '見本', submitted_at: '2026-12-02' }];
+  const at = day => { const now = new Date(day + 'T00:00:00+09:00'); return [now, planChildStatus(row, pack([row], [plan], staff), {}, day, now)]; };
+  const [now18, s18] = at('2026-12-18');
+  assert.ok(now18 < s18.d.kaigi, '自動計算の会議日（12/30）より前');
+  assert.strictEqual(s18.st, 6);
+  assert.strictEqual(s18.act, '本案を保護者に送る');
+  const [, s16] = at('2026-12-16');
+  assert.strictEqual(s16.st, 5);
+  assert.strictEqual(s16.act, '担当者会議を行う（12/17（木））。終わったら本案を送る');
+  // 本文に開催日がなければ kaigi_on、それもなければ自動計算
+  const held = sandbox.__leo.planKaigiDate;
+  const d = s18.d;
+  assert.strictEqual(held({ kaigi: '会議', kaigi_on: '2026-12-17' }, d).getTime(), new Date('2026-12-17T00:00:00+09:00').getTime());
+  assert.strictEqual(held({ kaigi: '会議', kaigi_on: null }, d).getTime(), d.kaigi.getTime());
+  const parse = sandbox.__leo.planKaigiHeldDate;
+  assert.strictEqual(parse('開催日: 令和８年１２月１７日').getTime(), new Date('2026-12-17T00:00:00+09:00').getTime());
+  assert.strictEqual(parse('開催日：2026/12/17').getTime(), new Date('2026-12-17T00:00:00+09:00').getTime());
+  assert.strictEqual(parse('開催日：2026-12-17').getTime(), new Date('2026-12-17T00:00:00+09:00').getTime());
 }
 
 // 初回（term 0）：本案の同意まで済みなら、アンケートの依頼は出さない
@@ -323,7 +348,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.ok(!homeFn.includes("sheetRows('keikaku')"));
   assert.ok(!homeFn.includes('#leo/keikaku'));
   assert.ok(homeFn.includes('planHomeTodos'));
-  assert.ok(read('index.html').includes('leo.js?v=20261218honan1'));
+  assert.ok(read('index.html').includes('leo.js?v=20261218honan2'));
   const { leoYmShift, leoKakuninHomeItems, leoTodoItem } = sandbox.__leo;
   assert.strictEqual(leoYmShift('2026-11', -1), '2026-10');
   assert.strictEqual(leoYmShift('2026-01', -1), '2025-12');
