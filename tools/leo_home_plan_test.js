@@ -147,6 +147,25 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
 }
 
 
+// 会議の予定日（自動計算）より前でも、担当者会議を済ませて本案を送っていれば「本案の同意の返事待ち」
+{
+  const row = { 児童名: '西山 琴', 現在の期: '3期', 次期開始月: '2027年1月', フォーム回答日: '2026/12/01', 本案署名: '未', _track: { term_no: 3, period_from: '2026-07-01', period_to: '2026-12-31', next_start: '2027-01-01' } };
+  const day = '2026-12-18', now = new Date(day + 'T00:00:00+09:00');
+  const plan = { id: 40, child: '西山 琴', term_no: 4, ...docs, genan_consent_at: '2026-12-15T00:00:00+09:00' };
+  const staff = [{ child: '西山 琴', term: '第4期', text: '見本', submitted_at: '2026-12-02' }];
+  const before = planChildStatus(row, pack([row], [plan], staff), {}, day, now);
+  assert.ok(now < before.d.kaigi, '会議の予定日より前');
+  assert.strictEqual(before.st, 5);
+  assert.match(before.act, /^担当者会議を行う（.+）。終わったら本案を送る$/);
+  const D0 = pack([row], [plan], staff,
+    [{ kind: 'doui', child: '西山 琴', term: '第4期', plan_id: 40, doc: '本案', sent_at: '2026-12-18T09:00:00+09:00', via: 'ポータル' }]);
+  const s = planChildStatus(row, D0, {}, day, now);
+  assert.strictEqual(s.honanSent, true);
+  assert.strictEqual(s.done[5], true);
+  assert.strictEqual(s.st, 6);
+  assert.strictEqual(s.act, '本案の同意の返事待ち（0日経過）');
+}
+
 // 初回（term 0）：本案の同意まで済みなら、アンケートの依頼は出さない
 {
   const row = { 児童名: '平山 悠翔', 現在の期: '0期', 次期開始月: '2026年11月', フォーム回答日: '', 本案署名: '済', _track: { term_no: 0, next_start: '2026-11-12', honan_consent_at: '2026-11-17T03:18:51.803922+00:00' } };
@@ -304,7 +323,7 @@ const docs = { genan: '原案', honan: '本案', assessment: 'アセス', kaigi:
   assert.ok(!homeFn.includes("sheetRows('keikaku')"));
   assert.ok(!homeFn.includes('#leo/keikaku'));
   assert.ok(homeFn.includes('planHomeTodos'));
-  assert.ok(read('index.html').includes('leo.js?v=20261214kata2'));
+  assert.ok(read('index.html').includes('leo.js?v=20261218honan1'));
   const { leoYmShift, leoKakuninHomeItems, leoTodoItem } = sandbox.__leo;
   assert.strictEqual(leoYmShift('2026-11', -1), '2026-10');
   assert.strictEqual(leoYmShift('2026-01', -1), '2025-12');

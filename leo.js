@@ -3052,7 +3052,7 @@ function planChildStatus(r, D0, LEFT, tday, t) {
   if (p && p.genan_consent_at && !p.honan_consent_at) pend('本案の同意', S.filter(x => x.kind === 'doui' && x.plan_id === p.id && x.doc === '本案'), 'doui', '本案');
   const monOk = firstPlan || !!mon || !!r['フォーム回答日'] || honanSent;
   const smOk = firstPlan || !!sm || honanSent;
-  const done = [monOk, smOk, !!(p && p.genan && p.honan && p.assessment && p.kaigi), !!(p && p.plan_made), !!(p && p.genan_consent_at), !!(p && p.genan_consent_at && d && t >= d.kaigi), honanDone];
+  const done = [monOk, smOk, !!(p && p.genan && p.honan && p.assessment && p.kaigi), !!(p && p.plan_made), !!(p && p.genan_consent_at), honanSent || !!(p && p.genan_consent_at && d && t >= d.kaigi), honanDone];
   const st = honanDone ? 7 : (done.indexOf(false) < 0 ? 7 : done.indexOf(false));
   const answered = !firstPlan && !!(mon || r['フォーム回答日']);
   const flags = planCardFlags({ st, start: d && d.start, periodTo: r._track && r._track.period_to, today: t, waiting: wait.length > 0, answered, active: !gone && !leavingBeforeNext });
