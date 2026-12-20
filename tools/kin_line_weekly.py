@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""金斗雲：署名待ちの訪問がある利用者へ、署名リンクをLINEで送る（毎週日曜9:00 JST 想定）。
+"""金斗雲：署名待ちの訪問がある利用者へ、署名リンクをLINEで送る。サービス終了日（kin_user.contract_end）が入っている利用者は送らない（毎週日曜9:00 JST 想定）。
   既定は【ドライラン】（送信もリンク発行もしない。対象と文面だけ出力）。
   本番送信は --send を付け、かつ /home/box/tools/line/kin_weekly_enabled に「1」があるときだけ。
   import-ids FILE  : [{"user_name","line_user_id"}] を kin_user.line_user_id に取り込む（値は表示しない）
@@ -44,7 +44,7 @@ def main():
     if send:
         if not (os.path.exists(FLAG) and open(FLAG).read().strip() == '1'): sys.exit('本番フラグ無効のため送信しません（ドライランにするには --send を外す）')
         if now.hour < 6 and '--force' not in a: sys.exit('夜間(0-6時)は送りません')
-    users = api('kin_user?select=id,name,line_user_id&order=id')
+    users = api('kin_user?select=id,name,line_user_id,contract_end&order=id')
     pend = {}
     for v in api('kin_visit?select=user_id&sign_status=neq.' + urllib.request.quote('署名済み')): pend[v['user_id']] = pend.get(v['user_id'], 0) + 1
     print(('【本番送信】' if send else '【ドライラン：送信・リンク発行なし】'), now.strftime('%Y-%m-%d %H:%M JST'))
@@ -52,6 +52,8 @@ def main():
     for u in users:
         n = pend.get(u['id'], 0)
         if not n: continue
+        if u.get('contract_end'):
+            print(f"  サービス終了のため対象外: {u['name']}（{u['contract_end']} 終了）"); continue
         if not u.get('line_user_id'):
             print(f"  未連携: {u['name']}（署名待ち{n}件）"); skip += 1
             if send: api('kin_line_send_log', 'POST', {'user_id': u['id'], 'status': '未連携', 'pending_visits': n})

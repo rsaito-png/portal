@@ -1,4 +1,6 @@
 // 金斗雲（居宅介護）計画同意。Googleフォームの代わり。データは Supabase（kin_plan / kin_consent）
+// サービス終了の判定（本体は kin_ledger.js。単独で読み込まれたとき用）
+if (typeof kinEnded !== 'function') { var kinEnded = u => !!(u && u.contract_end); var kinShowInMonth = (u, m, hasRec) => !kinEnded(u) || !!hasRec || String(u.contract_end).slice(0, 7) >= m; }
 const KIN_DEMO = { plans: [{ user_name: '利用者A', version: 1, term: '1期', period: '2026年11月〜2027年4月', body: '（見本）【長期目標】自宅で安心して暮らす。\n【援助内容】週2回、調理と掃除の支援を行う。' }], cons: [] };
 let KIN = { name: null };
 async function kinData() {
@@ -11,8 +13,9 @@ async function renderKin() {
   $('view').innerHTML = '<p>読み込み中…</p>';
   const back = `<button class="back" onclick="location.hash='kintoun'">← 金斗雲へ / Voltar</button>`;
   try {
-    const [{ plans, cons }, kus] = await Promise.all([kinData(), DEMO ? [] : sb('kin_user?select=id,name').catch(() => []), (!DEMO && typeof dvList === 'function') ? dvList('金斗雲') : null]), cur = kinCurrent(plans), names = Object.keys(cur);
+    const [{ plans, cons }, kus] = await Promise.all([kinData(), DEMO ? [] : sb('kin_user?select=id,name,contract_end').catch(() => []), (!DEMO && typeof dvList === 'function') ? dvList('金斗雲') : null]), cur = kinCurrent(plans); let names = Object.keys(cur);
     KIN.uid = Object.fromEntries((kus || []).map(u => [u.name, u.id]));
+    const kinEndNames = new Set((kus || []).filter(u => u.contract_end).map(u => u.name)); names = names.filter(n => !kinEndNames.has(n) || n === KIN.name);
     const dvc = n => KIN.uid && KIN.uid[n] && typeof dvCell === 'function' ? dvCell('金斗雲', KIN.uid[n], n) : '';
     if (KIN.name && cur[KIN.name]) return $('view').innerHTML = back + kinForm(cur[KIN.name], cons) + (dvc(KIN.name) ? `<div class="card"><p>書類の控え（ご本人がいつでも見られるページ・見るだけ・期限なし）</p><p class="note">同意済みの居宅介護計画（過去の版も）と、署名済みの契約書・重要事項説明書を見られます。リンクは利用者ごとに1つです。</p>${dvc(KIN.name)}</div>` : '');
     const done = n => cons.find(c => c.user_name === n && c.version === cur[n].version);

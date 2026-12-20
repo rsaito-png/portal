@@ -30,10 +30,11 @@ kin_amb as (
 ),
 kv as (
   select v.id, v.visit_date, v.user_id, v.staff_name, v.service, v.start_time, v.content, v.sign_status, v.autofill_at,
-         u.name as user_name,
+         u.name as user_name, u.contract_end,
          exists (select 1 from chair c where gap_private.nm(v.staff_name) <> '' and (gap_private.nm(v.staff_name) = c.fn or gap_private.nm(v.staff_name) = c.nn)) as is_chair,
          v.user_id in (select user_id from kin_amb) as ambiguous
   from public.kin_visit v left join public.kin_user u on u.id = v.user_id
+  where u.contract_end is null or v.visit_date <= u.contract_end  -- サービス終了日より後は抜け一覧に出さない
 ),
 cr as (
   select r.id, r.service_date, r.user_id, r.support_note, r.signature_data, r.signed_at, r.autofill_at, cu.name as user_name,
@@ -76,6 +77,8 @@ from (
   select '金斗雲', 'plan', 'period_blank', '計画の期間が空欄（期限が判定できない）', p.user_name || ':' || p.version, null, p.user_name, null::date, null, false, false, '#kintoun/consent'
   from (select distinct on (user_name) user_name, version, period from public.kin_plan order by user_name, version desc) p
   where coalesce(btrim(p.period), '') = ''
+    and not exists (select 1 from public.kin_user eu where eu.name = p.user_name and eu.contract_end is not null
+                      and eu.contract_end < (select today from d))  -- サービス終了した利用者は出さない
   union all
   -- 茶夢 未署名・空欄・自動補完（担当はその日の業務日誌の記入者）
   select '茶夢', 'unsigned', 'sign', '実績記録票の利用者署名がない', cr.id::text, cr.user_id::text, cr.user_name, cr.service_date, cr.staff_name, false, false, '#chamu/records'

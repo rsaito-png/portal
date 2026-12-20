@@ -1,4 +1,6 @@
 // 金斗雲 書類（利用契約書・重要事項説明書・計画書）(#kintoun/contract)。本文はDriveの既存PDFを転用したページ画像（kin_doc_body）。署名は本人スマホ（contract_sign.html）。
+// サービス終了の判定（本体は kin_ledger.js。単独で読み込まれたとき用）
+if (typeof kinEnded !== 'function') { var kinEnded = u => !!(u && u.contract_end); var kinShowInMonth = (u, m, hasRec) => !kinEnded(u) || !!hasRec || String(u.contract_end).slice(0, 7) >= m; }
 // 書類の種類は kin_doc_type に行を足すと増える。署名は追記専用ログ kin_doc_log。計画書の同意は #kintoun/consent（kin_consent）。
 const KC2 = { link: null, body: null, docs: {} };
 const KC2_URL = t => location.origin + location.pathname.replace(/[^/]*$/, '') + 'contract_sign.html?t=' + t;
@@ -15,10 +17,10 @@ async function renderKinContract() {
   if (DEMO) { $('view').innerHTML = back + '<p>見本モードでは表示しません（ログイン後に開きます）。</p>'; return; }
   $('view').innerHTML = '<p>読み込み中…</p>';
   try {
-    const [types, us, logs, cons, plans] = await Promise.all([sb('kin_doc_type?select=*&order=sort'), sb('kin_user?select=id,name,address_class,contract_start&order=name'), sb('kin_doc_log_state?select=id,user_id,doc_code,method,agent_name,agent_relation,reason,signed_on,signed_at,memo,has_sig&order=signed_at'), sb('kin_consent_state?select=user_name,version,via,memo,has_sig'), sb('kin_plan?select=user_name,version'), (typeof dvList === 'function' ? dvList('金斗雲') : null)]);
+    let [types, us, logs, cons, plans] = await Promise.all([sb('kin_doc_type?select=*&order=sort'), sb('kin_user?select=id,name,address_class,contract_start,contract_end&order=name'), sb('kin_doc_log_state?select=id,user_id,doc_code,method,agent_name,agent_relation,reason,signed_on,signed_at,memo,has_sig&order=signed_at'), sb('kin_consent_state?select=user_name,version,via,memo,has_sig'), sb('kin_plan?select=user_name,version'), (typeof dvList === 'function' ? dvList('金斗雲') : null)]);
     const cur = {}; plans.forEach(p => { if (!cur[p.user_name] || cur[p.user_name] < p.version) cur[p.user_name] = p.version; });
     const planSt = n => { if (!(n in cur)) return '計画なし / Sem plano'; const c = cons.find(x => x.user_name === n && x.version === cur[n]); if (!c) return '<span style="color:#b00020">未同意 / Sem consentimento</span>'; if (c.via === '紙') return `<span style="color:#555">📄 紙(原本${c.memo ? 'あり' : 'の記録なし'}) / Papel</span>${kc2Memo(c.memo)}`; return c.has_sig ? '<span style="color:#2e6b4f">✅ 同意済み / Consentido</span>' : '<span style="color:#b00020">❗ 署名画像なし / Sem imagem</span>'; };
-    const sp = types.filter(t => t.sign_in_portal), no = us.filter(u => !u.address_class);
+    const sp = types.filter(t => t.sign_in_portal), ended = us.filter(u => kinEnded(u)); us = us.filter(u => !kinEnded(u)); const no = us.filter(u => !u.address_class);
     const nm = n => esc(n).replace(/'/g, '');
     const li = KC2.link ? `<div class="card" style="border:2px solid #2e6b4f"><b>${esc(KC2.link.name)} さんの署名リンク / Link de assinatura</b>（1回限り・1週間 / uso único, 1 semana）<br><input id="kc2_url" readonly value="${esc(KC2.link.url)}" style="width:100%" onclick="this.select()"><p><button onclick="const i=$('kc2_url');i.select();navigator.clipboard&&navigator.clipboard.writeText(i.value);$('kc2_m').textContent='コピーしました / Copiado'">コピー / Copiar</button> <span id="kc2_m"></span> <a href="${esc(KC2.link.url)}" target="_blank" rel="noopener"><button>この端末で署名画面を開く（タブレット） / Abrir nesta tela</button></a> <button class="back" onclick="KC2.link=null;renderKinContract()">閉じる / Fechar</button></p><p class="note">このURLをご本人に送ってください。新しく発行すると古い未使用リンクは使えなくなります。</p></div>` : '';
     $('view').innerHTML = back + `<h3>📄 利用契約書・重要事項説明書 <small style="font-weight:400;color:#666">/ Contrato e explicação de pontos importantes</small></h3>${li}
@@ -28,6 +30,7 @@ async function renderKinContract() {
     ${us.map(u => `<tr><td>${esc(u.name)}</td><td><select onchange="kc2Cls(${u.id},this.value)"><option value="">未設定</option><option ${u.address_class === '59-4' ? 'selected' : ''}>59-4</option><option ${u.address_class === '715-5' ? 'selected' : ''}>715-5</option><option ${u.address_class === '自宅' ? 'selected' : ''}>自宅</option></select></td><td>${planSt(u.name)} <a href="#kintoun/consent">同意画面 / Consentimento</a></td>
       ${sp.map(t => `<td>${kc2St(logs.filter(l => l.user_id === u.id && l.doc_code === t.code))}<br><button class="back" onclick="kc2Paper(${u.id},'${t.code}','${nm(u.name)}','${nm(t.label)}')">紙で署名済み / Assinado em papel</button></td>`).join('')}<td>${esc(u.contract_start || '')}</td>
       <td>${u.address_class ? `<button onclick="kc2Issue(${u.id},'${nm(u.name)}')">署名リンク発行 / Gerar link</button>` : '<span style="color:#c60">住所区分を設定</span>'}${typeof dvCell === 'function' ? dvCell('金斗雲', u.id, u.name) : ''}</td></tr>`).join('')}</table></div>
+    ${ended.length ? `<details class="card"><summary>終了した利用者（${ended.length}名） / Encerrados</summary><ul>${ended.map(u => `<li>${esc(u.name)}（${esc(u.contract_end)} 終了）${typeof dvCell === 'function' ? dvCell('金斗雲', u.id, u.name) : ''}</li>`).join('')}</ul></details>` : ''}
     <div class="card"><h4>本文を見る / Ver texto</h4><p>${types.map(t => `<button class="back" onclick="kc2Body('${t.code}','${t.sign_in_portal ? '' : 'plan'}')">${esc(t.label)}</button>`).join(' ')} 住所区分 <select id="kc2_v"><option>59-4</option><option>715-5</option>${us.filter(u => u.address_class === '自宅').map(u => `<option value="u${u.id}">自宅（${esc(u.name)}）</option>`).join('')}</select></p><div id="kc2_body">${KC2.body || ''}</div></div>`;
   } catch (e) { $('view').innerHTML = back + `<p>${esc(e.message)}</p>`; }
 }

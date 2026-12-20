@@ -1,4 +1,6 @@
 // 金斗雲の訪問記録。
+// サービス終了の判定（本体は kin_ledger.js。単独で読み込まれたとき用）
+if (typeof kinEnded !== 'function') { var kinEnded = u => !!(u && u.contract_end); var kinShowInMonth = (u, m, hasRec) => !kinEnded(u) || !!hasRec || String(u.contract_end).slice(0, 7) >= m; }
 // #kintoun/write … 記録記入。GAS「サービス実施記録入力」(index.html v13.6 / Code.gs v11.7) の流れ（通常・同じ建物で連続・まとめて署名）。
 // #kintoun/visit … 今月の記録（一覧と、既存1件を開いて直す。「特記ありだけ」で抽出可）。
 // 「サ責からの指示」はヘルパーの記入欄ではない。利用者（または全員）向けの有効な指示を表示するだけ。
@@ -425,7 +427,7 @@ async function kvList() {
   const m = KV.month, next = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10);
   const [vsAll, us, ins] = await Promise.all([
     sb(`kin_visit?visit_date=gte.${m}-01&visit_date=lt.${next}&select=*&order=visit_date.desc,start_time`),
-    sb('kin_user?select=id,name&order=name'),
+    sb('kin_user?select=id,name,contract_end&order=name'),
     sb('kin_instruction?select=*&order=id').catch(() => null)
   ]);
   const overNote = typeof kqOverNote === 'function' ? await kqOverNote(m) : '';
@@ -467,7 +469,7 @@ function kvInstrAdmin(us, ins) {
   if (ins === null) return `<div class="card kv-admin"><b>サ責からの指示</b><p class="kv-hint">指示の表がまだありません。supabase/kin_instruction.sql を適用すると、ここで登録できます。ヘルパーの記入欄にはなりません。</p></div>`;
   const today = kvToday();
   const nm = Object.fromEntries(us.map(u => [u.id, u.name]));
-  const opts = `<option value="">全員</option>` + us.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+  const opts = `<option value="">全員</option>` + us.filter(u => !kinEnded(u)).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
   const card = i => {
     const st = kvInstructionStatus(i, today);
     const who = i.target_user_id == null ? '全員' : (nm[i.target_user_id] || ('利用者' + i.target_user_id));
@@ -518,7 +520,7 @@ async function kvEndInstr(id) {
 }
 async function kvForm(id) {
   const [us, vs, ins] = await Promise.all([
-    sb('kin_user?select=id,name&order=name'),
+    sb('kin_user?select=id,name,contract_end&order=name'),
     id === 'new' ? Promise.resolve([{}]) : sb(`kin_visit?id=eq.${id}&select=*`),
     sb('kin_instruction?select=*&order=id').catch(() => null)
   ]);
@@ -532,7 +534,7 @@ async function kvForm(id) {
 
   <div class="kv-field">${kvLab('サービス提供日', 'Data do serviço', true)}${kvIn('kv_visit_date', v.visit_date || today, 'date', 'onchange="kvPaintInstr()"')}</div>
   <div class="kv-field">${kvLab('担当ヘルパー名', 'Nome do cuidador')}${kvIn('kv_staff_name', v.staff_name)}<p class="kv-hint">空欄のまま保存できます</p></div>
-  <div class="kv-field">${kvLab('利用者氏名', 'Nome do usuário', true)}<select id="kv_user_id" onchange="kvPaintInstr()">${us.map(u => `<option value="${u.id}" ${u.id === v.user_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
+  <div class="kv-field">${kvLab('利用者氏名', 'Nome do usuário', true)}<select id="kv_user_id" onchange="kvPaintInstr()">${us.filter(u => !kinEnded(u) || u.id === v.user_id).map(u => `<option value="${u.id}" ${u.id === v.user_id ? 'selected' : ''}>${esc(u.name)}${kinEnded(u) ? '（終了）' : ''}</option>`).join('')}</select></div>
 
   <div class="kv-sv" id="kv_sv">
     <div class="kv-sv-title">サ責からの指示${kvPt('Instruções da responsável')}</div>
@@ -1423,14 +1425,15 @@ async function renderKinWrite() {
   $('view').innerHTML = back + '<p>読み込み中…</p>';
   try {
     const [users, supplies, ins, me] = await Promise.all([
-      sb('kin_user?select=id,name,name_kana&order=name'),
+      sb('kin_user?select=id,name,name_kana,contract_end&order=name'),
       sb('kin_supply?select=id,user_id,service,weekday,start_time,end_time,content,building,plan_from,plan_to&order=start_time'),
       sb('kin_instruction?select=*&order=id').catch(() => null),
       kvStaffName()
     ]);
     KW.users = users || [];
-    KW.slots = kvSlotsFromSupplies(supplies || [], KW.users);
-    if (typeof kqExtraSlots === 'function') KW.slots = KW.slots.concat(await kqExtraSlots(KW.users, supplies || []));
+    const kwEnded = new Set(KW.users.filter(u => kinEnded(u)).map(u => Number(u.id)));
+    KW.slots = kvSlotsFromSupplies(supplies || [], KW.users).filter(s => !kwEnded.has(Number(s.userId)));
+    if (typeof kqExtraSlots === 'function') KW.slots = KW.slots.concat(await kqExtraSlots(KW.users, supplies || [])).filter(s => !kwEnded.has(Number(s.userId)));
     KW.buildings = kvBuildingsFromSlots(KW.slots);
     KW.instructions = ins || [];
     KW.instrMissing = ins === null;
@@ -1447,7 +1450,7 @@ async function renderKinWrite() {
     $('helperName').value = KW.me;
     $('date').value = kvToday();
     kvGasWeekday();
-    $('userName').innerHTML = '<option value="">選択してください / Selecione</option>' + KW.users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
+    $('userName').innerHTML = '<option value="">選択してください / Selecione</option>' + KW.users.filter(u => !kinEnded(u)).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
     kvGasMount('n', $('n-fields'));
     kvGasBuildBuildings();
     kvGasBuildCards();

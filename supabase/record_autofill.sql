@@ -102,6 +102,7 @@ begin
     for r in
       select v.* from public.kin_visit v
       where v.visit_date between p_from and p_to and coalesce(btrim(v.content), '') = ''
+        and not exists (select 1 from public.kin_user eu where eu.id = v.user_id and eu.contract_end is not null and v.visit_date > eu.contract_end)  -- サービス終了日より後は対象外
       order by v.visit_date, v.start_time
     loop
       if r.sign_status = '署名済み' or r.signature_url is not null or r.signature_png is not null or r.signed_at is not null
@@ -146,6 +147,7 @@ begin
       select sl.*
       from slots sl join public.kin_user u on u.id = sl.user_id
       where (u.contract_start is null or sl.d >= u.contract_start)
+        and (u.contract_end is null or sl.d <= u.contract_end)  -- サービス終了日より後の枠は作らない
         and not exists (select 1 from public.kin_visit v where v.user_id = sl.user_id and v.visit_date = sl.d
                           and abs(extract(epoch from v.start_time - sl.start_time)) <= 3600)
       order by sl.d, sl.start_time

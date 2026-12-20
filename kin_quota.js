@@ -1,4 +1,6 @@
 // 金斗雲 支給量と土曜の予定 (#kintoun/quota)。データは Supabase（kin_quota／kin_plan_day、計算は rpc kin_quota_month）。
+// サービス終了の判定（本体は kin_ledger.js。単独で読み込まれたとき用）
+if (typeof kinEnded !== 'function') { var kinEnded = u => !!(u && u.contract_end); var kinShowInMonth = (u, m, hasRec) => !kinEnded(u) || !!hasRec || String(u.contract_end).slice(0, 7) >= m; }
 // 支給量：身体介護は台帳 kin_user.supply_body_hours が正（kin_quota には持たない）。ほかの種類は kin_quota.monthly_minutes。
 // 1回＝count_minutes 分で数える（石田大雅さん 身体介護は30分）。土曜などの時刻は kin_quota.default_start/end（石田さん 18:00〜18:30）。予定＝週の固定予定 − 休み ＋ 追加。
 // 追加・休みの取り消しで支給量をこえるときは DB（kin_plan_day_guard）で止まる。実績（記録）は止めず、ここと「今月の記録」で警告する。
@@ -29,11 +31,11 @@ async function renderKinQuota() {
   KQ.month = KQ.month || kqMonthNow();
   $('view').innerHTML = back + '<p>読み込み中…</p>';
   try {
-    const [rows, users] = await Promise.all([kqApi('rpc/kin_quota_month', { method: 'POST', body: JSON.stringify({ p_month: KQ.month }) }), kqApi('kin_user?select=id,name,supply_body_hours&order=name')]);
+    const [rows, users] = await Promise.all([kqApi('rpc/kin_quota_month', { method: 'POST', body: JSON.stringify({ p_month: KQ.month }) }), kqApi('kin_user?select=id,name,supply_body_hours,contract_end&order=name')]);
     const mb = `<p>月 <input type="month" id="kq_m" value="${esc(KQ.month)}" onchange="KQ.month=this.value||KQ.month;renderKinQuota()"> <button class="back" onclick="KQ.month='${kqMonthNow()}';renderKinQuota()">今月</button> <button class="back" onclick="KQ.month='${kqMonthNow(1)}';renderKinQuota()">来月</button></p>`;
     $('view').innerHTML = back + `<h3>支給量と土曜の予定</h3>
       <p class="note">受給者証の支給量（1か月の時間）を、平日の予定のあとに残った分だけ土曜などで使い切るための画面です。<br>1回は「数える分」で数えます（実際が20分でも30分など）。休みを入れると、その分だけ土曜を足せます。支給量をこえる追加は保存できません。</p>
-      ${mb}${(rows || []).map(kqCard).join('') || '<p>まだ支給量の設定がありません。下で追加してください。</p>'}${kqAddForm(users || [])}`;
+      ${mb}${(rows || []).filter(q => { const u = (users || []).find(x => Number(x.id) === Number(q.user_id)); return !u || kinShowInMonth(u, KQ.month, (q.actual_count || 0) > 0); }).map(kqCard).join('') || '<p>まだ支給量の設定がありません。下で追加してください。</p>'}${kqAddForm((users || []).filter(u => !kinEnded(u)))}`;
   } catch (e) { $('view').innerHTML = back + `<p>${esc(e.message)}</p>`; }
 }
 function kqCard(q) {

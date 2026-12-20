@@ -1,9 +1,14 @@
 // 金斗雲 共通台帳 (#kintoun/ledger)。利用者／支給と利用／事業所設定／サービスコード表／書類履歴。データは Supabase（kin_user ほか）。実データは取り込み後に表示される。
 const KL = { id: null, tab: 'user' };
 const KL_SVC = ['身体介護', '家事援助', '通院等介助'], KL_WD = ['日', '月', '火', '水', '木', '金', '土'], KL_DOC = ['計画', 'アセスメント', '会議録'];
+// サービス終了：contract_end が入っている利用者は終了扱い（データは消さない）
+var kinEnded = u => !!(u && u.contract_end);
+// 月 m（YYYY-MM）の画面に出すか：終了していなければ出す。終了していても、終了日の月まで、またはその月に記録があれば出す（過去月の実績が見えるように）
+var kinShowInMonth = (u, m, hasRec) => !kinEnded(u) || !!hasRec || String(u.contract_end).slice(0, 7) >= m;
 const klIn = (id, v, t = 'text', ex = '') => `<input id="${id}" type="${t}" value="${esc(v ?? '')}" ${ex}>`;
 const klV = id => { const v = $(id).value.trim(); return v === '' ? null : v; };
 function klWarn(u) {
+  if (kinEnded(u)) return [];
   const w = [], t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   if (!u.valid_from || !u.valid_to) w.push('支給決定期間が空欄'); else if (u.valid_to < t) w.push('受給者証の期限切れ');
   else if (u.valid_to < new Date(Date.now() + 9 * 3600e3 + 60 * 864e5).toISOString().slice(0, 10)) w.push('受給者証 60日以内に期限');
@@ -25,9 +30,11 @@ async function renderKinLedger() {
 async function klList() {
   const [us, [of]] = await Promise.all([sb('kin_user?select=*&order=name'), sb('kin_office_setting?select=*&order=id.desc&limit=1').then(r => r.length ? r : [null])]);
   const ow = klOfficeWarn(of);
-  const rows = us.map(u => { const w = klWarn(u);
-    return `<tr><td>${esc(u.name)}</td><td>${esc(u.city || '')}</td><td>${esc(u.valid_to || '')}</td><td>${u.needs_check ? '<b style="color:#c60">⚠要確認</b> ' + esc(u.check_memo || '') : ''}${w.map(x => `<span style="color:#b00">⚠${esc(x)}</span>`).join(' ')}</td><td><button onclick="KL.id=${u.id};renderKinLedger()">開く</button></td></tr>`; }).join('');
-  return (ow.length ? `<p style="color:#b00">⚠ ${esc(ow.join(' ／ '))}（「事業所設定」タブで入力）</p>` : '') + `<p><button onclick="klNew()">＋利用者を追加</button></p>` + (us.length ? `<table class="tbl"><tr><th>氏名</th><th>市町村</th><th>有効期限</th><th>注意</th><th></th></tr>${rows}</table><p>${us.length}名／要確認 ${us.filter(u => u.needs_check).length}名／警告あり ${us.filter(u => klWarn(u).length).length}名</p>` : '<p>まだ登録がありません（データ取り込み待ちです）。</p>');
+  const row = (u, ended) => { const w = klWarn(u);
+    return `<tr><td>${esc(u.name)}${ended ? ` <small style="color:#666">（${esc(u.contract_end)} 終了）</small>` : ''}</td><td>${esc(u.city || '')}</td><td>${esc(u.valid_to || '')}</td><td>${!ended && u.needs_check ? '<b style="color:#c60">⚠要確認</b> ' + esc(u.check_memo || '') : ''}${w.map(x => `<span style="color:#b00">⚠${esc(x)}</span>`).join(' ')}</td><td><button onclick="KL.id=${u.id};renderKinLedger()">開く</button></td></tr>`; };
+  const tbl = (arr, ended) => `<table class="tbl"><tr><th>氏名</th><th>市町村</th><th>有効期限</th><th>注意</th><th></th></tr>${arr.map(u => row(u, ended)).join('')}</table>`;
+  const act = us.filter(u => !kinEnded(u)), end = us.filter(kinEnded);
+  return (ow.length ? `<p style="color:#b00">⚠ ${esc(ow.join(' ／ '))}（「事業所設定」タブで入力）</p>` : '') + `<p><button onclick="klNew()">＋利用者を追加</button></p>` + (us.length ? (act.length ? tbl(act, false) : '<p>現役の利用者はいません。</p>') + `<p>${act.length}名／要確認 ${act.filter(u => u.needs_check).length}名／警告あり ${act.filter(u => klWarn(u).length).length}名</p>` + (end.length ? `<details class="card"><summary>終了した利用者（${end.length}名）</summary>${tbl(end, true)}<p class="note">過去の記録は残っています。終了日は各利用者の「開く」から直せます（空にすると現役に戻ります）。</p></details>` : '') : '<p>まだ登録がありません（データ取り込み待ちです）。</p>');
 }
 async function klNew() { const n = prompt('利用者の氏名'); if (!n || !n.trim()) return;
   try { const r = await sb('kin_user', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ name: n.trim() }) }); KL.id = r[0].id; renderKinLedger(); } catch (e) { alert(e.message); } }
@@ -46,10 +53,10 @@ async function klUserView(id) {
     <td><input id="ks_pf_${s.id}" type="date" value="${esc(s.plan_from || '')}">〜<input id="ks_pt_${s.id}" type="date" value="${esc(s.plan_to || '')}"></td>
     <td><button class="inl sec" onclick="klSaveSup(${s.id})">保存</button> <button class="back" onclick="klDel('kin_supply',${s.id})">削除</button></td></tr>`).join('');
   const dr = docs.map(d => `<tr><td>${esc(d.doc_type)}</td><td>v${d.version}</td><td>${esc(d.created_on || '')}</td><td>${esc(d.signed_on || '')}</td><td>${d.locked ? '🔒' : ''}</td><td><button class="back" onclick="klLock(${d.id},${!d.locked})">${d.locked ? '解除' : 'ロック'}</button> <button class="back" onclick="klDocEdit(${d.id},'${esc(d.created_on || '')}','${esc(d.signed_on || '')}',${d.locked})">日付</button></td></tr>`).join('');
-  return `<h3>${esc(u.name)}</h3>${klWarn(u).map(x => `<p style="color:#b00">⚠ ${esc(x)}</p>`).join('')}
+  return `<h3>${esc(u.name)}</h3>${kinEnded(u) ? `<p style="color:#666">サービス終了（${esc(u.contract_end)}）</p>` : ''}${klWarn(u).map(x => `<p style="color:#b00">⚠ ${esc(x)}</p>`).join('')}
   <div class="card"><h4>基本・受給者証</h4>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">
-  ${f('name', '氏名')}${f('birth', '生年月日', 'date')}${f('address', '住所')}${f('phone', '電話')}${f('emergency', '緊急連絡先')}${f('jukyusha_no', '受給者証番号')}${f('city', '市町村')}${f('city_no', '市町村番号')}${f('shien_kubun', '障害支援区分')}${f('valid_from', '支給決定 開始', 'date')}${f('valid_to', '支給決定 終了', 'date')}${f('soudan_office', '相談支援事業所')}${f('soudan_person', '相談員')}${f('sabisek', 'サービス提供責任者')}${f('cap_amount', '負担上限額（円）', 'number', 'min=0')}${f('cap_from', '上限額 開始', 'date')}${f('cap_to', '上限額 終了', 'date')}${f('start_date', 'サービス開始日', 'date')}${f('name_kana', '氏名カナ')}${f('decided_service_code', '決定サービスコード')}${f('contract_start', '契約開始日', 'date')}<label>住所区分<br><select id="ku_address_class"><option value="">未設定</option><option ${u.address_class === '59-4' ? 'selected' : ''}>59-4</option><option ${u.address_class === '715-5' ? 'selected' : ''}>715-5</option></select></label></div>
+  ${f('name', '氏名')}${f('birth', '生年月日', 'date')}${f('address', '住所')}${f('phone', '電話')}${f('emergency', '緊急連絡先')}${f('jukyusha_no', '受給者証番号')}${f('city', '市町村')}${f('city_no', '市町村番号')}${f('shien_kubun', '障害支援区分')}${f('valid_from', '支給決定 開始', 'date')}${f('valid_to', '支給決定 終了', 'date')}${f('soudan_office', '相談支援事業所')}${f('soudan_person', '相談員')}${f('sabisek', 'サービス提供責任者')}${f('cap_amount', '負担上限額（円）', 'number', 'min=0')}${f('cap_from', '上限額 開始', 'date')}${f('cap_to', '上限額 終了', 'date')}${f('start_date', 'サービス開始日', 'date')}${f('name_kana', '氏名カナ')}${f('decided_service_code', '決定サービスコード')}${f('contract_start', '契約開始日', 'date')}${f('contract_end', 'サービス終了日（入れると終了扱いになり、ふだんの一覧・入力・チェック・LINE送信から外れます）', 'date')}<label>住所区分<br><select id="ku_address_class"><option value="">未設定</option><option ${u.address_class === '59-4' ? 'selected' : ''}>59-4</option><option ${u.address_class === '715-5' ? 'selected' : ''}>715-5</option></select></label></div>
   <p><label><input type="checkbox" id="ku_cap_mgmt" style="width:auto" ${u.cap_mgmt ? 'checked' : ''}> 上限額管理が必要</label>　<label><input type="checkbox" id="ku_needs_check" style="width:auto" ${u.needs_check ? 'checked' : ''}> ⚠要確認</label></p>
   <p><label>身体介護 月支給量(時間)　<input id="ku_supply_body_hours" type="number" min="0" step="0.5" style="width:90px" value="${u.supply_body_hours ?? ''}"></label><small class="note">（この値は「支給量と土曜の予定」でも使います）</small>　<label><input type="checkbox" id="ku_supply_body_conflict" style="width:auto" ${u.supply_body_conflict ? 'checked' : ''}> 支給量が資料で食い違い（空のまま）</label></p>
   <label>要確認メモ<br>${klIn('ku_check_memo', u.check_memo)}</label>
@@ -62,7 +69,7 @@ async function klUserView(id) {
 }
 async function klSaveUser(id) {
   const g = k => klV('ku_' + k), b = { name: g('name') }; if (!b.name) return $('ku_m').textContent = '氏名は必須です';
-  ['birth', 'address', 'phone', 'emergency', 'jukyusha_no', 'city', 'city_no', 'shien_kubun', 'valid_from', 'valid_to', 'soudan_office', 'soudan_person', 'sabisek', 'cap_from', 'cap_to', 'start_date', 'name_kana', 'decided_service_code', 'contract_start', 'address_class', 'check_memo'].forEach(k => b[k] = g(k));
+  ['birth', 'address', 'phone', 'emergency', 'jukyusha_no', 'city', 'city_no', 'shien_kubun', 'valid_from', 'valid_to', 'soudan_office', 'soudan_person', 'sabisek', 'cap_from', 'cap_to', 'start_date', 'name_kana', 'decided_service_code', 'contract_start', 'contract_end', 'address_class', 'check_memo'].forEach(k => b[k] = g(k));
   b.cap_amount = g('cap_amount') == null ? null : +g('cap_amount'); b.supply_body_hours = g('supply_body_hours') == null ? null : +g('supply_body_hours'); b.supply_body_conflict = $('ku_supply_body_conflict').checked; b.cap_mgmt = $('ku_cap_mgmt').checked; b.needs_check = $('ku_needs_check').checked; b.updated_at = new Date().toISOString();
   try { await sb(`kin_user?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(b) }); renderKinLedger(); } catch (e) { $('ku_m').textContent = e.message; }
 }

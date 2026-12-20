@@ -1,4 +1,6 @@
 // 金斗雲 記録・署名漏れチェック (#kintoun/check) と 署名リンク発行。データは Supabase（kin_visit / kin_supply / kin_user）。
+// サービス終了の判定（本体は kin_ledger.js。単独で読み込まれたとき用）
+if (typeof kinEnded !== 'function') { var kinEnded = u => !!(u && u.contract_end); var kinShowInMonth = (u, m, hasRec) => !kinEnded(u) || !!hasRec || String(u.contract_end).slice(0, 7) >= m; }
 const KC = { month: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7), link: null };
 const KC_SIGN_URL = t => location.origin + location.pathname.replace(/[^/]*$/, '') + 'sign.html?t=' + t;
 const kcMin = t => { const [h, m] = String(t || '00:00').split(':'); return +h * 60 + +m; };
@@ -13,11 +15,12 @@ async function renderKinCheck() {
   try {
     const m = KC.month, [y, mo] = m.split('-').map(Number), next = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10), days = new Date(y, mo, 0).getDate();
     const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    const [vs, us, sup] = await Promise.all([sb(`kin_visit?visit_date=gte.${m}-01&visit_date=lt.${next}&select=id,visit_date,user_id,staff_name,start_time,end_time,sign_status&order=visit_date,start_time`), sb('kin_user?select=id,name,jukyusha_no,valid_from,valid_to&order=name'), sb('kin_supply?weekday=not.is.null&start_time=not.is.null&service=eq.身体介護&select=user_id,weekday,start_time,end_time,plan_from,plan_to')]);
+    const [vs, us, sup] = await Promise.all([sb(`kin_visit?visit_date=gte.${m}-01&visit_date=lt.${next}&select=id,visit_date,user_id,staff_name,start_time,end_time,sign_status&order=visit_date,start_time`), sb('kin_user?select=id,name,jukyusha_no,valid_from,valid_to,contract_end&order=name'), sb('kin_supply?weekday=not.is.null&start_time=not.is.null&service=eq.身体介護&select=user_id,weekday,start_time,end_time,plan_from,plan_to')]);
     // 日ごとの予定の増減（支給量と土曜の予定 #kintoun/quota）。休みの日は漏れにしない。追加の日は予定に足す
     const pd = await sb(`kin_plan_day?service=eq.身体介護&plan_date=gte.${m}-01&plan_date=lt.${next}&select=user_id,plan_date,kind,start_time,end_time`).catch(() => []) || [];
     const offDay = new Set(pd.filter(x => x.kind === '休み').map(x => x.user_id + '|' + x.plan_date));
     const nm = Object.fromEntries(us.map(u => [u.id, u.name]));
+    const kcEnd = Object.fromEntries(us.filter(u => kinEnded(u)).map(u => [u.id, u.contract_end]));
     const pend = {}; vs.filter(v => v.sign_status !== '署名済み').forEach(v => (pend[v.user_id] = pend[v.user_id] || []).push(v));
     const noStaff = vs.filter(v => !v.staff_name);
     // 二重記録：同じ利用者・同じ日で時間帯が重なる
@@ -26,11 +29,11 @@ async function renderKinCheck() {
     // 記録漏れ：予定（曜日・時間帯）に対し、その日に重なる訪問（前後30分の余裕）が無い。今日まで
     const miss = [];
     for (let d = 1; d <= days; d++) { const ds = `${m}-${String(d).padStart(2, '0')}`; if (ds > today) break; const wd = new Date(ds + 'T00:00:00Z').getUTCDay();
-      sup.filter(s => s.weekday === wd && (!s.plan_from || s.plan_from <= ds) && (!s.plan_to || s.plan_to >= ds) && !offDay.has(s.user_id + '|' + ds))
-        .concat(pd.filter(x => x.kind === '追加' && x.plan_date === ds).map(x => ({ user_id: x.user_id, start_time: x.start_time || '00:00:00', end_time: x.end_time || '23:59:00', extra: true }))).forEach(s => {
+      sup.filter(s => s.weekday === wd && (!s.plan_from || s.plan_from <= ds) && (!s.plan_to || s.plan_to >= ds) && !offDay.has(s.user_id + '|' + ds) && !(kcEnd[s.user_id] && ds > kcEnd[s.user_id]))
+        .concat(pd.filter(x => x.kind === '追加' && x.plan_date === ds).filter(x => !(kcEnd[x.user_id] && ds > kcEnd[x.user_id])).map(x => ({ user_id: x.user_id, start_time: x.start_time || '00:00:00', end_time: x.end_time || '23:59:00', extra: true }))).forEach(s => {
         const a = kcMin(s.start_time) - 30, b = kcMin(s.end_time) + 30;
         if (!vs.some(v => v.user_id === s.user_id && v.visit_date === ds && kcMin(v.start_time) < b && a < kcMin(v.end_time))) miss.push({ ds, uid: s.user_id, s: s.start_time.slice(0, 5), e: s.end_time.slice(0, 5), extra: !!s.extra }); }); }
-    const noCert = us.filter(u => !u.jukyusha_no || !u.valid_from || !u.valid_to);
+    const noCert = us.filter(u => !kinEnded(u) && (!u.jukyusha_no || !u.valid_from || !u.valid_to));
     const pendN = Object.values(pend).reduce((n, a) => n + a.length, 0);
     const stops = [['署名待ち', pendN], ['職員名が空', noStaff.length], ['二重記録', dup.length], ['記録漏れ', miss.length]];
     const stopN = stops.reduce((n, x) => n + x[1], 0);
