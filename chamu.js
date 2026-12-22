@@ -537,7 +537,8 @@ var ChamuLib = (() => {
     return true;
   };
   const expectedOn = (user, date, dow) => !!(user && user.active !== false && usesDay(user, dow) && inService(user, date));
-  const journalMonthLog = (users, ym, journals, records, today, filterUserId) => {
+  // closed: 休業日（chamu_closed_days）の日付の配列。休業日は未記録に数えず、closed: true を付けて返す。
+  const journalMonthLog = (users, ym, journals, records, today, filterUserId, closed) => {
     const month = /^\d{4}-\d{2}$/.test(String(ym || '')) ? String(ym) : '';
     const todayYmd = ymd(today);
     if (!month || !todayYmd) return { ym: month, today: todayYmd, days: [], missingCount: 0, recordedDays: 0, filterUserId: '' };
@@ -555,13 +556,16 @@ var ChamuLib = (() => {
       recBy[d][id] = true;
     });
     const filter = filterUserId != null && String(filterUserId) !== '' ? String(filterUserId) : '';
+    const closedSet = {};
+    (closed || []).forEach(c => { const d = ymd(c && typeof c === 'object' ? (c.closed_date || c.date) : c); if (d) closedSet[d] = true; });
     const last = +lastDay(month);
     const days = [];
     let missingCount = 0;
     for (let i = last; i >= 1; i--) {
       const date = month + '-' + String(i).padStart(2, '0');
       const dow = dowOf(date);
-      const journal = journalBy[date] || null;
+      const isClosed = !!closedSet[date];
+      const journal = isClosed ? null : (journalBy[date] || null);
       const lines = (journal && (journal.chamu_journal_line || journal.lines)) || [];
       const lineBy = {};
       lines.forEach(l => {
@@ -578,7 +582,7 @@ var ChamuLib = (() => {
         const recorded = !!line;
         const expected = expectedOn(u, date, dow);
         const hasRecord = !!recIds[id];
-        const missing = !recorded && (expected || hasRecord) && date <= todayYmd;
+        const missing = !isClosed && !recorded && (expected || hasRecord) && date <= todayYmd;
         if (!recorded && !expected && !hasRecord) return;
         people.push({ user_id: id, name: u.name || '', expected, recorded, present: recorded ? !!line.present : null, missing, hasRecord, line });
       };
@@ -587,11 +591,16 @@ var ChamuLib = (() => {
         if (!seen[id]) add({ id, name: '（不明）', active: false, use_days: [] });
       });
       const shown = filter ? people.filter(p => p.user_id === filter) : people;
+      if (isClosed) {
+        // 休業日は、利用者で絞っていてもその日として出し、誰も未記録にしない。
+        days.push({ date, dow, journal: null, hasJournal: false, closed: true, future: date > todayYmd, people: shown.map(p => ({ ...p, missing: false })), missing: [], missingCount: 0 });
+        continue;
+      }
       if (!journal && !shown.length) continue;
       if (date > todayYmd && !journal && !shown.some(p => p.recorded || p.hasRecord)) continue;
       const miss = shown.filter(p => p.missing);
       missingCount += miss.length;
-      days.push({ date, dow, journal, hasJournal: !!journal, future: date > todayYmd, people: shown, missing: miss, missingCount: miss.length });
+      days.push({ date, dow, journal, hasJournal: !!journal, closed: false, future: date > todayYmd, people: shown, missing: miss, missingCount: miss.length });
     }
     return { ym: month, today: todayYmd, days, missingCount, recordedDays: days.filter(d => d.hasJournal).length, filterUserId: filter };
   };
@@ -694,6 +703,8 @@ async function cmGo(fn, opt) {
 .cm .cm-log-people{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .cm .cm-tag{display:inline-block;border:3px solid #1a120c;padding:4px 10px;background:#fffef8;margin:0;color:#1c140c}
 .cm .cm-tag.cm-miss{background:#fde8e8;border-color:#8e1b1b;color:#8e1b1b;font-weight:700}
+.cm .cm-log-day.cm-closed-day{background:#e6e6e6;border-style:dashed}
+.cm .cm-tag.cm-closed{background:#d9d9d9;border-color:#1a120c;color:#1c140c;font-weight:700}
 .cm .jr.cm-focus{outline:6px solid #c60;background:#fff0d0}
 .cm .cm-read dd{margin:0 0 8px;white-space:pre-wrap}
 .cm .pad.cm-pad{height:340px}
@@ -864,8 +875,10 @@ async function cmJournal() {
   CM.st.extra = roster.extra.slice();
   CM.st.defaults = dfl;
   const past = date !== cmToday();
+  const closed = await cmIsClosed(date);
   cmFrame('journal', `<h3>業務日誌 / Diário de trabalho　${cmEsc(date)}</h3><p class="note">職員が入力するのはここだけです。保存すると、出席した日は実績記録票に自動で転記されます。<br>Os funcionários só preenchem aqui. Ao salvar, os dias de presença vão automaticamente para o registro de serviços.</p>
     <p class="noprint"><button type="button" class="sec inl" onclick="cmBackLogs()">日誌一覧（読む・記録漏れを書く） / Ver diários</button></p>
+    ${cmClosedBox(date, closed)}
     ${past ? `<div class="wn noprint">${cmEsc(date)}（${cmEsc(roster.dow || '—')}）の日誌です。記録漏れの追加も、内容の修正も、保存すると実績記録票へ転記されます。</div>` : ''}
     <p class="noprint"><button class="sec inl" onclick="CM.st.date='${cmShift(date, -1)}';renderChamu('journal')">＜ 前日 / Dia anterior</button>
     <button class="sec inl" onclick="CM.st.date='${cmToday()}';renderChamu('journal')">今日 / Hoje</button>
@@ -1141,6 +1154,8 @@ async function cmSaveJournal() {
         }))),
       });
       const notes = prepared.filter(u => u.filled).map(u => `${u.name}: 時刻空欄→${u.start_time}-${u.end_time}補完`).concat(await cmApplySync(date, prepared, defaults));
+      // 日誌を書いた日は休業日ではないので、休業日の登録があれば外す。
+      try { if (await cmIsClosed(date)) { await cmRest('chamu_closed_days?closed_date=eq.' + date, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); notes.push('この日は休業日にしていたので、休業日の登録を外しました。'); } } catch (e) { /* 休業日の表がなくても保存は続ける */ }
       await cmJournal();
       const saved = ChamuLib.journalSavedNotice(notes);
       cmMsg('保存しました。' + (notes.length ? '\n' + notes.join('\n') : '\n実績記録票に転記しました。'), true);
@@ -1163,6 +1178,50 @@ async function cmApplySync(date, prepared, defaults) {
 }
 
 
+
+// 休業日（chamu_closed_days）。日誌を書ける人（chamu_can）が登録・解除できる。表がまだないときは休業日なしとして扱う。
+async function cmClosedDays(from, to) {
+  try { return await cmRest(`chamu_closed_days?closed_date=gte.${from}&closed_date=lte.${to}&select=closed_date&order=closed_date.asc`) || []; }
+  catch (e) { return []; }
+}
+async function cmIsClosed(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return false;
+  const rows = await cmClosedDays(date, date);
+  return rows.length > 0;
+}
+function cmClosedBox(date, closed) {
+  if (closed) return `<div class="wn noprint">${cmEsc(date)} は<strong>休業日</strong>です。日誌は書かなくて構いません。日誌を保存すると、休業日の登録は外れます。 <button type="button" class="sec inl" onclick="cmSetClosed('${date}',false,'journal')">休業日を解除</button></div>`;
+  return `<p class="noprint"><button type="button" class="sec inl" onclick="cmSetClosed('${date}',true,'journal')">この日を休業日にする</button></p>`;
+}
+async function cmSetClosed(date, closed, back) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) { cmMsg('日付を選んでください。'); return; }
+  await cmGo(async () => {
+    if (closed) {
+      const [j, recs] = await Promise.all([
+        cmRest(`chamu_journal?journal_date=eq.${date}&select=id,chamu_journal_line(id)`).catch(() => []),
+        cmRest(`chamu_service_records?service_date=eq.${date}&select=id`).catch(() => []),
+      ]);
+      const hasData = !!((j && j[0]) || (recs && recs.length));
+      const msg = hasData
+        ? `${date} には日誌か実績記録があります。休業日にすると、この日は日誌一覧で「休業日」と表示され、日誌の内容は表示されません（データは消えません）。休業日にしますか？`
+        : `${date} を休業日にしますか？`;
+      if (!confirm(msg)) return;
+      await cmRest('chamu_closed_days?on_conflict=closed_date', {
+        method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ closed_date: date }),
+      });
+    } else {
+      if (!confirm(`${date} の休業日を解除しますか？`)) return;
+      await cmRest('chamu_closed_days?closed_date=eq.' + date, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    }
+    const sub = back === 'journal' ? 'journal' : 'logs';
+    if (sub === 'logs') { CM.st.lmonth = date.slice(0, 7); CM.st.logDate = null; }
+    else CM.st.date = date;
+    if (location.hash === '#chamu/' + sub) renderChamu(sub);
+    else location.hash = 'chamu/' + sub;
+    cmMsg(closed ? `${date} を休業日にしました。` : `${date} の休業日を解除しました。`, true);
+  }, { notice: '休業日を保存できませんでした' });
+}
 function cmShiftMonth(ym, n) {
   const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
   if (!m) return cmToday().slice(0, 7);
@@ -1194,9 +1253,15 @@ function cmLogPersonTag(p) {
   if (p.recorded) return `<span class="cm-tag">${cmEsc(p.name)}　${p.present ? '出席' : '欠席'}</span>`;
   return `<span class="cm-tag">${cmEsc(p.name)}</span>`;
 }
+function cmClosedBtn(date, closed) {
+  return closed
+    ? ` <button type="button" class="sec inl" onclick="cmSetClosed('${date}',false,'logs')">休業日を解除</button>`
+    : ` <button type="button" class="sec inl" onclick="cmSetClosed('${date}',true,'logs')">休業日にする</button>`;
+}
 function cmLogDayActions(d) {
-  if (d.hasJournal) return `<p class="noprint"><button type="button" class="inl" onclick="cmOpenLog('${d.date}')">この日を読む</button> <button type="button" class="sec inl" onclick="cmOpenJournal('${d.date}')">直す</button>${d.missing.map(p => ` <button type="button" class="sec inl" onclick="cmOpenJournal('${d.date}','${cmEsc(p.user_id)}')">${cmEsc(p.name)}さんの記録漏れを書く</button>`).join('')}</p>`;
-  return `<p class="noprint"><button type="button" class="inl" onclick="cmOpenJournal('${d.date}')">この日を書く</button>${d.missing.map(p => ` <button type="button" class="sec inl" onclick="cmOpenJournal('${d.date}','${cmEsc(p.user_id)}')">${cmEsc(p.name)}さんを書く</button>`).join('')}</p>`;
+  if (d.closed) return `<p class="noprint">${d.journal ? `<button type="button" class="inl" onclick="cmOpenLog('${d.date}')">この日を読む</button> ` : ''}<button type="button" class="sec inl" onclick="cmOpenJournal('${d.date}')">この日を書く</button>${cmClosedBtn(d.date, true)}</p>`;
+  if (d.hasJournal) return `<p class="noprint"><button type="button" class="inl" onclick="cmOpenLog('${d.date}')">この日を読む</button> <button type="button" class="sec inl" onclick="cmOpenJournal('${d.date}')">直す</button>${d.missing.map(p => ` <button type="button" class="sec inl" onclick="cmOpenJournal('${d.date}','${cmEsc(p.user_id)}')">${cmEsc(p.name)}さんの記録漏れを書く</button>`).join('')}${cmClosedBtn(d.date, false)}</p>`;
+  return `<p class="noprint"><button type="button" class="inl" onclick="cmOpenJournal('${d.date}')">この日を書く</button>${d.missing.map(p => ` <button type="button" class="sec inl" onclick="cmOpenJournal('${d.date}','${cmEsc(p.user_id)}')">${cmEsc(p.name)}さんを書く</button>`).join('')}${cmClosedBtn(d.date, false)}</p>`;
 }
 async function cmLogs() {
   if (CM.st.logDate) return cmLogOne(CM.st.logDate);
@@ -1211,14 +1276,15 @@ async function cmLogs() {
       cmRest(`chamu_service_records?service_date=gte.${month}-01&service_date=lte.${month}-${last}&select=user_id,service_date`),
     ]);
   } catch (e) { err = String((e && e.message) || e); }
+  const closed = await cmClosedDays(`${month}-01`, `${month}-${last}`);
   users = users || []; days = days || []; recs = recs || [];
-  const log = ChamuLib.journalMonthLog(users, month, days, recs, cmToday(), uid);
+  const log = ChamuLib.journalMonthLog(users, month, days, recs, cmToday(), uid, closed);
   CM.st.lmonth = month;
   const prev = cmShiftMonth(month, -1), next = cmShiftMonth(month, 1);
-  const warn = err ? `<div class="ng">${cmEsc(err)}</div>` : (log.missingCount ? `<div class="wn">未記録が ${log.missingCount} 件あります。利用曜日、または実績がある日で、日誌の行がまだない人です。日付を選んで書いてください。休所の日は書かなくて構いません。</div>` : `<div class="okb">この月の未記録はありません。</div>`);
-  const body = log.days.map(d => `<div class="cm-log-day${d.missingCount ? ' cm-miss-day' : ''}">
-      <h4>${cmEsc(d.date)}（${cmEsc(d.dow || '—')}）${d.missingCount ? '　<span class="cm-tag cm-miss">未記録 ' + d.missingCount + '人</span>' : (d.hasJournal ? '　<span class="cm-tag">記録あり</span>' : '')}</h4>
-      ${d.hasJournal ? `<p>記入者 ${cmEsc((d.journal && d.journal.staff_name) || '—')}　天気 ${cmEsc((d.journal && d.journal.weather) || '—')}${d.journal && d.journal.menu ? '　献立 ' + cmEsc(String(d.journal.menu).slice(0, 40)) : ''}</p>` : '<p class="note">この日の日誌はまだありません。</p>'}
+  const warn = err ? `<div class="ng">${cmEsc(err)}</div>` : (log.missingCount ? `<div class="wn">未記録が ${log.missingCount} 件あります。利用曜日、または実績がある日で、日誌の行がまだない人です。日付を選んで書いてください。休業日にした日は数えません。</div>` : `<div class="okb">この月の未記録はありません。</div>`);
+  const body = log.days.map(d => `<div class="cm-log-day${d.closed ? ' cm-closed-day' : (d.missingCount ? ' cm-miss-day' : '')}">
+      <h4>${cmEsc(d.date)}（${cmEsc(d.dow || '—')}）${d.closed ? '　<span class="cm-tag cm-closed">休業日</span>' : (d.missingCount ? '　<span class="cm-tag cm-miss">未記録 ' + d.missingCount + '人</span>' : (d.hasJournal ? '　<span class="cm-tag">記録あり</span>' : ''))}</h4>
+      ${d.closed ? '<p class="note">この日は休業日です。日誌は書かなくて構いません。未記録には数えません。</p>' : (d.hasJournal ? `<p>記入者 ${cmEsc((d.journal && d.journal.staff_name) || '—')}　天気 ${cmEsc((d.journal && d.journal.weather) || '—')}${d.journal && d.journal.menu ? '　献立 ' + cmEsc(String(d.journal.menu).slice(0, 40)) : ''}</p>` : '<p class="note">この日の日誌はまだありません。</p>')}
       <div class="cm-log-people">${d.people.map(cmLogPersonTag).join('') || '<span class="note">対象者なし</span>'}</div>
       ${cmLogDayActions(d)}</div>`).join('') || '<div class="card"><p>この月に出す日はありません。</p></div>';
   cmFrame('logs', `<h3>日誌一覧 / Lista de diários</h3>
@@ -1229,6 +1295,9 @@ async function cmLogs() {
         <button type="button" class="sec inl" onclick="CM.st.lmonth='${prev}';renderChamu('logs')">＜ 前月</button>
         <button type="button" class="sec inl" onclick="CM.st.lmonth='${cmToday().slice(0, 7)}';renderChamu('logs')">今月</button>
         <button type="button" class="sec inl" onclick="CM.st.lmonth='${next}';renderChamu('logs')">翌月 ＞</button></div></div>
+    <div class="row noprint"><div><label class="l">日付を選んで休業日にする / 解除</label><input id="l_closed" type="date" value="${cmEsc(month)}-01" style="width:auto"></div>
+      <div style="align-self:end"><button type="button" class="sec inl" onclick="cmSetClosed(cmV('l_closed'), true, 'logs')">休業日にする</button>
+        <button type="button" class="sec inl" onclick="cmSetClosed(cmV('l_closed'), false, 'logs')">休業日を解除</button></div></div>
     ${warn}
     ${body}`);
 }
@@ -1260,12 +1329,20 @@ async function cmLogOne(date) {
     cmRest(`chamu_journal?journal_date=eq.${date}&select=*,chamu_journal_line(*)`).then(a => (a && a[0]) || null),
     cmRest(`chamu_service_records?service_date=eq.${date}&select=user_id,service_date`),
   ]);
-  const log = ChamuLib.journalMonthLog(users || [], date.slice(0, 7), day ? [day] : [], recs || [], cmToday(), '');
+  const closed = await cmIsClosed(date);
+  const log = ChamuLib.journalMonthLog(users || [], date.slice(0, 7), day ? [day] : [], recs || [], cmToday(), '', closed ? [date] : []);
   const row = log.days.find(d => d.date === date) || { date, dow: ChamuLib.dowOf(date), journal: day, hasJournal: !!day, people: [], missing: [], missingCount: 0, future: date > cmToday() };
+  if (row.closed) {
+    cmFrame('logs', `<p class="noprint"><button type="button" class="back" onclick="cmBackLogs()">← 日誌一覧</button></p>
+    <h3>業務日誌　${cmEsc(date)}（${cmEsc(row.dow || '—')}）　<span class="cm-tag cm-closed">休業日</span></h3>
+    <div class="card"><p>この日は休業日です。日誌は書かなくて構いません。</p></div>
+    <p class="noprint"><button type="button" class="sec inl" onclick="cmOpenJournal('${date}')">この日を書く</button> <button type="button" class="sec inl" onclick="cmSetClosed('${date}',false,'logs')">休業日を解除</button></p>`);
+    return;
+  }
   const missBtns = row.missing.map(p => ` <button type="button" class="sec inl" onclick="cmOpenJournal('${date}','${cmEsc(p.user_id)}')">${cmEsc(p.name)}さんの記録漏れを書く</button>`).join('');
   cmFrame('logs', `<p class="noprint"><button type="button" class="back" onclick="cmBackLogs()">← 日誌一覧</button></p>
     <h3>業務日誌　${cmEsc(date)}（${cmEsc(row.dow || '—')}）</h3>
-    <p class="noprint"><button type="button" class="inl" onclick="cmOpenJournal('${date}')">${row.hasJournal ? 'この日を直す' : 'この日を書く'}</button>${missBtns} <button type="button" class="sec inl" onclick="window.print()">印刷／PDFにする</button></p>
+    <p class="noprint"><button type="button" class="inl" onclick="cmOpenJournal('${date}')">${row.hasJournal ? 'この日を直す' : 'この日を書く'}</button>${missBtns} <button type="button" class="sec inl" onclick="cmSetClosed('${date}',true,'logs')">休業日にする</button> <button type="button" class="sec inl" onclick="window.print()">印刷／PDFにする</button></p>
     ${row.missingCount ? `<div class="wn noprint">未記録が ${row.missingCount} 人います。</div>` : ''}
     <div class="card">${row.hasJournal ? cmLogReadFields(day) : '<p>この日の日誌はまだありません。下のボタンから書けます。</p>'}</div>
     ${row.people.map(cmLogReadLine).join('') || '<div class="card"><p>この日の対象者はいません。</p></div>'}`);

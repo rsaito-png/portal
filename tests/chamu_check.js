@@ -423,7 +423,7 @@ assert.ok(!monPlan.upsert.some(r => r.user_id === 'm'), '予定外は欠席行�
 const satRoster = L.journalRoster(weekPeople, '2026-11-07', []);
 assert.strictEqual(satRoster.shown.length, 0);
 assert.strictEqual(satRoster.extra.length, 3);
-assert.ok(html.includes('chamu.js?v=20261127logs'));
+assert.ok(html.includes('chamu.js?v=20261222closed1'));
 
 const logUsers = [
   { id: 'h', name: '日置広大', use_days: ['月', '火', '水', '木', '金'], active: true },
@@ -471,6 +471,26 @@ const ended = L.journalMonthLog([{ id: 'e', name: '終了', use_days: ['月'], a
 assert.ok(ended.days.some(d => d.date === '2026-11-02' && d.people[0].missing));
 assert.ok(!ended.days.some(d => d.date === '2026-11-09'));
 assert.ok(src.includes("['logs', '日誌一覧']") && src.includes('function cmLogs') && src.includes('function cmOpenJournal') && src.includes('cmSaveJournal()'));
+// 休業日: chamu_closed_days の日は未記録に数えず、closed として出す。
+const decUsers = [
+  { id: 'h', name: '日置広大', use_days: ['月', '火', '水', '木', '金'], active: true },
+  { id: 't', name: '柘山周磨', use_days: ['月', '火', '水', '木', '金'], active: true },
+];
+const decBefore = L.journalMonthLog(decUsers, '2026-12', [], [], '2026-12-22', '');
+const mon21 = decBefore.days.find(d => d.date === '2026-12-21');
+assert.ok(mon21 && mon21.missingCount === 2, '休業日前は 12/21 が未記録2人');
+const decClosed = L.journalMonthLog(decUsers, '2026-12', [], [], '2026-12-22', '', [{ closed_date: '2026-12-21' }]);
+const mon21c = decClosed.days.find(d => d.date === '2026-12-21');
+assert.ok(mon21c && mon21c.closed === true, '休業日は closed で出る');
+assert.strictEqual(mon21c.missingCount, 0);
+assert.ok(mon21c.people.every(p => !p.missing) && mon21c.missing.length === 0, '休業日は誰も未記録にしない');
+assert.strictEqual(decClosed.missingCount, decBefore.missingCount - 2, '未記録の合計から休業日の分が外れる');
+assert.ok(decClosed.days.find(d => d.date === '2026-12-14').missingCount === 2, 'ほかの月曜は未記録のまま');
+assert.strictEqual(L.journalMonthLog(decUsers, '2026-12', [], [], '2026-12-22', 't', ['2026-12-21']).days.find(d => d.date === '2026-12-21').missingCount, 0, '文字列の日付でも、利用者で絞っても休業日');
+assert.ok(L.journalMonthLog(decUsers, '2026-12', [], [], '2026-12-22', '', [{ closed_date: '2026-12-26' }]).days.some(d => d.date === '2026-12-26' && d.closed), '先の休業日も一覧に出る');
+const closedSql = fs.readFileSync(path.join(root, 'supabase/chamu_closed_days.sql'), 'utf8');
+assert.ok(closedSql.includes('create table if not exists public.chamu_closed_days') && closedSql.includes('chamu_can()'));
+assert.ok(src.includes('chamu_closed_days') && src.includes('休業日にする') && src.includes('休業日を解除') && src.includes('cmSetClosed'));
 assert.ok(src.includes('journalMonthLog') && src.includes('cmBackLogs') && src.includes('この日を読む') && src.includes('記録漏れ'));
 assert.ok(cfg.includes('#chamu/logs') && cfg.includes('日誌一覧') && cfg.includes('Lista de diários'));
 const signPng = 'data:image/png;base64,aaaa';
