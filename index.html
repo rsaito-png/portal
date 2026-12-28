@@ -567,7 +567,7 @@ function officeHeadHtml(o) {
   const punch = (o && o.id === 'leo') ? leoHomePunchHtml() : '';
   const quick = (o && o.id === 'leo' && typeof bnQuickHtml === 'function' && !hideBantoQuick()) ? bnQuickHtml() : '';
   if (!punch) return back + title + quick;
-  return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}${leoHomeNoticeBtnHtml()}</div>${leoHomeNoticePanelHtml()}</div>${quick}`;
+  return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}</div></div>${quick}`;
 }
 function leoHomeBody(o) {
   const vis = visTiles(o);
@@ -590,10 +590,8 @@ function leoHomeBody(o) {
   // 今日やること（児発管）は todoTop が空なので出さない（#leo/home の画面は残す）
   const todoT = o.todoTop ? vis.filter(t => t[1] === o.todoTop) : [];
   const todoRow = todoT.length ? `<div class="grid leo3">${todoT.map(t => `<a class="tile big main" href="${t[2]}" style="border-top:4px solid ${o.color}"><span>${t[0]}</span>${shortName(o, t[1])}<small>${t[3]}</small></a>`).join('')}</div>` : '';
-  // あなたへのお知らせは依頼があるときだけ表示（homeTodo）。
-  // 対象職員（LEO_DIRECT_STAFF）は見出し横の打刻の右に、お知らせの小さいボタン。ほかの職員はカレンダーの直後・メニューの直前。
-  const notice = isLeoDirectStaff() ? '' : `<section id="home_todo" class="ui-card home-todo" hidden><h2 class="ht-h">あなたへのお知らせ</h2><div id="home_todo_body"><p class="ht-sub">読み込み中…</p></div></section>`;
-  return `${todoRow}<div id="leo_home_cal"></div>${notice}<div class="leo-menu">${menu}</div>`;
+  // あなたへのお知らせは総合トップページだけに出し、事業所ページには出さない（2026-12-29）。
+  return `${todoRow}<div id="leo_home_cal"></div><div class="leo-menu">${menu}</div>`;
 }
 async function leoHomeStatus() {
   try { if (DEMO || typeof sb !== 'function') return;
