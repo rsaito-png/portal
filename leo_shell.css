@@ -1,0 +1,45 @@
+/* レオ新UI 第1弾：レオ専用6画面ナビ枠。すべて .leo-shell-* / body.leo-shell-on にスコープ */
+.leo-shell[hidden], .leo-shell-subs[hidden] { display: none !important; }
+.leo-shell { box-sizing: border-box; margin: 0 0 8px; }
+.leo-shell * , .leo-shell-subs * { box-sizing: border-box; }
+.leo-shell-title { display: none; }
+.leo-shell-pillars { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 0 6px; scrollbar-width: thin; }
+.leo-shell-pillar { flex: 0 0 auto; display: inline-block; padding: 8px 12px; border-radius: 999px; border: 2px solid #e8833a; background: #fff; color: #7a3f12; font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; line-height: 1.3; }
+.leo-shell-pillar.leo-shell-on { background: #e8833a; color: #fff; }
+.leo-shell-subs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 0; border-bottom: 1px solid #f0dccb; }
+.leo-shell-subs-label { font-size: 12px; color: #8a5a33; font-weight: 700; margin-right: 4px; }
+.leo-shell-sub { display: inline-block; padding: 5px 10px; border-radius: 8px; background: #fff6ee; color: #5a3a22; font-size: 13px; text-decoration: none; line-height: 1.3; border: 1px solid #f0dccb; }
+.leo-shell-sub.leo-shell-on { background: #5a3a22; color: #fff; border-color: #5a3a22; }
+
+@media (min-width: 960px) {
+  body.leo-shell-on main { max-width: 1680px; }
+  body.leo-shell-on #home { display: grid; grid-template-columns: 250px minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  body.leo-shell-on #home > #hi { grid-column: 1 / -1; }
+  body.leo-shell-on #home > .leo-shell { grid-column: 1; grid-row: 2 / span 40; position: sticky; top: 12px; margin: 0; align-self: start; }
+  body.leo-shell-on #home > .leo-shell-subs, body.leo-shell-on #home > #view, body.leo-shell-on #home > #help { grid-column: 2; min-width: 0; }
+  body.leo-shell-on .leo-shell { background: #fffaf5; border: 1px solid #f0dccb; border-radius: 14px; padding: 12px 10px; }
+  body.leo-shell-on .leo-shell-title { display: block; font-size: 20px; font-weight: 700; color: #e8833a; padding: 2px 8px 10px; }
+  body.leo-shell-on .leo-shell-pillars { flex-direction: column; overflow: visible; gap: 6px; padding: 0; }
+  body.leo-shell-on .leo-shell-pillar { display: block; border-radius: 10px; border-color: transparent; background: transparent; font-size: 17px; padding: 10px 12px; }
+  body.leo-shell-on .leo-shell-pillar:hover { background: #fff0e2; }
+  body.leo-shell-on .leo-shell-pillar.leo-shell-on { background: #e8833a; color: #fff; }
+  body.leo-shell-on .leo-shell-sub { font-size: 15px; padding: 6px 12px; }
+  body.leo-shell-on .leo-shell-subs-label { font-size: 14px; }
+}
+
+/* ② 日別・日誌：LINE下書き統合 */
+.leo-shell-ldbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 10px; padding: 10px 12px; border: 1px solid #bfe8cf; border-radius: 12px; background: #f3fbf6; }
+.leo-shell-ldbar-prog { flex: 1 1 100%; font-size: 16px; font-weight: 700; }
+.leo-shell-ldbar-line { display: inline-block; background: #06c755; color: #fff !important; font-weight: 700; font-size: 15px; padding: 9px 14px; border-radius: 10px; text-decoration: none; }
+.leo-shell-ldbar .leo-shell-ldbar-thr { font-size: 14px; font-weight: 700; padding: 9px 12px; margin: 0; width: auto; }
+.leo-shell-ld { margin-top: 12px; padding: 10px 12px; border: 1px solid #bfe8cf; border-left: 6px solid #06c755; border-radius: 10px; background: #fbfffc; }
+.leo-shell-ld-h { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+.leo-shell-ld textarea.leo-shell-ld-ta { width: 100%; box-sizing: border-box; font-size: 16px; margin: 4px 0; }
+.leo-shell-ld-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.leo-shell-ld-btns button { width: auto; margin: 4px 0; }
+.leo-shell-ld-note { font-size: 12px; color: #666; margin: 4px 0 0; }
+@media (min-width: 900px) {
+  .leo-shell-ldbar-prog { font-size: 22px; }
+  .leo-shell-ldbar-line, .leo-shell-ldbar .leo-shell-ldbar-thr { font-size: 18px; }
+  .leo-shell-ld-h { font-size: 20px; }
+}

@@ -653,6 +653,18 @@ const LEO_VIEWS = {
     const drvRaw = await leoDriverNames().catch(() => []);
     const drvNames = [...drvRaw.filter(n => filingDriverName(n) === n), ...drvRaw.map(n => filingDriverName(n)), '保護者'];
     if (!DEMO) try { act = await sb(`leo_activity?day=eq.${day}`); } catch (e) { }
+    // LINEの下書き（#leo/line・#leo/linedraft と同じ保存先）を日誌の中に出す（2026-12-28 新UI第1弾）
+    let nkLdLine = [], nkLdDiary = [], nkLdNoTable = false;
+    if (DEMO) nkLdLine = [{ id: 1, child: '児童A', body: '（見本）本日もありがとうございました。公園で鬼ごっこをしました。\n職員X', author_name: '職員X', updated_at: '9' }];
+    else {
+      const [ldl, ldd] = await Promise.all([
+        sb(`leo_line_drafts?day=eq.${day}&order=updated_at.desc`).catch(() => null),
+        sb(`leo_diary_draft?day=eq.${day}`).catch(() => [])]);
+      if (ldl === null) nkLdNoTable = true;
+      nkLdLine = ldl || []; nkLdDiary = ldd || [];
+    }
+    const nkLD = ldMergeDrafts(nkLdLine, nkLdDiary);
+    LD_DAY = day;
     // 運転手欄の候補は実態のシフト（leo_shift.js）で絞る：その日の時刻に入っている非常勤＋常勤。休みの人は外す。入力済みの値はそのまま残す
     const shData = typeof shiftLoad === 'function' ? await shiftLoad(day, day).catch(() => null) : null;
     const A = Object.fromEntries(act.map(x => [String(x.child || '').replace(/\s/g, ''), x]));
@@ -676,7 +688,8 @@ const LEO_VIEWS = {
         const card = `<div class="card rec"><b>${esc(r.child)}</b>（${esc(leoCardService(r.child, kinds, r.service))}）${a ? `<small>　活動記録：${esc(a.source)}</small>` : ''}
         ${fieldHtml('activity', actVal)}
         ${rideRows}
-        ${leoMealBox(r.child, mealRec, r, false, false, true)}</div>`;
+        ${leoMealBox(r.child, mealRec, r, false, false, true)}
+        ${nkLdSectionHtml(r.child, nkLD[ldNN(r.child)], nkLdNoTable)}</div>`;
         return { child: r.child, kind: '利用', filled: leoNikkiFilledUse(r, actVal, mealRec), html: card };
       }),
       ...abs.map(r => {
@@ -687,6 +700,7 @@ const LEO_VIEWS = {
     const noteOpen = leoFoldOpen('leo_nikki_note_open');
     return `<h3 class="nk-fold-h">${leoFoldBtn('leo_nikki_note_open', 'nk_note', leoDayRed(day, day === today() ? '今日' : fmtDay(day)) + 'の日誌（見る・直す）')}</h3>${nkDayNav(day)}${demoNote()}<p class="note" id="nk_note"${noteOpen ? '' : ' hidden'}>ポータルの日誌が正です。直すのはこの画面です（元のGoogleシートは使いません）。予定の利用児童を出し、開始・終了を保存するとサービス提供実績に載ります。欠席の子もここに出ます。欠席時対応（誰に連絡したか、何を話したか、次の利用）を書いて、加算対応をしたらチェックを入れて保存してください。活動記録はLINE報告から入ります（である調のボット文があればそれを使い、無ければ補います）。食事提供と食事メニューは、この画面の総合日誌と各児童の欄に書きます。運転手欄は届け出上の担当名です（送迎・予定の画面は実際の運転者のままです）。</p>` +
       leoDayLogHtml(day, bundle.log, 'nk', bundle.missing) +
+      nkLdBarHtml(day, use.map(r => r.child), nkLD, nkLdNoTable) +
       leoNikkiKidBar(kids) +
       kids.map((k, i) => leoNikkiChildWrap(i, k.kind, k.child, k.html)).join('') +
       (bundle.yen === false ? '<p class="note">おやつの金額を保存するには、supabase/leo_meal_snack_yen.sql を実行してください。あり／なしはこれまでどおり保存できます。</p>' : '') +
@@ -1952,6 +1966,66 @@ async function leoAddKesseki(prefix, day) {
 // 日誌（今日の画面）で開いている日。空なら今日。過去の日の活動記録も、ここで直接打って後から直せる。
 let NK_DAY = null;
 const nkDay = () => NK_DAY || today();
+// ===== ② 日別・日誌に LINEの下書きを統合（2026-12-28 新UI第1弾） =====
+// 保存・コピーは既存の ldSave / ldCopy（leo_line_drafts ＋ leo_diary_draft ＋ rpc/leo_activity_from_drafts）をそのまま使う。
+function nkLdBarHtml(day, useKids, D, noTable) {
+  const done = useKids.filter(k => D[ldNN(k)] && String(D[ldNN(k)].body || '').trim()).length;
+  const yet = useKids.filter(k => !(D[ldNN(k)] && String(D[ldNN(k)].body || '').trim()));
+  return `<div class="leo-shell-ldbar" id="nk_ld_bar" data-day="${esc(day)}">
+    <div class="leo-shell-ldbar-prog" id="nk_ld_prog">✉️ LINE下書き：${done} / ${useKids.length}人 書けました${yet.length ? `<small style="font-weight:400">（まだ：${yet.map(esc).join('、')}）</small>` : useKids.length ? ' ✅ 全員書けました' : ''}</div>
+    <a class="leo-shell-ldbar-line" href="https://chat.line.biz/U09e93081492c29e963d2bba78499043f" target="_blank" rel="noopener">💬 公式LINEを開く</a>
+    <button type="button" id="ld_thr_b" class="leo-shell-ldbar-thr" onclick="LD_DAY=nkDay();ldNotifyThreads()">🧵 Threads・インスタ・Googleマップ下書き作成（中村さん確認用）</button> <span id="ld_thr_m"></span>
+    ${noTable ? '<p style="color:#c00;flex:1 1 100%;margin:0">LINE下書きの保存場所の準備ができていません（管理者が leo_line_drafts を確認してください）。</p>' : ''}</div>`;
+}
+function nkLdSectionHtml(child, d, noTable) {
+  const id = ldId(child), did = d && d.lineId != null ? d.lineId : 'null';
+  const st = d && String(d.body || '').trim() ? (d.sent_line ? '✅ LINE送信済' : '✅ 書いた') : '⬜ まだ';
+  return `<section class="leo-shell-ld" data-nk-ld="${esc(ldNN(child))}">
+    <div class="leo-shell-ld-h">✉️ 保護者向けLINE下書き　<span id="${id}_s">${st}</span>${d && d.author ? `<small>　${esc(d.author)}</small>` : ''}</div>
+    <textarea id="${id}" class="leo-shell-ld-ta" rows="8" data-nk-ld-ta="1" ${noTable ? 'disabled' : ''} oninput="ldDirty('${id}')" placeholder="本日もありがとうございました。…">${esc(d ? d.body : '')}</textarea>
+    <div class="leo-shell-ld-btns"><button type="button" ${noTable ? 'disabled' : ''} onclick="nkLdSave('${esc(child)}','${id}',${did})">保存して日誌へ反映</button>
+    <button type="button" id="${id}_c" onclick="ldCopy('${id}',${did})">コピー</button> <span id="${id}_cm" style="color:#080"></span> <span id="${id}_m"></span></div>
+    <p class="leo-shell-ld-note">保存すると、である調の活動記録ができて上の「活動記録（児童の様子）」に入ります。コピーすると送信済の印がつきます（送るのは公式LINEから職員が行います）。</p></section>`;
+}
+async function nkLdSave(child, id, did) {
+  LD_DAY = nkDay();
+  await ldSave(child, id, did);
+  const m = document.getElementById(id + '_m');
+  if (!m || !/^✔/.test(m.textContent || '')) { nkLdProgress(); return; }
+  // 新しく作った下書きの id を控えて、次の保存で二重に作らない
+  try {
+    const btn = m.parentNode && m.parentNode.querySelector('button');
+    if (!did && LINE_NEW_ID[id] && btn) btn.setAttribute('onclick', `nkLdSave('${esc(child)}','${id}',${Number(LINE_NEW_ID[id])})`);
+    const cp = document.getElementById(id + '_c');
+    if (!did && LINE_NEW_ID[id] && cp) cp.setAttribute('onclick', `ldCopy('${id}',${Number(LINE_NEW_ID[id])})`);
+  } catch (e) { }
+  await nkLdRefreshActivity(child, id);
+  nkLdProgress();
+}
+// 活動記録欄だけを最新にする。画面を読み込み直さないので、書きかけの他の欄は消えない。
+async function nkLdRefreshActivity(child, id) {
+  const ta0 = document.getElementById(id);
+  const wrap = ta0 && ta0.closest ? ta0.closest('.nk-child') : null;
+  const ta = wrap && wrap.querySelector('textarea[data-f="activity"]');
+  if (!ta) return;
+  let a = null;
+  try {
+    const rows = await sb(`leo_activity?day=eq.${nkDay()}&select=child,text,source`);
+    a = (rows || []).find(x => ldNN(x.child) === ldNN(child)) || null;
+  } catch (e) { return; }
+  if (!a || !a.text) return;
+  const edited = typeof nikkiEditValue === 'function' ? !!nikkiEditValue('activity', ta.dataset.old, ta.value) : ta.value !== ta.dataset.old;
+  const m = document.getElementById(id + '_m');
+  if (edited) { if (m) m.textContent += '（活動記録の欄は書きかけのため、そのままにしています）'; return; }
+  ta.value = a.text; ta.dataset.old = a.text; ta.defaultValue = a.text;
+}
+function nkLdProgress() {
+  const bar = document.getElementById('nk_ld_prog');
+  if (!bar) return;
+  const secs = [...document.querySelectorAll('#view .leo-shell-ld')];
+  const yet = secs.filter(s => { const t = s.querySelector('textarea'); return !(t && t.value.trim()); });
+  bar.innerHTML = `✉️ LINE下書き：${secs.length - yet.length} / ${secs.length}人 書けました` + (yet.length ? `<small style="font-weight:400">（まだ：${yet.map(s => esc(s.closest('.nk-child') ? s.closest('.nk-child').getAttribute('data-child') : '')).join('、')}）</small>` : secs.length ? ' ✅ 全員書けました' : '');
+}
 function nkGo(d) { NK_DAY = (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today()) ? d : null; renderLeoView('nikki'); }
 function nkDayNav(day) {
   if (DEMO) return '';
