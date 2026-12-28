@@ -2,18 +2,27 @@
 // work_rules は RLS で、ログインした職員（staff_profiles で有効な人）だけが SELECT できる（supabase/work_rules.sql）。
 const ksE = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KS_HEAD = /^\s*[（(]([^（）()]{1,40})[）)]\s*$/;
-// 本文を「前書き（表題・目次）」と条文ごとに分ける。条文の見出しは「（見出し）」の次の行が「第N条」のもの。
+const KS_INLINE = /^\s*[（(]([^（）()]{1,40})[）)]\s*(第\d+条(?:の\d+)?)[\s　]*(.*)$/;
+// 本文を「前書き（表題・目次）」と条文ごとに分ける。2行形式（（見出し）+次行の第N条）と1行形式（(見出し)第N条のM 本文）の両方に対応。
 function ksParse(body) {
   const lines = String(body || '').replace(/\r/g, '').split('\n');
   const arts = [];
   let pre = [], cur = null;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
+    const inl = l.match(KS_INLINE);
+    if (inl) {
+      const num = inl[2].replace(/^第|条$/g, '').replace('条の', 'の');
+      cur = { num: inl[2].replace(/^第/, '').replace(/条$/, ''), label: inl[2], title: inl[1].trim(), lines: [inl[2] + (inl[3] ? '　' + inl[3] : '')] };
+      arts.push(cur);
+      continue;
+    }
     const h = l.match(KS_HEAD);
     const next = (lines[i + 1] || '').trim();
-    if (h && /^第\d+条/.test(next)) {
-      const num = (next.match(/^第(\d+)条/) || [])[1];
-      cur = { num, title: h[1].trim(), lines: [] };
+    if (h && /^第\d+条(?:の\d+)?/.test(next)) {
+      const m = next.match(/^(第\d+条(?:の\d+)?)/);
+      const label = m ? m[1] : '';
+      cur = { num: label.replace(/^第/, '').replace(/条$/, ''), label, title: h[1].trim(), lines: [] };
       arts.push(cur);
       continue;
     }
@@ -70,9 +79,9 @@ async function renderKisoku() {
   if (!row) return $('view').innerHTML = back + '<h3>📜 就業規則</h3><p>就業規則は、ログインした職員だけが読めます。</p>';
   KS_CACHE = row;
   const p = ksParse(row.body);
-  const toc = p.arts.map(a => `<a href="#kisoku" data-ks-go="ks_a${a.num}">第${ksE(a.num)}条 ${ksE(a.title)}</a>`).join('');
+  const toc = p.arts.map(a => `<a href="#kisoku" data-ks-go="ks_a${a.num}">${ksE(a.label || ('第' + a.num + '条'))} ${ksE(a.title)}</a>`).join('');
   const arts = p.arts.map(a => `<details class="ks-art" id="ks_a${ksE(a.num)}" data-ks-text="${ksE((a.num + ' ' + a.title + ' ' + a.text).toLowerCase())}">
-      <summary><span class="ks-num">第${ksE(a.num)}条</span>${ksE(a.title)}</summary>
+      <summary><span class="ks-num">${ksE(a.label || ('第' + a.num + '条'))}</span>${ksE(a.title)}</summary>
       <div class="ks-body">${ksE(a.text)}</div></details>`).join('');
   $('view').innerHTML = back + `<div class="ks-wrap"><h3>📜 就業規則</h3>
     <p class="ks-note">${ksE(row.version_label)}${p.enact ? '　' + ksE(p.enact) : ''}</p>
