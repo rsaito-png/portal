@@ -565,9 +565,8 @@ function officeHeadHtml(o) {
   const back = '<button class="back" onclick="location.hash=portalTopHash()">← 事業所えらびへ</button>';
   const title = `<h3 style="color:${o.color}">${o.name}${o.kind ? '（' + o.kind + '）' : ''}</h3>`;
   const punch = (o && o.id === 'leo') ? leoHomePunchHtml() : '';
-  const quick = (o && o.id === 'leo' && typeof bnQuickHtml === 'function' && !hideBantoQuick()) ? bnQuickHtml() : '';
-  if (!punch) return back + title + quick;
-  return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}</div></div>${quick}`;
+  if (!punch) return back + title;
+  return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}</div></div>`;
 }
 function leoHomeBody(o) {
   const vis = visTiles(o);
@@ -591,7 +590,9 @@ function leoHomeBody(o) {
   const todoT = o.todoTop ? vis.filter(t => t[1] === o.todoTop) : [];
   const todoRow = todoT.length ? `<div class="grid leo3">${todoT.map(t => `<a class="tile big main" href="${t[2]}" style="border-top:4px solid ${o.color}"><span>${t[0]}</span>${shortName(o, t[1])}<small>${t[3]}</small></a>`).join('')}</div>` : '';
   // あなたへのお知らせは総合トップページだけに出し、事業所ページには出さない（2026-12-29）。
-  return `${todoRow}<div id="leo_home_cal"></div><div class="leo-menu">${menu}</div>`;
+  // 番頭さんとひとことは一番下に置く（2026-12-29）。
+  const quick = (typeof bnQuickHtml === 'function' && !hideBantoQuick()) ? bnQuickHtml() : '';
+  return `${todoRow}<div id="leo_home_cal"></div><div class="leo-menu">${menu}</div>${quick}`;
 }
 async function leoHomeStatus() {
   try { if (DEMO || typeof sb !== 'function') return;
