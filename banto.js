@@ -127,7 +127,6 @@ function bnQuickHtml() {
     <div class="bn-qh">🧑‍💼 番頭さんと一服</div>
     <p class="note">仕事の相談でも、雑談でもどうぞ。</p>
     <p class="note bn-private">🔒 ここでの会話は誰にも読まれません（会長やほかの職員にも見られません）。</p>
-    <div class="bn-chips" id="bn_qchips"></div>
     <select id="bn_qk" hidden><option>雑談</option><option>相談</option><option>報告</option><option>連絡</option></select>
     <textarea id="bn_qb" rows="2" maxlength="4000" placeholder="ひとこと書いて送ってください"></textarea>
     <button type="button" class="bn-qgo" id="bn_qgo">送る</button>
@@ -154,7 +153,6 @@ async function bnQuickBind() {
   bnEnsureCss();
   const box = document.getElementById('bn_quick'); if (!box) return;
   const k = $('bn_qk'); if (k) k.value = '雑談';
-  bnFillChips('bn_qchips', 'bn_qb', 'bn_qk');
   const go = $('bn_qgo'), out = $('bn_qout');
   if (go) go.onclick = bnQuickSend;
   if (typeof DEMO !== 'undefined' && DEMO) return;
