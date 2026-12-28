@@ -16,6 +16,22 @@ button{background:var(--main);color:#fff;border:0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 /* レオのホームのボタンは横4個・字は小さめ（スマホだけ3個。ゆか先生指定 2026-11-19） */
 .grid.leo3{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.grid.leo3 .tile{overflow-wrap:anywhere}.grid.leo3 .tile.big{padding:18px 6px;font-size:16px}.grid.leo3 .tile span{font-size:34px}@media (min-width:900px){.grid.leo3{gap:16px}.grid.leo3 .tile.big{padding:26px 10px;font-size:24px}.grid.leo3 .tile span{font-size:52px}}@media (max-width:480px){.grid.leo3{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid.leo3 .tile.big{padding:16px 4px;font-size:14px}.grid.leo3 .tile span{font-size:30px}}
+/* レオホーム専用：5グループの横長メニューボタン（巨大絵文字タイルをやめる。2026-12-28）。他事業所には影響しない */
+.leo-menu{margin-top:14px}
+.leo-menu-sec{margin:0 0 18px}
+.leo-menu-h{margin:0 0 8px;padding:0 0 0 10px;border-left:4px solid #e8833a;font-size:16px;line-height:1.3;color:#3a332c;font-weight:700}
+.leo-menu-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.leo-menu-btn{display:flex;align-items:center;gap:10px;min-height:52px;box-sizing:border-box;padding:12px 12px 12px 14px;background:#fff;border:1px solid #e3dcd2;border-left:4px solid #e8833a;border-radius:10px;color:#2b2723;text-decoration:none;min-width:0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.leo-menu-btn:visited{color:#2b2723}
+.leo-menu-t{flex:1 1 auto;min-width:0;font-size:16px;font-weight:700;line-height:1.4;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.leo-menu-n{flex:none;font-size:13px;font-weight:700;color:#b35f1f;background:#fdf1e6;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.leo-menu-n:empty{display:none}
+.leo-menu-go{flex:none;order:3;color:#b9aea2;font-size:22px;line-height:1;font-weight:400}
+.leo-menu-btn:active{background:#fdf6ef}
+/* ヒヤリハットの未読バッジ（既存処理が先頭に差し込む）は、題名と › の間に置く */
+.leo-menu-btn .badge{flex:none;order:2;margin:0 0 0 auto;padding:2px 9px!important;border-radius:999px;font-size:13px!important;line-height:1.4;white-space:nowrap;display:inline-block}
+@media (min-width:960px){.leo-menu-btn .badge{padding:3px 12px!important}}
+@media (min-width:960px){.leo-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.leo-menu-btn{min-height:68px;padding:14px 16px 14px 18px}.leo-menu-h{font-size:18px}}
 /* 対象職員のレオホーム：520〜640pxでタイルを横6個。字は2行まで折返し */
 .grid.leo3.leo6{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .grid.leo3.leo6 .tile.big{padding:10px 3px;font-size:12px;line-height:1.25}
@@ -548,58 +564,32 @@ function officeHeadHtml(o) {
   return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}${leoHomeNoticeBtnHtml()}</div>${leoHomeNoticePanelHtml()}</div>${quick}`;
 }
 function leoHomeBody(o) {
-  const vis = visTiles(o), col = o.color;
-  const leoGrid = 'grid leo3' + (isLeoDirectStaff() ? ' leo6' : '');
-  const mine = ((o.mine || {})[myDuty()] || []).flatMap(n => vis.filter(t => t[1] === n)).slice(0, 3);
-  const big = (href, icon, label, id, on) => `<a class="tile big" href="${href}" ${on ? `onclick="${on}"` : ''} style="border-top:4px solid ${col}"><span>${icon}</span>${label}<small id="${id || ''}"></small></a>`;
-  const gbtn = x => `<a class="tile big" href="#${o.id}/g${x.k}" style="border-top:4px solid ${col}"><span>${x.icon}</span>${x.label}</a>`; // 下の補足（計画・請求・利用者情報など）は出さない（ゆか先生指定 2026-11-19）
-  // 現場（送迎）はホームに直置き。事務・計画のフォルダは事務・管理者・児発管・会長だけ（現場職員のホームには出さない。#leo/g1 は残す）
-  const g = groupList(o).filter(x => x.label !== '現場' && (x.label !== '事務・計画' || (typeof canManage === 'function' && canManage()) || (typeof IS_CHAIR !== 'undefined' && IS_CHAIR))).map(gbtn).join('');
-  const tileBig = t => `<a class="tile big" ${t[2] ? `href="${t[2]}"` : ''} style="border-top:4px solid ${col}${t[2] ? '' : ';opacity:.5'}"><span>${t[0]}</span>${leoBr(shortName(o, t[1]))}${t[2] ? '' : '<small>準備中</small>'}</a>`;
-  const rtv = (o.routine || []).flatMap(n => vis.filter(t => t[1] === n));
-  const rt = rtv.length ? `<h3 class="nx">管理系ルーティン</h3><div class="${leoGrid}">${rtv.map(tileBig).join('')}</div>` : '';
-  const who = (o.who || []).map(([title, names]) => {
-    if (typeof whoVisible === 'function' && !whoVisible(title)) return '';
-    const tiles = (names || []).flatMap(n => vis.filter(t => t[1] === n));
-    if (!tiles.length) return '';
-    // 中村友香担当は1行6個。毎日やると同じ並び（同じ枠・同じボタンの大きさ）（ゆか先生指定 2026-12-11）。権限で欠けた分は各行の中で詰める
-    if (title === '中村友香担当' && (names || []).length > 6) {
-      const rowOf = ns => (ns || []).flatMap(n => vis.filter(t => t[1] === n));
-      const r1 = rowOf(names.slice(0, 6)), r2 = rowOf(names.slice(6));
-      const grid = row => row.length ? `<div class="${leoGrid}">${row.map(tileBig).join('')}</div>` : '';
-      return `<h3 class="nx">${title}</h3><div class="who-rows">${grid(r1)}${grid(r2)}</div>`;
-    }
-    return `<h3 class="nx">${title}</h3><div class="${leoGrid}">${tiles.map(tileBig).join('')}</div>`;
+  const vis = visTiles(o);
+  // レオホームの5グループ（かべなしクラウドの業務順。2026-12-28）。表示名と既存タイル名の対応。権限は既存タイル（visTiles）のまま。
+  // 人名別の担当欄・事務・計画フォルダ・重複や旧シートのタイルはホームに出さない（#leo/g1 などの直リンクは残す）。
+  const LEO_MENU = [
+    ['毎日の記録', [['今日の利用児童', '今日の利用児童', '#leo/kids'], ['送迎', '送迎', '#leo/sougei'], ['日誌', '日誌（見る・直す）', '#leo/nikki'], ['LINE報告', 'LINE報告を書く', '#leo/line'], ['ヒヤリハット', 'ヒヤリハット', '#leo/hiyari'], ['シフト', 'シフト', '#leo/shift']]],
+    ['予定・送迎マスタ', [['来月の利用予定', '来月の利用予定（保護者に聞く）', '#leo/yotei'], ['送迎 型表', '送迎 型表', '#leo/master']]],
+    ['利用者・計画', [['初回利用', '初回利用', '#leo/shokai'], ['利用者情報', '利用者情報（児童ごと）', '#leo/userinfo'], ['受給者証の入力', '受給者証の入力（保護者から）', '#leo/jukyusha'], ['アセスメント', 'アセスメント', '#leo/assess'], ['利用契約書・重要事項', '利用契約書・重要事項説明書', '#leo/contract'], ['個別支援計画', '個別支援計画（管理）', '#leo/plan'], ['モニタリングシート', 'モニタリングシート（相談員へ渡す印刷）', '#leo/monitoring'], ['緊急連絡', '緊急連絡', '#leo/kinkyu']]],
+    ['月次・請求', [['月末チェック', '月末チェック', '#leo/check'], ['加算チェック（請求の印）', '請求の印（欠席時対応・子育てサポート）', '#leo/shirushi'], ['保護者の実績確認', '保護者の実績確認', '#leo/kakunin'], ['上限管理', '上限管理', '#leo/jogan_list'], ['利用料・実費請求（Square）', '利用料実費請求', '#leo/jippi'], ['国保連請求CSV', '国保連請求', '#leo/seikyu']]],
+    ['帳票・閲覧', [['サービス提供実績記録（児童別）', 'サービス提供実績記録', '#leo/jidobetsu'], ['勤務実績・利用者実績表', '勤務実績及び利用者の実績表', '#leo/kinmu']]],
+  ];
+  const btn = (label, href) => {
+    const kids = href === '#leo/kids';
+    return `<a class="leo-menu-btn" href="${href}"${kids ? ' onclick="PERIOD=\'today\'"' : ''}><span class="leo-menu-t">${label}</span>${kids ? '<small class="leo-menu-n" id="hs_kids"></small>' : ''}<span class="leo-menu-go" aria-hidden="true">›</span></a>`;
+  };
+  const menu = LEO_MENU.map(([title, items]) => {
+    const shown = items.filter(([, tile, href]) => vis.some(t => t[1] === tile && t[2] === href));
+    if (!shown.length) return '';
+    return `<section class="leo-menu-sec"><h3 class="leo-menu-h">${title}</h3><div class="leo-menu-grid">${shown.map(([label, , href]) => btn(label, href)).join('')}</div></section>`;
   }).join('');
-  const dutyName = myDuty() === '事務' ? '情報' : myDuty() + 'の仕事';
-  // 事務・計画のフォルダは「事務」の段でシフトの横に置く（ゆか先生指定 2026-11-13）
-  const dutyInner = `${mine.map(t => `<a class="tile big" href="${t[2]}" style="border-top:4px solid ${col}"><span>${t[0]}</span>${shortName(o, t[1])}</a>`).join('')}`;
-  const duty = !dutyInner ? '' : (dutyName === '児発管の仕事' ? `<div class="${leoGrid}">${dutyInner}</div>` : `<h3 class="nx">${dutyName}</h3><div class="${leoGrid}">${dutyInner}</div>`);
-  // 毎日やるの報告は職員が書く LINE報告を書く（#leo/line）。日誌は #leo/nikki に1つ（#leo/diary は直リンクのまま）。LINEの下書きは直リンクのみ。モニタリングシートは事務・計画（個別支援計画の隣）。
-  // 不具合・修正の依頼はトップの受付に統一（#uketsuke は残す）。
-  const sougeiNames = ['送迎'];
-  const sougei = sougeiNames.flatMap(n => vis.filter(t => t[1] === n));
-  // 送迎は「毎日やる」の中、今日の利用児童とヒヤリハットの間に置く（ゆか先生指定 2026-11-30）
-  const sougeiTiles = sougei.map(tileBig).join('');
-  // 実態のシフト（#leo/shift）。職員はみな見られる。直すのは管理者（画面の中で切り替え）。勤務実績表とは別
-  const shiftT = vis.filter(t => t[1] === 'シフト');
-  const jimu = shiftT.map(tileBig).join('') + g;
-  const shiftRow = jimu ? `<h3 class="nx">事務</h3><div class="${leoGrid}">${jimu}</div>` : '';
-  // 今日やること（児発管）はここ1か所だけ（担当者名の欄には重ねない）
+  // 今日やること（児発管）は todoTop が空なので出さない（#leo/home の画面は残す）
   const todoT = o.todoTop ? vis.filter(t => t[1] === o.todoTop) : [];
-  const todoRow = todoT.length ? `<div class="${leoGrid}">${todoT.map(t => `<a class="tile big main" href="${t[2]}" style="border-top:4px solid ${col}"><span>${t[0]}</span>${shortName(o, t[1])}<small>${t[3]}</small></a>`).join('')}</div>` : '';
-  // あなたへのお知らせは依頼があるときだけ表示（homeTodo）。総合トップの先頭（連先生の並び）はそのまま。
-  // 対象職員（LEO_DIRECT_STAFF）は見出し横の打刻の右に、お知らせの小さいボタン（officeHeadHtml。押すと一覧が開く）。ほかの職員のレオホームはこれまでどおりカレンダーの直後・毎日やるの直前。
+  const todoRow = todoT.length ? `<div class="grid leo3">${todoT.map(t => `<a class="tile big main" href="${t[2]}" style="border-top:4px solid ${o.color}"><span>${t[0]}</span>${shortName(o, t[1])}<small>${t[3]}</small></a>`).join('')}</div>` : '';
+  // あなたへのお知らせは依頼があるときだけ表示（homeTodo）。
+  // 対象職員（LEO_DIRECT_STAFF）は見出し横の打刻の右に、お知らせの小さいボタン。ほかの職員はカレンダーの直後・メニューの直前。
   const notice = isLeoDirectStaff() ? '' : `<section id="home_todo" class="ui-card home-todo" hidden><h2 class="ht-h">あなたへのお知らせ</h2><div id="home_todo_body"><p class="ht-sub">読み込み中…</p></div></section>`;
-  return `${todoRow}<div id="leo_home_cal"></div>${notice}<h3 class="nx">毎日やる</h3><div class="${leoGrid}">
-    ${big('#leo/kids', '🧒', '今日の利用児童', 'hs_kids', "PERIOD='today'")}
-    ${sougeiTiles}
-    ${big('#leo/hiyari', '⚠️', 'ヒヤリハット', '', '')}
-    ${big('#leo/line', '💬', 'LINE報告を書く', '', '')}
-    ${big('#leo/nikki', '📔', '日誌', '', '')}</div>
-    ${shiftRow}
-    ${duty}
-    ${who}${rt}`;
+  return `${todoRow}<div id="leo_home_cal"></div>${notice}<div class="leo-menu">${menu}</div>`;
 }
 async function leoHomeStatus() {
   try { if (DEMO || typeof sb !== 'function') return;
