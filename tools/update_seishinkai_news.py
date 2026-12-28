@@ -29,6 +29,8 @@ MAX_ITEMS = 30
 SOURCES = [
     # (ラベル, パス, 取り方, 文字数)
     ("レオの現場メモ", Path("/workspace/genba-note/leo.md"), "tail", 3000),
+    ("茶夢の現場メモ", Path("/workspace/genba-note/chamu.md"), "tail", 2500),
+    ("金斗雲の現場メモ", Path("/workspace/genba-note/kintoun.md"), "tail", 2500),
     ("梁山泊世話人のGoogleチャット", Path("/workspace/chat-notes/梁山泊世話人/{ym}.md"), "tail", 3000),
     ("レオのGoogleチャット", Path("/workspace/chat-notes/レオ/{ym}.md"), "tail", 2000),
     ("やり残し一覧", Path("/workspace/yarinokoshi/list.md"), "both", 3000),
@@ -146,11 +148,29 @@ def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(PORTAL), *args], check=check, capture_output=True, text=True)
 
 
+SYNC_SCRIPT = Path("/workspace/genba-note/sync_chamu_kintoun.py")
+
+
+def sync_chamu_kintoun() -> None:
+    """茶夢・金斗雲の現場メモを書き出すスクリプトがあれば1回実行する。失敗しても警告だけ出して続ける。"""
+    if not SYNC_SCRIPT.is_file():
+        return
+    try:
+        r = subprocess.run([sys.executable, str(SYNC_SCRIPT)], capture_output=True, text=True, timeout=300)
+        if r.returncode != 0:
+            msg = (r.stderr or r.stdout or "").strip()[-500:]
+            print(f"警告: 茶夢・金斗雲の現場メモ同期が失敗しました（終了コード {r.returncode}）。ニュース生成は続けます。\n{msg}", file=sys.stderr)
+    except Exception as e:
+        print(f"警告: 茶夢・金斗雲の現場メモ同期を実行できませんでした（{type(e).__name__}: {e}）。ニュース生成は続けます。", file=sys.stderr)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="星心会ニュースを生成して公開する")
     ap.add_argument("--dry-run", action="store_true", help="生成して表示するだけ")
     ap.add_argument("--model", help="使うモデル名（省略時は grok-3-mini から順に試す）")
     args = ap.parse_args()
+
+    sync_chamu_kintoun()
 
     now = datetime.datetime.now(JST)
     today = now.date()
