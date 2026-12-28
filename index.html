@@ -17,21 +17,20 @@ button{background:var(--main);color:#fff;border:0}
 /* レオのホームのボタンは横4個・字は小さめ（スマホだけ3個。ゆか先生指定 2026-11-19） */
 .grid.leo3{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.grid.leo3 .tile{overflow-wrap:anywhere}.grid.leo3 .tile.big{padding:18px 6px;font-size:16px}.grid.leo3 .tile span{font-size:34px}@media (min-width:900px){.grid.leo3{gap:16px}.grid.leo3 .tile.big{padding:26px 10px;font-size:24px}.grid.leo3 .tile span{font-size:52px}}@media (max-width:480px){.grid.leo3{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid.leo3 .tile.big{padding:16px 4px;font-size:14px}.grid.leo3 .tile span{font-size:30px}}
 /* レオホーム専用：5グループの横長メニューボタン（巨大絵文字タイルをやめる。2026-12-28）。他事業所には影響しない */
-.leo-menu{margin-top:14px}
-.leo-menu-sec{margin:0 0 18px}
-.leo-menu-h{margin:0 0 8px;padding:0 0 0 10px;border-left:4px solid #e8833a;font-size:16px;line-height:1.3;color:#3a332c;font-weight:700}
-.leo-menu-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-.leo-menu-btn{display:flex;align-items:center;gap:10px;min-height:52px;box-sizing:border-box;padding:12px 12px 12px 14px;background:#fff;border:1px solid #e3dcd2;border-left:4px solid #e8833a;border-radius:10px;color:#2b2723;text-decoration:none;min-width:0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.leo-menu{margin-top:12px}
+.leo-menu-sec{margin:0 0 14px}
+.leo-menu-h{margin:0 0 6px;padding:0 0 0 9px;border-left:4px solid #e8833a;font-size:15px;line-height:1.3;color:#3a332c;font-weight:700}
+.leo-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.leo-menu-btn{display:flex;align-items:center;gap:5px;min-height:48px;box-sizing:border-box;padding:9px 8px 9px 10px;background:#fff;border:1px solid #e3dcd2;border-left:4px solid #e8833a;border-radius:9px;color:#2b2723;text-decoration:none;min-width:0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .leo-menu-btn:visited{color:#2b2723}
-.leo-menu-t{flex:1 1 auto;min-width:0;font-size:16px;font-weight:700;line-height:1.4;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
-.leo-menu-n{flex:none;font-size:13px;font-weight:700;color:#b35f1f;background:#fdf1e6;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.leo-menu-t{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:700;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.leo-menu-n{flex:none;font-size:11px;font-weight:700;color:#b35f1f;background:#fdf1e6;border-radius:999px;padding:1px 6px;white-space:nowrap}
 .leo-menu-n:empty{display:none}
-.leo-menu-go{flex:none;order:3;color:#b9aea2;font-size:22px;line-height:1;font-weight:400}
+.leo-menu-go{flex:none;order:3;color:#c2b8ac;font-size:16px;line-height:1;font-weight:400}
 .leo-menu-btn:active{background:#fdf6ef}
 /* ヒヤリハットの未読バッジ（既存処理が先頭に差し込む）は、題名と › の間に置く */
-.leo-menu-btn .badge{flex:none;order:2;margin:0 0 0 auto;padding:2px 9px!important;border-radius:999px;font-size:13px!important;line-height:1.4;white-space:nowrap;display:inline-block}
-@media (min-width:960px){.leo-menu-btn .badge{padding:3px 12px!important}}
-@media (min-width:960px){.leo-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.leo-menu-btn{min-height:68px;padding:14px 16px 14px 18px}.leo-menu-h{font-size:18px}}
+.leo-menu-btn .badge{flex:none;order:2;margin:0 0 0 auto;padding:1px 6px!important;border-radius:999px;font-size:11px!important;line-height:1.3;white-space:nowrap;display:inline-block}
+@media (min-width:960px){.leo-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.leo-menu-btn{min-height:58px;padding:12px 14px 12px 16px;gap:10px}.leo-menu-t{font-size:15px}.leo-menu-n{font-size:12px;padding:2px 8px}.leo-menu-go{font-size:20px}.leo-menu-btn .badge{padding:2px 10px!important;font-size:12px!important}.leo-menu-h{font-size:17px}}
 /* 対象職員のレオホーム：520〜640pxでタイルを横6個。字は2行まで折返し */
 .grid.leo3.leo6{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .grid.leo3.leo6 .tile.big{padding:10px 3px;font-size:12px;line-height:1.25}
