@@ -77,7 +77,7 @@ async function bnSend() {
   } catch (e) { alert('送れませんでした: ' + e.message); $('bn_go').disabled = false; if (wait) wait.hidden = true; }
 }
 async function bnPost(kind, body) {
-  const k = BN_KINDS.includes(kind) ? kind : '相談';
+  const k = '雑談'; // 送信は常に雑談あつかい（会長には本文が見えない）。2026-12-29 会長「とりつがなくてもいい」
   const name = bnStaffName() || null;
   const rows = await sb('banto_msg', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ kind: k, body, name }) });
   return Array.isArray(rows) ? rows[0] : rows;
