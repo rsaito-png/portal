@@ -46,7 +46,14 @@ html body.ui-app main .st-wrap .st-cats button.on{background:var(--primary,#E883
 .st-books h4{margin:0 0 8px;font-size:15px}
 .st-book{display:block;padding:8px 10px;border:1px solid var(--line,#e3e3e3);border-radius:8px;text-decoration:none;color:inherit;margin-top:6px;background:#fff}
 .st-book:hover{border-color:var(--primary,#E8833A)}
-.st-book-t{font-weight:bold;font-size:15px;color:var(--primary,#c25e18)}
+.st-book-t{font-weight:bold;font-size:15px;line-height:1.45;color:var(--primary,#c25e18);overflow-wrap:anywhere}
+.st-books-n{font-weight:normal;font-size:13px;color:var(--text-sub,#777);margin-left:6px}
+.st-book-a,.st-book-d{overflow-wrap:anywhere}
+@media (max-width:480px){
+.st-books{padding:10px 10px!important}
+.st-book{padding:8px 9px}
+.st-book-t{font-size:15px}
+}
 .st-book-a{font-size:12px;color:var(--text-sub,#777);margin-top:2px}
 .st-book-d{font-size:13px;line-height:1.5;margin:4px 0 0;color:var(--text,#333)}
 
@@ -109,7 +116,7 @@ async function renderStudy() {
   if (!ST.data) {
     $('view').innerHTML = back + '<p>読み込み中…</p>';
     try {
-      const r = await fetch('study_materials.json?v=20261229study2', { cache: 'no-cache' });
+      const r = await fetch('study_materials.json?v=20261229study3', { cache: 'no-cache' });
       if (!r.ok) throw new Error(r.status);
       ST.data = await r.json();
     } catch (e) {
@@ -119,7 +126,7 @@ async function renderStudy() {
   }
   if ((location.hash.slice(1).split('/')[0]) !== 'study') return;
   const books = (ST.data.books || []);
-  const booksHtml = books.length ? `<div class="card st-books"><h4>📖 会長の著書（Kindle）</h4>${books.map(b => `<a class="st-book" href="${stE(b.url)}" target="_blank" rel="noopener noreferrer"><div class="st-book-t">『${stE(b.title)}』 ↗</div>${b.authors ? `<div class="st-book-a">著：${stE(b.authors)}（Amazon Kindle）</div>` : ''}${b.description ? `<p class="st-book-d">${stE(b.description)}</p>` : ''}</a>`).join('')}</div>` : '';
+  const booksHtml = books.length ? `<div class="card st-books"><h4>📖 星心会・会長の著書（Kindle）<span class="st-books-n">全${books.length}冊</span></h4>${books.map(b => `<a class="st-book" href="${stE(b.url)}" target="_blank" rel="noopener noreferrer"><div class="st-book-t">『${stE(b.title)}』 ↗</div>${b.authors ? `<div class="st-book-a">著：${stE(b.authors)}（Amazon Kindle）</div>` : ''}${b.description ? `<p class="st-book-d">${stE(b.description)}</p>` : ''}</a>`).join('')}</div>` : '';
   const cats = ['', ...(ST.data.categories || [...new Set((ST.data.articles || []).map(a => a.category))])];
   $('view').innerHTML = back + `<div class="st-wrap">
     <h3>📚 自主研修資料</h3>
