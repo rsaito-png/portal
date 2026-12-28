@@ -17,20 +17,27 @@ button{background:var(--main);color:#fff;border:0}
 /* レオのホームのボタンは横4個・字は小さめ（スマホだけ3個。ゆか先生指定 2026-11-19） */
 .grid.leo3{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.grid.leo3 .tile{overflow-wrap:anywhere}.grid.leo3 .tile.big{padding:18px 6px;font-size:16px}.grid.leo3 .tile span{font-size:34px}@media (min-width:900px){.grid.leo3{gap:16px}.grid.leo3 .tile.big{padding:26px 10px;font-size:24px}.grid.leo3 .tile span{font-size:52px}}@media (max-width:480px){.grid.leo3{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid.leo3 .tile.big{padding:16px 4px;font-size:14px}.grid.leo3 .tile span{font-size:30px}}
 /* レオホーム専用：5グループの横長メニューボタン（巨大絵文字タイルをやめる。2026-12-28）。他事業所には影響しない */
-.leo-menu{margin-top:12px}
-.leo-menu-sec{margin:0 0 14px}
-.leo-menu-h{margin:0 0 6px;padding:0 0 0 9px;border-left:4px solid #e8833a;font-size:15px;line-height:1.3;color:#3a332c;font-weight:700}
-.leo-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.leo-menu-btn{display:flex;align-items:center;gap:5px;min-height:48px;box-sizing:border-box;padding:9px 8px 9px 10px;background:#fff;border:1px solid #e3dcd2;border-left:4px solid #e8833a;border-radius:9px;color:#2b2723;text-decoration:none;min-width:0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.leo-menu{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.leo-folder{background:#fff;border:1px solid #e3dcd2;border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04);overflow:hidden}
+.leo-folder>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:15px 14px;cursor:pointer;font-size:16px;font-weight:700;color:#2b2723;border-left:5px solid #e8833a;user-select:none}
+.leo-folder>summary::-webkit-details-marker{display:none}
+.leo-folder-ico{font-size:19px;line-height:1;flex:none}
+.leo-folder-name{flex:1 1 auto;min-width:0}
+.leo-folder-cnt{flex:none;font-size:12px;font-weight:600;color:#7a6f64;background:#f5efe8;border-radius:999px;padding:2px 9px}
+.leo-folder-chev{flex:none;color:#9e9285;font-size:16px;transition:transform .15s}
+.leo-folder[open]>summary{border-bottom:1px solid #efe9e1;background:#fdfaf6}
+.leo-folder[open] .leo-folder-chev{transform:rotate(90deg)}
+.leo-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}
+.leo-menu-btn{display:flex;align-items:center;gap:5px;min-height:48px;box-sizing:border-box;padding:9px 8px 9px 10px;background:#faf8f5;border:1px solid #e6dfd6;border-radius:9px;color:#2b2723;text-decoration:none;min-width:0}
 .leo-menu-btn:visited{color:#2b2723}
 .leo-menu-t{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:700;line-height:1.3;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .leo-menu-n{flex:none;font-size:11px;font-weight:700;color:#b35f1f;background:#fdf1e6;border-radius:999px;padding:1px 6px;white-space:nowrap}
 .leo-menu-n:empty{display:none}
 .leo-menu-go{flex:none;order:3;color:#c2b8ac;font-size:16px;line-height:1;font-weight:400}
-.leo-menu-btn:active{background:#fdf6ef}
+.leo-menu-btn:active{background:#f3eadf}
 /* ヒヤリハットの未読バッジ（既存処理が先頭に差し込む）は、題名と › の間に置く */
 .leo-menu-btn .badge{flex:none;order:2;margin:0 0 0 auto;padding:1px 6px!important;border-radius:999px;font-size:11px!important;line-height:1.3;white-space:nowrap;display:inline-block}
-@media (min-width:960px){.leo-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.leo-menu-btn{min-height:58px;padding:12px 14px 12px 16px;gap:10px}.leo-menu-t{font-size:15px}.leo-menu-n{font-size:12px;padding:2px 8px}.leo-menu-go{font-size:20px}.leo-menu-btn .badge{padding:2px 10px!important;font-size:12px!important}.leo-menu-h{font-size:17px}}
+@media (min-width:960px){.leo-folder>summary{padding:17px 18px;font-size:18px}.leo-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px}.leo-menu-btn{min-height:56px;padding:12px 14px;gap:10px}.leo-menu-t{font-size:15px}.leo-menu-n{font-size:12px;padding:2px 8px}.leo-menu-go{font-size:20px}.leo-menu-btn .badge{padding:2px 10px!important;font-size:12px!important}}
 /* 対象職員のレオホーム：520〜640pxでタイルを横6個。字は2行まで折返し */
 .grid.leo3.leo6{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .grid.leo3.leo6 .tile.big{padding:10px 3px;font-size:12px;line-height:1.25}
@@ -564,14 +571,12 @@ function officeHeadHtml(o) {
 }
 function leoHomeBody(o) {
   const vis = visTiles(o);
-  // レオホームの5グループ（かべなしクラウドの業務順。2026-12-28）。表示名と既存タイル名の対応。権限は既存タイル（visTiles）のまま。
-  // 人名別の担当欄・事務・計画フォルダ・重複や旧シートのタイルはホームに出さない（#leo/g1 などの直リンクは残す）。
+  // レオホームの4フォルダ（Googleドライブ構成に統一、02→03→01→04順。2026-12-28）。権限は既存タイル（visTiles）のまま。
   const LEO_MENU = [
-    ['毎日の記録', [['今日の利用児童', '今日の利用児童', '#leo/kids'], ['送迎', '送迎', '#leo/sougei'], ['日誌', '日誌（見る・直す）', '#leo/nikki'], ['LINE報告', 'LINE報告を書く', '#leo/line'], ['ヒヤリハット', 'ヒヤリハット', '#leo/hiyari'], ['シフト', 'シフト', '#leo/shift']]],
-    ['予定・送迎マスタ', [['来月の利用予定', '来月の利用予定（保護者に聞く）', '#leo/yotei'], ['送迎 型表', '送迎 型表', '#leo/master']]],
-    ['利用者・計画', [['初回利用', '初回利用', '#leo/shokai'], ['利用者情報', '利用者情報（児童ごと）', '#leo/userinfo'], ['受給者証の入力', '受給者証の入力（保護者から）', '#leo/jukyusha'], ['アセスメント', 'アセスメント', '#leo/assess'], ['利用契約書・重要事項', '利用契約書・重要事項説明書', '#leo/contract'], ['個別支援計画', '個別支援計画（管理）', '#leo/plan'], ['モニタリングシート', 'モニタリングシート（相談員へ渡す印刷）', '#leo/monitoring'], ['緊急連絡', '緊急連絡', '#leo/kinkyu']]],
-    ['月次・請求', [['保護者の実績確認', '保護者の実績確認', '#leo/kakunin'], ['上限管理', '上限管理', '#leo/jogan_list'], ['利用料・実費請求（Square）', '利用料実費請求', '#leo/jippi'], ['国保連請求CSV', '国保連請求', '#leo/seikyu']]],
-    ['帳票・閲覧', [['サービス提供実績記録（児童別）', 'サービス提供実績記録', '#leo/jidobetsu'], ['勤務実績・利用者実績表', '勤務実績及び利用者の実績表', '#leo/kinmu']]],
+    ['02_日々の記録', [['今日の利用児童', '今日の利用児童', '#leo/kids'], ['送迎', '送迎', '#leo/sougei'], ['送迎 型表', '送迎 型表', '#leo/master'], ['来月の利用予定', '来月の利用予定（保護者に聞く）', '#leo/yotei'], ['日誌', '日誌（見る・直す）', '#leo/nikki'], ['LINE報告', 'LINE報告を書く', '#leo/line'], ['ヒヤリハット', 'ヒヤリハット', '#leo/hiyari']]],
+    ['03_請求・実績', [['保護者の実績確認', '保護者の実績確認', '#leo/kakunin'], ['児童別の実績記録', 'サービス提供実績記録', '#leo/jidobetsu'], ['上限管理', '上限管理', '#leo/jogan_list'], ['利用料・実費請求（Square）', '利用料実費請求', '#leo/jippi'], ['国保連請求CSV', '国保連請求', '#leo/seikyu']]],
+    ['01_利用者・計画', [['初回利用', '初回利用', '#leo/shokai'], ['利用者情報', '利用者情報（児童ごと）', '#leo/userinfo'], ['受給者証の入力', '受給者証の入力（保護者から）', '#leo/jukyusha'], ['アセスメント', 'アセスメント', '#leo/assess'], ['契約書・重要事項', '利用契約書・重要事項説明書', '#leo/contract'], ['個別支援計画（保護者アンケート・同意）', '個別支援計画（管理）', '#leo/plan'], ['個別支援計画 管理表', '個別支援計画 管理表', '#leo/keikaku'], ['モニタリングシート', 'モニタリングシート（相談員へ渡す印刷）', '#leo/monitoring'], ['緊急連絡', '緊急連絡', '#leo/kinkyu']]],
+    ['04_職員・勤怠', [['シフト', 'シフト', '#leo/shift'], ['勤務実績・利用者実績表', '勤務実績及び利用者の実績表', '#leo/kinmu']]],
   ];
   const btn = (label, href) => {
     const kids = href === '#leo/kids';
@@ -580,7 +585,7 @@ function leoHomeBody(o) {
   const menu = LEO_MENU.map(([title, items]) => {
     const shown = items.filter(([, tile, href]) => vis.some(t => t[1] === tile && t[2] === href));
     if (!shown.length) return '';
-    return `<section class="leo-menu-sec"><h3 class="leo-menu-h">${title}</h3><div class="leo-menu-grid">${shown.map(([label, , href]) => btn(label, href)).join('')}</div></section>`;
+    return `<details class="leo-folder"><summary><span class="leo-folder-ico" aria-hidden="true">📁</span><span class="leo-folder-name">${title}</span><span class="leo-folder-cnt">${shown.length}</span><span class="leo-folder-chev" aria-hidden="true">›</span></summary><div class="leo-menu-grid">${shown.map(([label, , href]) => btn(label, href)).join('')}</div></details>`;
   }).join('');
   // 今日やること（児発管）は todoTop が空なので出さない（#leo/home の画面は残す）
   const todoT = o.todoTop ? vis.filter(t => t[1] === o.todoTop) : [];
