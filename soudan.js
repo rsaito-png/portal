@@ -17,7 +17,7 @@ async function renderSoudan() {
     <input id="hs_n" placeholder="名前" style="margin:6px 0;width:100%">
     <textarea id="hs_b" rows="6" style="display:block;width:100%;box-sizing:border-box;font-size:16px;resize:vertical;margin:6px 0" placeholder="相談したいことを書いてください"></textarea><button onclick="hsSend()">相談を送る</button></div>`;
   const open = rows.filter(r => !r.reply).length;
-  $('view').innerHTML = back + `<h3>人事労務の相談所</h3><p style="font-size:13px">休み、給料、働き方、人間関係などの相談を受け付けます。読むのは齊藤さん（と総務奉行）だけで、ほかの職員には見えません。</p>`
+  $('view').innerHTML = back + `<h3>人事労務の相談所</h3><p style="font-size:13px">休み、給料、働き方、人間関係などの相談を受け付けます。読むのは齊藤さん（と総務奉行）だけで、ほかの職員には見えません。</p><p class="note" style="font-size:13px">📜 就業規則の条文は <a href="#kisoku">就業規則</a> で読めます。規則・ポータル操作・福祉制度の質問は <a href="#banto">🧑‍💼 番頭さん</a> へ。</p>`
     + (boss ? `<h4>届いた相談${open ? `（未回答 ${open}件）` : ''}</h4>${rows.map(card).join('') || '<p>まだありません。</p>'}<details><summary>自分も相談を書く</summary>${form}</details>`
       : form + `<h4>自分の相談</h4>${rows.map(card).join('') || '<p>まだありません。</p>'}`);
   const n = document.getElementById('hs_n'); if (n) n.value = s.email || '';
