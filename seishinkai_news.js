@@ -1,5 +1,5 @@
 /* 星心会ニュース（2026-12-29）
-   総合トップ（出退勤打刻・今日のお仕事占い・番頭さんとひとことの下）の #seishinkai_news に
+   総合トップ（出退勤打刻・今日のお仕事占い・番頭さんと一服の下）の #seishinkai_news に
    ./seishinkai_news.json の最新号（items[0]）を表示する。
    1件のデータは sections 形式（lead / sections:[{heading,text}] / closing）と body 文字列（改行区切り）の両方に対応。
    文字はすべて textContent で入れる（XSS防止）。読み込みに失敗したら枠ごと隠すだけで、ポータルの他の動きには影響しない。 */

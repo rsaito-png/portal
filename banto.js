@@ -124,8 +124,9 @@ async function bnReply(id) {
 function bnQuickHtml() {
   const demo = typeof DEMO !== 'undefined' && DEMO;
   return `<div class="card bn-quick" id="bn_quick">
-    <div class="bn-qh">🧑‍💼 番頭さんとひとこと</div>
+    <div class="bn-qh">🧑‍💼 番頭さんと一服</div>
     <p class="note">仕事の相談でも、雑談でもどうぞ。</p>
+    <p class="note bn-private">🔒 ここでの会話は誰にも読まれません（会長やほかの職員にも見られません）。</p>
     <div class="bn-chips" id="bn_qchips"></div>
     <select id="bn_qk" hidden><option>雑談</option><option>相談</option><option>報告</option><option>連絡</option></select>
     <textarea id="bn_qb" rows="2" maxlength="4000" placeholder="ひとこと書いて送ってください"></textarea>
@@ -145,7 +146,8 @@ function bnEnsureCss() {
 .bn-quick textarea{display:block;width:100%;box-sizing:border-box;font-size:16px;margin:6px 0;min-height:58px;resize:vertical}
 .bn-qgo{width:auto!important;padding:8px 18px!important;font-size:16px!important}
 .bn-qout{margin-top:8px;white-space:pre-wrap}
-.bn-qans{background:#f6f1e6;padding:8px;border-radius:6px}`;
+.bn-qans{background:#f6f1e6;padding:8px;border-radius:6px}
+.bn-quick .bn-private{margin:2px 0 6px;font-size:13px;color:#2f7350;font-weight:700}`;
   document.head.appendChild(st);
 }
 async function bnQuickBind() {

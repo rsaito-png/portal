@@ -402,7 +402,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="staff.js?v=20261106staff"></script>
 <script src="me.js?v=20261120mn"></script>
 <script src="taxcal.js?v=20261127fuyou"></script>
-<script src="banto.js?v=20261202todoauto1"></script>
+<script src="banto.js?v=20261229ippuku"></script>
 <script src="sns.js?v=202610271650"></script>
 <script src="leaderboard.js?v=20261026hold"></script>
 <script src="jukyusha_lib.js?v=202610281700"></script>
@@ -550,7 +550,7 @@ function isLeoDirectStaff() {
   return LEO_DIRECT_STAFF.includes(me);
 }
 // 対象職員の「事業所えらびへ」は #top（空ハッシュだとまたレオへ直行してしまうため）
-// 番頭さんとひとこと欄を出さない職員（スペースを除いた full_name）。戻すときは [] にする。
+// 番頭さんと一服欄を出さない職員（スペースを除いた full_name）。戻すときは [] にする。
 const BANTO_QUICK_HIDE_STAFF = ['中村友香', '中村文'];
 function hideBantoQuick() {
   const me = String(typeof MY_FULL_NAME !== 'undefined' ? MY_FULL_NAME : '').replace(/[\s　]/g, '');
@@ -616,7 +616,7 @@ function leoHomeBody(o) {
   const todoT = o.todoTop ? vis.filter(t => t[1] === o.todoTop) : [];
   const todoRow = todoT.length ? `<div class="grid leo3">${todoT.map(t => `<a class="tile big main" href="${t[2]}" style="border-top:4px solid ${o.color}"><span>${t[0]}</span>${shortName(o, t[1])}<small>${t[3]}</small></a>`).join('')}</div>` : '';
   // あなたへのお知らせは総合トップページだけに出し、事業所ページには出さない（2026-12-29）。
-  // 番頭さんとひとことは一番下に置く（2026-12-29）。
+  // 番頭さんと一服は一番下に置く（2026-12-29）。
   const quick = (typeof bnQuickHtml === 'function' && !hideBantoQuick()) ? bnQuickHtml() : '';
   return `${todoRow}<div id="leo_home_cal"></div><div class="leo-menu">${menu}</div>${quick}`;
 }
@@ -741,7 +741,7 @@ async function render() {
   // 休止・閉鎖予定：事務・管理者・会長は全部。現場職員のトップには出さない（所属・兼務にあるときだけ出す。見本の現場は所属なしなので出さない）
   const pausedOff = (typeof DEMO !== 'undefined' && DEMO && !canSeePaused && !MY_OFFICE) ? []
     : (canSeePaused ? C.offices : officesHome).filter(x => officePaused(x));
-  // 並び：出退勤打刻 → あなたへのお知らせ → 星心会ニュース → 会長からひとこと → 今日のお仕事占い → 番頭さんとひとこと → 稼働中の事業所 → 休止・閉鎖予定 → 相談・報告 → 研修・発信 → 総務 → 会長
+  // 並び：出退勤打刻 → あなたへのお知らせ → 星心会ニュース → 会長からひとこと → 今日のお仕事占い → 番頭さんと一服 → 稼働中の事業所 → 休止・閉鎖予定 → 相談・報告 → 研修・発信 → 総務 → 会長
   // 上の5つは最初は1行に畳んでおき、押すと開く（2026-12-29 会長「全部畳んで」）。
   $('view').innerHTML = `<div class="top-folds">
     <details class="top-fold tf-punch"><summary><span class="tf-ico" aria-hidden="true">⏰</span><span class="tf-name">出退勤打刻</span><span class="tf-hint" id="tf_punch_clock"></span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body">${plPunchHtml()}</div></details>
@@ -750,7 +750,7 @@ async function render() {
     <details class="top-fold tf-news"><summary><span class="tf-ico" aria-hidden="true">📰</span><span class="tf-name">星心会ニュース</span><span class="tf-hint" id="tf_news_hint"></span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body"><section id="seishinkai_news" class="sk-news" hidden aria-label="星心会ニュース"></section></div></details>
     <details class="top-fold tf-chair"><summary><span class="tf-ico" aria-hidden="true">👑</span><span class="tf-name">会長からひとこと</span><span class="tf-hint" id="tf_chair_date"></span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body"><div id="chair_message" class="sk-chair-msg" hidden></div></div></details>
     <details class="top-fold tf-sky"><summary><span class="tf-ico" aria-hidden="true">🔮</span><span class="tf-name">今日のお仕事占い</span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body"><div id="daily_sky" class="daily-sky" hidden></div></div></details>
-    ${typeof bnQuickHtml === 'function' && !hideBantoQuick() ? `<details class="top-fold tf-banto"><summary><span class="tf-ico" aria-hidden="true">🧑‍💼</span><span class="tf-name">番頭さんとひとこと</span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body">${bnQuickHtml()}</div></details>` : ''}
+    ${typeof bnQuickHtml === 'function' && !hideBantoQuick() ? `<details class="top-fold tf-banto"><summary><span class="tf-ico" aria-hidden="true">🧑‍💼</span><span class="tf-name">番頭さんと一服</span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body">${bnQuickHtml()}</div></details>` : ''}
     </div>
     <h3 id="home_offices">障害福祉事業</h3>
     <div class="grid pl-offices">${activeOff.map(x => officeTile(x)).join('')}</div>

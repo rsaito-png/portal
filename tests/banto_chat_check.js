@@ -8,7 +8,7 @@ const sql = fs.readFileSync(path.join(root, 'supabase/banto_chat.sql'), 'utf8');
 const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const notify = fs.readFileSync(path.join(root, 'supabase/todo_notify.sql'), 'utf8');
 
-assert.ok(js.includes('番頭さんとひとこと'));
+assert.ok(js.includes('番頭さんと一服'));
 assert.ok(js.includes('今日つかれた'));
 assert.ok(js.includes('この書き方わからん'));
 assert.ok(js.includes('ポータルの使い方'));
