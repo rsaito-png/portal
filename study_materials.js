@@ -42,6 +42,14 @@ html body.ui-app main .st-wrap .st-cats button.on{background:var(--primary,#E883
 .st-wrap .st-read{width:100%;margin:12px 0 0;padding:10px;font-size:16px}
 .st-wrap .st-read.on{background:#fff!important;color:#2e7d4f!important;border:1px solid #3a9d5d!important}
 .st-empty{padding:16px;text-align:center}
+.st-books{margin:10px 0 14px;padding:12px 14px!important}
+.st-books h4{margin:0 0 8px;font-size:15px}
+.st-book{display:block;padding:8px 10px;border:1px solid var(--line,#e3e3e3);border-radius:8px;text-decoration:none;color:inherit;margin-top:6px;background:#fff}
+.st-book:hover{border-color:var(--primary,#E8833A)}
+.st-book-t{font-weight:bold;font-size:15px;color:var(--primary,#c25e18)}
+.st-book-a{font-size:12px;color:var(--text-sub,#777);margin-top:2px}
+.st-book-d{font-size:13px;line-height:1.5;margin:4px 0 0;color:var(--text,#333)}
+
 `;
   document.head.appendChild(s);
 }
@@ -101,7 +109,7 @@ async function renderStudy() {
   if (!ST.data) {
     $('view').innerHTML = back + '<p>読み込み中…</p>';
     try {
-      const r = await fetch('study_materials.json?v=20261229study1', { cache: 'no-cache' });
+      const r = await fetch('study_materials.json?v=20261229study2', { cache: 'no-cache' });
       if (!r.ok) throw new Error(r.status);
       ST.data = await r.json();
     } catch (e) {
@@ -110,10 +118,13 @@ async function renderStudy() {
     }
   }
   if ((location.hash.slice(1).split('/')[0]) !== 'study') return;
+  const books = (ST.data.books || []);
+  const booksHtml = books.length ? `<div class="card st-books"><h4>📖 会長の著書（Kindle）</h4>${books.map(b => `<a class="st-book" href="${stE(b.url)}" target="_blank" rel="noopener noreferrer"><div class="st-book-t">『${stE(b.title)}』 ↗</div>${b.authors ? `<div class="st-book-a">著：${stE(b.authors)}（Amazon Kindle）</div>` : ''}${b.description ? `<p class="st-book-d">${stE(b.description)}</p>` : ''}</a>`).join('')}</div>` : '';
   const cats = ['', ...(ST.data.categories || [...new Set((ST.data.articles || []).map(a => a.category))])];
   $('view').innerHTML = back + `<div class="st-wrap">
     <h3>📚 自主研修資料</h3>
     <p class="st-lead note">福祉やメンタルヘルスの基礎を3分で振り返れるミニ資料です。すきま時間にどうぞ。</p>
+    ${booksHtml}
     <div class="st-prog" id="st_prog"></div>
     <div class="st-cats">${cats.map(c => `<button type="button" class="btn-ghost" data-cat="${stE(c)}">${c ? stE(c) : 'すべて'}</button>`).join('')}</div>
     <input type="search" class="st-q" id="st_q" placeholder="キーワードで探す（例：パニック、記録）" value="${stE(ST.q)}" aria-label="資料をキーワードで探す">
