@@ -16,6 +16,12 @@
     '.sk-news .sk-sec{margin:10px 0 0;padding:8px 0 0;border-top:1px dashed #eadfc8}',
     '.sk-news .sk-h{margin:0 0 4px;font-size:16px;line-height:1.5;font-weight:700;color:#2f7350}',
     '.sk-news .sk-p{margin:0 0 6px}',
+    '.sk-news .sk-chair{margin:12px 0 0;padding:10px 14px;background:#fff6e3;border:1px solid #efdcb0;border-left:5px solid #e9b949;border-radius:12px}',
+    '.sk-chair-msg{line-height:1.8;color:#2b2723;font-size:15px;overflow-wrap:anywhere}',
+    '.sk-chair-msg .sk-chair-p{margin:0 0 6px}',
+    '@media (min-width:900px){.sk-chair-msg{font-size:17px}}',
+    '.sk-news .sk-chair-h{font-weight:700;font-size:.92em;color:#8a5a1f;margin:0 0 4px}',
+    '.sk-news .sk-chair-p{margin:0 0 4px}',
     '.sk-news .sk-close{margin:12px 0 0;padding-top:8px;border-top:1px dashed #eadfc8}',
     '.sk-news .sk-more{display:inline-block;width:auto;margin:12px 0 0;padding:7px 16px;font-size:14px;line-height:1.4;border-radius:999px;border:1px solid #d8c49a;background:#fff;color:#6b4a1c;cursor:pointer;box-shadow:none}',
     '.sk-news .sk-back{margin-top:10px}',
@@ -109,11 +115,33 @@
   function hideAll() {
     Array.prototype.forEach.call(document.querySelectorAll('.sk-news'), function (b) { b.hidden = true; });
   }
+  // 独立した「会長からひとこと」枠（#chair_message）。data.chairMessage = {date, text}
+  function paintChair(data) {
+    var boxes = document.querySelectorAll('#chair_message');
+    if (!boxes.length) return;
+    var cm = data && data.chairMessage && typeof data.chairMessage === 'object' ? data.chairMessage : null;
+    var text = cm && typeof cm.text === 'string' ? cm.text.trim() : '';
+    Array.prototype.forEach.call(boxes, function (box) {
+      try {
+        box.textContent = '';
+        if (!text) { box.hidden = true; return; }
+        var wrap = mk('div', 'sk-chair-msg');
+        paras(wrap, text, 'sk-chair-p');
+        box.appendChild(wrap);
+        box.hidden = false;
+        var hint = document.getElementById('tf_chair_date');
+        if (hint) hint.textContent = cm.date ? fmtDate(cm.date) : '';
+      } catch (e) { try { box.hidden = true; } catch (e2) {} }
+    });
+  }
   function fill() {
     var boxes = Array.prototype.filter.call(document.querySelectorAll('.sk-news'), function (b) { return b.getAttribute('data-sk-done') !== '1'; });
-    if (!boxes.length) return;
+    var chairs = Array.prototype.filter.call(document.querySelectorAll('#chair_message'), function (b) { return b.getAttribute('data-cm-done') !== '1'; });
+    if (!boxes.length && !chairs.length) return;
     ensureStyle();
     load().then(function (data) {
+      if (data) { paintChair(data); Array.prototype.forEach.call(document.querySelectorAll('#chair_message'), function (b) { b.setAttribute('data-cm-done', '1'); }); }
+      else Array.prototype.forEach.call(document.querySelectorAll('#chair_message'), function (b) { b.hidden = true; });
       var items = data && Array.isArray(data.items) ? data.items.filter(function (x) { return x && typeof x === 'object'; }) : [];
       Array.prototype.forEach.call(document.querySelectorAll('.sk-news'), function (box) {
         if (box.getAttribute('data-sk-done') === '1') return;

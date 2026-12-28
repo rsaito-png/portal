@@ -413,7 +413,32 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_shokai.js?v=20261202shokai2"></script>
 <script src="shogu_logic.js?v=20261030flow"></script>
 <script src="shogu.js?v=20261030proto"></script>
-<script src="seishinkai_news.js?v=20261229news1"></script>
+<style>
+/* 総合トップの6枠（打刻・お知らせ・ニュース・会長からひとこと・占い・番頭さん）を1行に畳む（2026-12-29 会長指示） */
+.top-folds{display:flex;flex-direction:column;gap:8px;margin:4px 0 14px}
+.top-fold{background:#fffefa;border:1px solid #e2d9c4;border-radius:16px;box-shadow:0 1px 2px rgba(33,48,42,.05);overflow:hidden}
+.top-fold>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:48px;box-sizing:border-box;padding:10px 14px;cursor:pointer;font-weight:700;font-size:16px;color:#21302a;user-select:none}
+.top-fold>summary::-webkit-details-marker{display:none}
+.top-fold>summary::marker{content:""}
+.top-fold .tf-ico{flex:none;font-size:18px;line-height:1}
+.top-fold .tf-name{flex:0 1 auto;min-width:0;white-space:nowrap}
+.top-fold .tf-hint{flex:1 1 auto;min-width:0;margin-left:auto;text-align:right;font-weight:500;font-size:13px;color:#6b5b4a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-fold .tf-hint:empty{display:none}
+.top-fold .tf-badge{flex:none;margin-left:auto;font-size:12px;font-weight:700;color:#fff;background:#c4452c;border-radius:999px;padding:1px 8px;line-height:1.5}
+.top-fold .tf-badge[hidden]{display:none}
+.top-fold .tf-chev{flex:none;margin-left:auto;color:#9e9285;font-size:18px;line-height:1;transition:transform .15s}
+.top-fold .tf-hint:not(:empty)+.tf-chev,.top-fold .tf-badge:not([hidden])+.tf-chev{margin-left:4px}
+.top-fold[open]>summary{border-bottom:1px solid #efe9e1;background:#fdfaf6}
+.top-fold[open] .tf-chev{transform:rotate(90deg)}
+.top-fold-body{padding:10px}
+.top-fold-body>.sk-news,.top-fold-body>.daily-sky,.top-fold-body>.bn-quick,.top-fold-body>#chair_message,.top-fold-body>#home_todo{margin:0!important}
+.top-fold-body>a.pl-punch{display:flex}
+/* 中身がない（hidden）ときは、外側の畳んだ枠ごと隠す */
+.top-fold.tf-todo:has(#home_todo[hidden]),.top-fold.tf-news:has(#seishinkai_news[hidden]),.top-fold.tf-sky:has(#daily_sky[hidden]),.top-fold.tf-chair:has(#chair_message[hidden]){display:none!important}
+@media (max-width:480px){.top-fold>summary{font-size:15px;padding:9px 12px}.top-fold .tf-hint{font-size:12px}}
+@media (min-width:900px){.top-fold>summary{font-size:20px;padding:12px 18px}.top-fold .tf-hint{font-size:16px}}
+</style>
+<script src="seishinkai_news.js?v=20261229fold1"></script>
 <script>
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
@@ -716,13 +741,17 @@ async function render() {
   // 休止・閉鎖予定：事務・管理者・会長は全部。現場職員のトップには出さない（所属・兼務にあるときだけ出す。見本の現場は所属なしなので出さない）
   const pausedOff = (typeof DEMO !== 'undefined' && DEMO && !canSeePaused && !MY_OFFICE) ? []
     : (canSeePaused ? C.offices : officesHome).filter(x => officePaused(x));
-  // 並び：あなたへのお知らせ → 出退勤打刻＋今日のお仕事占い → 稼働中の事業所 → 休止・閉鎖予定 → 相談・報告 → 研修・発信 → 総務 → 会長
-  $('view').innerHTML = `<section id="home_todo" class="ui-card home-todo" hidden><h2 class="ht-h">あなたへのお知らせ</h2><div id="home_todo_body"><p class="ht-sub">読み込み中…</p></div></section>
-    <p id="ht_jump" class="ht-jump" hidden><a href="#home_offices">事業所・共通メニューへ ↓</a></p>
-    <div class="pl-hero">${plPunchHtml()}
-    <div id="daily_sky" class="daily-sky" hidden></div></div>
-    ${typeof bnQuickHtml === 'function' && !hideBantoQuick() ? bnQuickHtml() : ''}
-    <section id="seishinkai_news" class="sk-news" hidden aria-label="星心会ニュース"></section>
+  // 並び：出退勤打刻 → あなたへのお知らせ → 星心会ニュース → 会長からひとこと → 今日のお仕事占い → 番頭さんとひとこと → 稼働中の事業所 → 休止・閉鎖予定 → 相談・報告 → 研修・発信 → 総務 → 会長
+  // 上の5つは最初は1行に畳んでおき、押すと開く（2026-12-29 会長「全部畳んで」）。
+  $('view').innerHTML = `<div class="top-folds">
+    <details class="top-fold tf-punch"><summary><span class="tf-ico" aria-hidden="true">⏰</span><span class="tf-name">出退勤打刻</span><span class="tf-hint" id="tf_punch_clock"></span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body">${plPunchHtml()}</div></details>
+    <details class="top-fold tf-todo"><summary><span class="tf-ico" aria-hidden="true">📣</span><span class="tf-name">あなたへのお知らせ</span><span class="tf-badge" id="tf_todo_n" hidden></span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body"><section id="home_todo" class="ui-card home-todo" hidden><h2 class="ht-h">あなたへのお知らせ</h2><div id="home_todo_body"><p class="ht-sub">読み込み中…</p></div></section>
+    <p id="ht_jump" class="ht-jump" hidden><a href="#home_offices">事業所・共通メニューへ ↓</a></p></div></details>
+    <details class="top-fold tf-news"><summary><span class="tf-ico" aria-hidden="true">📰</span><span class="tf-name">星心会ニュース</span><span class="tf-hint" id="tf_news_hint"></span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body"><section id="seishinkai_news" class="sk-news" hidden aria-label="星心会ニュース"></section></div></details>
+    <details class="top-fold tf-chair"><summary><span class="tf-ico" aria-hidden="true">👑</span><span class="tf-name">会長からひとこと</span><span class="tf-hint" id="tf_chair_date"></span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body"><div id="chair_message" class="sk-chair-msg" hidden></div></div></details>
+    <details class="top-fold tf-sky"><summary><span class="tf-ico" aria-hidden="true">🔮</span><span class="tf-name">今日のお仕事占い</span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body"><div id="daily_sky" class="daily-sky" hidden></div></div></details>
+    ${typeof bnQuickHtml === 'function' && !hideBantoQuick() ? `<details class="top-fold tf-banto"><summary><span class="tf-ico" aria-hidden="true">🧑‍💼</span><span class="tf-name">番頭さんとひとこと</span><span class="tf-chev" aria-hidden="true">›</span></summary><div class="top-fold-body">${bnQuickHtml()}</div></details>` : ''}
+    </div>
     <h3 id="home_offices">障害福祉事業</h3>
     <div class="grid pl-offices">${activeOff.map(x => officeTile(x)).join('')}</div>
     ${pausedOff.length ? `<h3>休止・閉鎖予定 <small>普段は使わない</small></h3><div class="grid pl-paused">${pausedOff.map(x => officeTile(x)).join('')}</div>` : ''}
@@ -740,13 +769,31 @@ async function render() {
   chairTile().then(() => typeof bnBadge === 'function' && bnBadge()); chairMsgShow(); accTile();
   if (typeof nukeTile === 'function') nukeTile();
   loadDailySky(); if (typeof homeTodo === 'function') homeTodo();
+  if (typeof topFoldHints === 'function') topFoldHints();
   if (typeof bnQuickBind === 'function') bnQuickBind();
   if (typeof bnStaffBadge === 'function') bnStaffBadge();
+}
+// 総合トップの畳んだ1行に、お知らせ件数とニュースの日付・見出しを出す（表示だけ。既存の動きは変えない）
+function topFoldHints() {
+  const view = document.getElementById('view'); if (!view || !view.querySelector('.top-folds')) return;
+  const upd = () => {
+    const badge = document.getElementById('tf_todo_n'), body = document.getElementById('home_todo_body');
+    if (badge && body) { const n = body.querySelectorAll('.ht-item').length; const tx = n > 0 ? n + '件' : ''; if (badge.textContent !== tx) badge.textContent = tx; if (badge.hidden !== !(n > 0)) badge.hidden = !(n > 0); }
+    const hint = document.getElementById('tf_news_hint'), news = document.getElementById('seishinkai_news');
+    if (hint && news) {
+      const d = news.querySelector('.sk-latest .sk-date'), t = news.querySelector('.sk-latest .sk-title');
+      const tx = [d && d.textContent, t && t.textContent].filter(Boolean).join('　'); if (hint.textContent !== tx) hint.textContent = tx;
+    }
+  };
+  upd();
+  if (window.__topFoldObs) window.__topFoldObs.disconnect();
+  window.__topFoldObs = new MutationObserver(() => { if (!document.querySelector('.top-folds')) { window.__topFoldObs.disconnect(); return; } upd(); });
+  window.__topFoldObs.observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
 }
 // トップの打刻カードの時計（日本時間・表示だけ）
 function plClock() {
   const f = () => { const el = document.getElementById('pl_clock'); if (!el) { clearInterval(window.__plClk); window.__plClk = 0; return; }
-    const d = new Date(Date.now() + 9 * 3600000); el.textContent = `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
+    const d = new Date(Date.now() + 9 * 3600000); const tx = `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}`; el.textContent = tx; const hc = document.getElementById('tf_punch_clock'); if (hc) hc.textContent = tx; };
   f(); if (!window.__plClk) window.__plClk = setInterval(f, 20000);
 }
 // 今日のお仕事占い（全体の空の動きを、その日の仕事に結びつけて）。portal_daily_sky の今日（JST）分。取れなければ枠ごと隠す。
