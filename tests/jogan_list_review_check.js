@@ -66,8 +66,8 @@ const S = require(path.join(root, 'leo_jogan_send.js'));
   const sub = 430 + 54 * 2 + 94 + 507 + 54;
   const shogu = Math.round(sub * 0.142);
   assert.strictEqual(v.base.cost, Math.floor((sub + shogu) * 1036 / 100));
-  // 12/3 は6時間未満の休業日ではない（2時間）ので、既存の注意が出る
-  assert(v.issues.some(i => i.day === '2026-12-03' && /6時間未満/.test(i.reason)));
+  // 開所時間減算は事業所全体のもの。児童の利用時間だけでは止めない
+  assert(!v.issues.some(i => i.day === '2026-12-03' && /6時間未満/.test(i.reason)));
   data.leo_jisseki[2].start_time = '10:00'; data.leo_jisseki[2].end_time = '17:00';
   v = (await A.reviewMonth('2026-12', true)).child(child);
   assert.strictEqual(v.issues.length, 0, JSON.stringify(v.issues));
@@ -113,6 +113,20 @@ const S = require(path.join(root, 'leo_jogan_send.js'));
   raw.jis[0].status = '欠席';
   issues = S.reviewIssues(child, raw, base, {}, '2026-12', today);
   assert(issues.some(i => i.day === '2026-12-01' && i.level === 'block'));
+
+  // 欠席時対応なしと記録した休みは確認済みとして扱う
+  const rest = '2026-12-08';
+  raw.events.push({ day: rest, child, kind: '休み', title: '休み' });
+  assert(S.reviewIssues(child, raw, base, {}, '2026-12', today).some(i => i.day === rest));
+  const noSupport = { day: rest, child, absent_support: false, holiday: false, kosodate: false, absent_note: '欠席時対応なし：事前に休みと聞いていた日' };
+  raw.flags.push(noSupport);
+  data.leo_day_flags.push(noSupport);
+  data.leo_events.push({ day: rest, child, kind: '休み', title: '休み' });
+  const after = (await A.reviewMonth('2026-12', true)).child(child);
+  assert(!after.issues.some(i => i.day === rest));
+  assert.strictEqual(S.reviewIssues(child, raw, base, {}, '2026-12', today).filter(i => i.day === rest).length, 0);
+  assert.strictEqual(S.reviewIssues(child, raw, base, { parents: [{ child, comment: '12/1と12/3のお昼代が入っていません。' }] }, '2026-12', today).filter(i => i.type === 'parent').length, 0);
+  assert.strictEqual(S.reviewIssues(child, raw, base, { parents: [{ child, comment: '12/1のお昼代が入っていません。送迎も違います。' }] }, '2026-12', today).filter(i => i.type === 'parent').length, 1);
 
   failReview = true;
   await assert.rejects(A.reviewMonth('2026-12', true));

@@ -275,6 +275,7 @@
           (i.level === 'block' ? '記録の修正が必要：' : '要確認：') + esc(i.reason) + '</li>';
       }).join('') + '</ul>';
     }
+    (v.notices || []).forEach(n => { detail += '<div class="dest">' + esc(n) + '</div>'; });
     detail += '</div>';
     return (html.slice(0, -6) + detail + '</div>').replace('<div class="row', '<div class="row brow');
   }

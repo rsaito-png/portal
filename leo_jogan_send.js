@@ -130,7 +130,11 @@
       issues.push({ day: d, reason, level: l, type: type || 'record' });
     };
     ((base && base.ask) || []).forEach(w => { const m = /^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(w); if (m) add(m[1], m[2], 'block'); else add('', String(w), 'block'); });
-    ((base && base.warn) || []).forEach(w => { const m = /^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(w); if (m) add(m[1], m[2], 'check', 'addon'); else add('', String(w), 'check', 'addon'); });
+    // 開所時間減算は事業所全体の開所時間にかかるもの。レオは事業所全体の減算なし（請求画面と同じ）。
+    // この注意は児童個人の利用時間だけを見ているため、他社へ送る金額の確認では止める理由にしない。
+    const noSupport = f => !!f && !f.absent_support && !f.kosodate && /^欠席時対応なし[：:]/.test(String(f.absent_note || ''));
+    ((base && base.warn) || []).forEach(w => { const m = /^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(w); if (/^\d{4}-\d{2}-\d{2} 休業日で6時間未満（開所時間減算は入れていません。確かめてください）$/.test(w)) return;
+      if (m) add(m[1], m[2], 'check', 'addon'); else add('', String(w), 'check', 'addon'); });
     const days = [...new Set([...N, ...JS, ...FL].map(x => dayOf(x.day)))].sort();
     const holidays = new Set(((extra && extra.holidays) || []).map(dayOf));
     days.forEach(d => {
@@ -166,7 +170,7 @@
         if (f.kosodate) add(d, '子育てサポートの印があります。この計算には入っていないため、金額を確かめてください', 'check', 'addon');
         if (f.absent_support) add(d, '利用の日に欠席時対応の印があります。この欠席時対応は金額に入っていません', 'check', 'addon');
       } else if (n.kind === '欠席') {
-        if (!f.absent_support) add(d, '欠席の日ですが、欠席時対応の印がありません。欠席時対応が必要か確かめてください', 'check', 'addon');
+        if (!f.absent_support && !noSupport(f)) add(d, '欠席の日ですが、欠席時対応の印がありません。欠席時対応が必要か確かめてください', 'check', 'addon');
         if (f.kosodate) add(d, '欠席の日に子育てサポートの印があります。この計算には入っていません', 'check', 'addon');
       }
     });
@@ -182,11 +186,13 @@
       if (e.kind === '休み') {
         const t = String(e.title || ''), note = String(e.note || '');
         if (t === 'キャンセル' || /区分[:：]キャンセル/.test(note)) return;
+        if (FL.some(f => dayOf(f.day) === d && noSupport(f))) return;
         add(d, 'カレンダーでは休みですが、日誌も実績記録もありません。欠席時対応が必要か確かめてください', 'check', 'addon');
       }
     });
     ((extra && extra.parents) || []).filter(p => p.child === child).forEach(p => {
       const comment = String(p.comment || '').trim();
+      if (mealOnlyComment(comment)) return;
       const reason = '保護者から実績に相違があるとの返事があります' + (comment ? '：' + comment : '');
       const found = [];
       const re = /(\d{1,2})\s*[\/月]\s*(\d{1,2})/g;
@@ -201,6 +207,17 @@
       add('', (base && base.how) || 'この月の日誌・実績がありません', 'block');
     issues.sort((x, y) => (x.day || '').localeCompare(y.day || ''));
     return issues;
+  }
+  // 保護者の指摘が、お昼代・おやつ代だけの場合（実費であり、総費用額には入らない）
+  function mealOnlyComment(comment) {
+    const t = String(comment || '').normalize('NFKC').trim();
+    if (!t) return false;
+    const m = t.match(/^([\d\s/月日、,とおよび・]+)?(?:の)?(?:お昼代|昼代|昼食代|おやつ代|給食代)(?:が|は)?(?:入っていません|入ってないです|抜けています|漏れています|計上されていません)[。.!！]?$/);
+    return !!m;
+  }
+  function mealNotices(child, extra) {
+    return ((extra && extra.parents) || []).filter(p => p.child === child && mealOnlyComment(p.comment))
+      .map(p => '参考：保護者から「' + String(p.comment).trim() + '」との連絡があります。実費の内容のため、総費用額には影響しません。');
   }
   function issueKey(i) { return [i.level, i.day, i.reason].join('|'); }
 
@@ -339,7 +356,7 @@
       const J = g.JGU, [y, m] = ym.split('-').map(Number), last = new Date(y, m, 0).getDate(), a = ym + '-01', b = `${ym}-${last}`;
       const [nikki, flags, jis, kids] = await Promise.all([
         db(`leo_nikki?day=gte.${a}&day=lte.${b}&kind=in.(利用,欠席)&order=day,row_no&select=day,child,kind,service,start_time,end_time,pick_driver,drop_driver`),
-        db(`leo_day_flags?day=gte.${a}&day=lte.${b}&select=day,child,holiday,absent_support,kosodate`),
+        db(`leo_day_flags?day=gte.${a}&day=lte.${b}&select=day,child,holiday,absent_support,absent_note,kosodate`),
         db(`leo_jisseki?day=gte.${a}&day=lte.${b}&select=day,child,status,start_time,end_time`),
         db('leo_children')]);
       const jt = {}; (jis || []).forEach(j => { jt[j.day + j.child] = j; });   // 時間は実績記録を優先（請求元）
@@ -398,7 +415,7 @@
         }
         const only = arr => (arr || []).filter(x => x.child === child);
         const signature = JSON.stringify({ cost: base.cost, issues, nikki: only(raw.nikki), jis: only(raw.jis), flags: only(raw.flags) });
-        children[child] = { ym, child, base, issues, confirmed: extra.confirmed, ended: ym < todayJ().slice(0, 7), signature };
+        children[child] = { ym, child, base, issues, notices: mealNotices(child, extra), confirmed: extra.confirmed, ended: ym < todayJ().slice(0, 7), signature };
         return children[child];
       } };
     })();
@@ -525,6 +542,7 @@
           else h += '<div class="jgs-msg jgs-err"><b>記録に欠けや食い違いがあるため、まだ送れません。</b></div>';
           h += '<p>送り先：' + escS(d0.office_name || '') + '<br>' + escS(d0.to_email || '宛先未登録') + '</p>';
           h += issuesHtml(v, false);
+          h += (v.notices || []).map(n => '<p class="note">' + escS(n) + '</p>').join('');
           h += v.issues.map((i, idx) => i.type === 'holiday' ? '<p><button type="button" class="jgs-sub" onclick="leoJoganSend._setHoliday(' + idx + ')">' + dayText(i.day) + ' を学校休業日にして計算し直す</button></p>' : '').join('');
           if (unconfirmed && v.ended && !blocked)
             h += '<div class="jgs-doc"><p>月全体の確定を待たずに、この児童だけ送る場合は、この児童の当月の日誌・実績・加算がすべて確定していることを確かめてください。</p><button type="button" class="jgs-sub" onclick="leoJoganSend._manualFinal()">この児童の実績は確定済み（PDFを作る）</button></div>';
@@ -573,7 +591,7 @@
   function render(msg, err) {
     if (!CUR) return;
     const st = CUR.st, c = CUR.cost;
-    const extra = st.pattern === 'B' && c ? `<p class="note">レオの総費用額 <b>${Number(c.cost).toLocaleString()}円</b>（当月の日誌・実績から：${escS(c.how)}）。利用者負担額の欄は空欄です（管理事業所が決めます）。</p>${CUR.review && CUR.review.issues.length ? '<p><b>次の項目を確かめてください。すべて確認すると送信できます。</b></p>' + issuesHtml(CUR.review, true) : ''}`
+    const extra = st.pattern === 'B' && c ? `<p class="note">レオの総費用額 <b>${Number(c.cost).toLocaleString()}円</b>（当月の日誌・実績から：${escS(c.how)}）。利用者負担額の欄は空欄です（管理事業所が決めます）。</p>${CUR.review ? (CUR.review.notices || []).map(n => '<p class="note">' + escS(n) + '</p>').join('') : ''}${CUR.review && CUR.review.issues.length ? '<p><b>次の項目を確かめてください。すべて確認すると送信できます。</b></p>' + issuesHtml(CUR.review, true) : ''}`
       : st.pattern === 'A' && st.result ? `<p class="note">管理結果【${st.result.result_kind}】（確定した第${st.result.version}版）。同じPDFを、下の事業所それぞれへ別々のメールで送ります。</p>` : '';
     shell(`<h3>${escS(CUR.child)}　${escS(CUR.ym.replace('-', '年'))}月分の送信</h3>
       <p>状態：<span class="jgs-tag jgs-${st.state}">${escS(st.label)}</span></p>
