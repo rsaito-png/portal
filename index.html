@@ -306,6 +306,8 @@ html body.ui-app .jd table.jd-kk td{background:#fff}
 html body.ui-app .jd table.jd-kk td.jd-kk-name{background:#dfe6ee;font-weight:700}
 html body.ui-app .jd table.jd-kk th:nth-child(1),html body.ui-app .jd table.jd-kk td:nth-child(1){width:34%}
 html body.ui-app .jd table.jd-kk th:nth-child(2),html body.ui-app .jd table.jd-kk td:nth-child(2),html body.ui-app .jd table.jd-kk th:nth-child(3),html body.ui-app .jd table.jd-kk td:nth-child(3){width:33%}
+html body.ui-app .jd table.jd-kk .jd-kk-when{display:block;white-space:normal}
+html body.ui-app .jd table.jd-kk .jd-kk-note{display:block;margin-top:4px;text-align:left;font-size:12px;line-height:1.4;white-space:normal}
 html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;margin:6px 0}
 @media print{
   html body.ui-app .jd table.jd-days a.jd-daylink{text-decoration:none}
@@ -319,6 +321,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
   html body.ui-app .jd table.jd-kk{font-size:13px;margin-top:14px}
   html body.ui-app .jd table.jd-kk th,html body.ui-app .jd table.jd-kk td{padding:7px 3px;font-size:13px}
   html body.ui-app .jd table.jd-kk th{font-size:12px;line-height:1.25}
+  html body.ui-app .jd table.jd-kk .jd-kk-note{font-size:11px}
 }
 @media print{
   body.jd-on header,body.jd-on #hi,body.jd-on #help,body.jd-on #home>p,body.jd-on .back,body.jd-on .jd-tools,body.jd-on .jd-staff,body.jd-on .jd-confirm{display:none !important}
@@ -355,9 +358,9 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_name.js?v=20261028"></script>
 <script src="leo_left.js?v=202610211700"></script>
 <script src="leo_driver.js?v=20261111staff"></script>
-<script src="leo_meal.js?v=20261229jdk1"></script>
+<script src="leo_meal.js?v=20261229jdk2"></script>
 <script src="assess_lib.js?v=20261030assess"></script>
-<script src="leo.js?v=20261229jdk1"></script>
+<script src="leo.js?v=20261229jdk2"></script>
 <script src="kin.js?v=20261220kinend1"></script>
 <script src="kin_ledger.js?v=20261220kinend1"></script>
 <script src="kin_visit.js?v=20261220kinend1"></script>
@@ -460,7 +463,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261229yuka1';
+  var BUILD = '20261229jdk2';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
