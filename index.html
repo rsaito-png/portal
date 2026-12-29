@@ -299,6 +299,13 @@ html body.ui-app .jd table.jd-days td.jd-note{text-align:left}
 html body.ui-app .jd table.jd-days tr.jd-abs td{background:#fde2e2;color:#1c2833}
 html body.ui-app .jd table.jd-days tr.jd-abs td.jd-hot{color:#c0392b;font-weight:700}
 html body.ui-app .jd table.jd-days a.jd-daylink{color:inherit;text-decoration:underline}
+html body.ui-app .jd table.jd-kk{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;margin:18px 0 0;font-size:15px;line-height:1.35}
+html body.ui-app .jd table.jd-kk th,html body.ui-app .jd table.jd-kk td{border:1px solid #8ea0b3;padding:8px 4px;text-align:center;vertical-align:middle;font-weight:400;color:#1c2833;overflow-wrap:anywhere;word-break:break-word}
+html body.ui-app .jd table.jd-kk th{background:#3d5a7a;color:#fff;font-weight:700;white-space:normal}
+html body.ui-app .jd table.jd-kk td{background:#fff}
+html body.ui-app .jd table.jd-kk td.jd-kk-name{background:#dfe6ee;font-weight:700}
+html body.ui-app .jd table.jd-kk th:nth-child(1),html body.ui-app .jd table.jd-kk td:nth-child(1){width:34%}
+html body.ui-app .jd table.jd-kk th:nth-child(2),html body.ui-app .jd table.jd-kk td:nth-child(2),html body.ui-app .jd table.jd-kk th:nth-child(3),html body.ui-app .jd table.jd-kk td:nth-child(3){width:33%}
 html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;margin:6px 0}
 @media print{
   html body.ui-app .jd table.jd-days a.jd-daylink{text-decoration:none}
@@ -309,11 +316,16 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
   html body.ui-app .jd-bar{font-size:16px}
   html body.ui-app .jd table.jd-days,html body.ui-app .jd table.jd-days td{font-size:12px}
   html body.ui-app .jd table.jd-days th{font-size:10px}
+  html body.ui-app .jd table.jd-kk{font-size:13px;margin-top:14px}
+  html body.ui-app .jd table.jd-kk th,html body.ui-app .jd table.jd-kk td{padding:7px 3px;font-size:13px}
+  html body.ui-app .jd table.jd-kk th{font-size:12px;line-height:1.25}
 }
 @media print{
   body.jd-on header,body.jd-on #hi,body.jd-on #help,body.jd-on #home>p,body.jd-on .back,body.jd-on .jd-tools,body.jd-on .jd-staff,body.jd-on .jd-confirm{display:none !important}
-  html body.ui-app .jd-bar,html body.ui-app .jd-lab,html body.ui-app .jd-child,html body.ui-app .jd table.jd-days th,html body.ui-app .jd table.jd-days tr.jd-abs td,html body.ui-app .jd table.jd-days tbody tr:nth-child(even):not(.jd-abs) td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html body.ui-app .jd-bar,html body.ui-app .jd-lab,html body.ui-app .jd-child,html body.ui-app .jd table.jd-days th,html body.ui-app .jd table.jd-days tr.jd-abs td,html body.ui-app .jd table.jd-days tbody tr:nth-child(even):not(.jd-abs) td,html body.ui-app .jd table.jd-kk th,html body.ui-app .jd table.jd-kk td.jd-kk-name{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   html body.ui-app .jd-scroll{overflow:visible}
+  html body.ui-app .jd table.jd-kk{margin-top:14px}
+  html body.ui-app .jd table.jd-kk tr{break-inside:avoid;page-break-inside:avoid}
   html body.ui-app .jd-pairs,html body.ui-app .jd-money{grid-template-columns:minmax(4.2em,auto) minmax(0,1fr) minmax(4.2em,auto) minmax(0,1fr) minmax(4.2em,auto) minmax(0,1fr)}
   html body.ui-app .jd-money{grid-template-columns:repeat(4,minmax(3.6em,auto) minmax(0,1fr))}
 }
@@ -343,9 +355,9 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_name.js?v=20261028"></script>
 <script src="leo_left.js?v=202610211700"></script>
 <script src="leo_driver.js?v=20261111staff"></script>
-<script src="leo_meal.js?v=20261216jd1"></script>
+<script src="leo_meal.js?v=20261229jdk1"></script>
 <script src="assess_lib.js?v=20261030assess"></script>
-<script src="leo.js?v=20261218honan2"></script>
+<script src="leo.js?v=20261229jdk1"></script>
 <script src="kin.js?v=20261220kinend1"></script>
 <script src="kin_ledger.js?v=20261220kinend1"></script>
 <script src="kin_visit.js?v=20261220kinend1"></script>
@@ -448,7 +460,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261229yuka1';
+  var BUILD = '20261229jdk1';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {

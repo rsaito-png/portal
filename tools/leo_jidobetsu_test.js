@@ -134,6 +134,8 @@ assert.ok(!absRow.includes(':'), '欠席の行に時刻を出さない');
 assert.ok(!absRow.includes('○') && !absRow.includes('送迎'), '欠席の行に送迎を出さない');
 assert.ok(!html.includes('kakunin'));
 assert.ok(!html.includes('leo_confirm'));
+assert.ok(!html.includes('jd-kk'), 'お子さまを選んだ画面には確認一覧を出さない');
+assert.ok(!html.includes('内容に相違ありません'));
 const htmlFix = M.leoJidoHtml({ month, child: '児童C', names: ['児童C'], service: '児童発達支援', sheet, dayLink: day => '#leo/nikki?day=' + day });
 assert.ok(htmlFix.includes('class="jd-daylink"') && htmlFix.includes('#leo/nikki?day=' + month + '-'));
 assert.ok(!html.includes('jd-daylink'), '日付リンクは指定したときだけ');
@@ -228,13 +230,54 @@ assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホー�
 assert.ok(office.who[0][1].indexOf('受給者証の入力（保護者から）') < office.who[0][1].indexOf('サービス提供実績記録'), '受給者証は1行目、サービス提供実績記録は2行目');
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
-assert.ok(read('index.html').includes('leo.js?v=20261202kakunin1'));
-assert.ok(read('index.html').includes('leo_meal.js?v=20261201unburden1'));
-assert.ok(read('index.html').includes('pc-scale.js?v=20261128eye'));
-assert.ok(read('index.html').includes('config.js?v=20261202yukawho1'));
+assert.ok(read('index.html').includes('leo.js?v=20261229jdk1'));
+assert.ok(read('index.html').includes('leo_meal.js?v=20261229jdk1'));
+assert.ok(read('index.html').includes("var BUILD = '20261229jdk1'"));
+assert.ok(read('index.html').includes('pc-scale.js?v=20261212notice1'));
+assert.ok(read('index.html').includes('config.js?v=20261229soumu1'));
 assert.ok(leo.includes('>サービス提供実績記録</a>'), '実績記録の画面の上に入口');
 
-console.log('leo_jidobetsu_test: ok');
+assert.strictEqual(M.leoJidoConfirmMd('2026-12-28T16:30:00Z'), '12/29', '日付は日本時間');
+assert.strictEqual(M.leoJidoConfirmMd('2026-12-09T00:10:00+09:00'), '12/9', 'ゼロ埋めしない');
+assert.strictEqual(M.leoJidoConfirmSide('内容に相違ありません'), 'ok');
+assert.strictEqual(M.leoJidoConfirmSide('相違があります'), 'diff', '保存値は相違があります');
+assert.strictEqual(M.leoJidoConfirmSide('内容に相違あります'), 'diff');
+const latest = M.leoJidoConfirmLatest([
+  { id: 1, token: 't1', confirm: '相違があります', submitted_at: '2026-12-10T01:00:00Z' },
+  { id: 2, token: 't1', confirm: '内容に相違ありません', submitted_at: '2026-12-28T16:30:00Z' },
+]);
+assert.strictEqual(latest.t1.confirm, '内容に相違ありません', '同じ子は最新の返事');
+const namesJa = ['児童C', '児童A'].sort((a, b) => a.localeCompare(b, 'ja'));
+const rows = M.leoJidoConfirmRows(namesJa, [
+  { token: 'tA', child: '児童 A' },
+  { token: 'tC', child: '児童C' },
+], [
+  { id: 1, token: 'tA', confirm: '内容に相違ありません', submitted_at: '2026-12-28T16:30:00Z' },
+  { id: 2, token: 'tC', confirm: '相違があります', submitted_at: '2026-12-20T03:00:00Z' },
+]);
+assert.deepStrictEqual(rows.map(r => r.name), namesJa);
+assert.deepStrictEqual(rows.find(r => r.name === '児童A'), { name: '児童A', ok: '12/29', diff: '' });
+assert.deepStrictEqual(rows.find(r => r.name === '児童C'), { name: '児童C', ok: '', diff: '12/20' });
+const blankRows = M.leoJidoConfirmRows(['児童B'], [{ token: 'tB', child: '児童B' }], []);
+assert.deepStrictEqual(blankRows, [{ name: '児童B', ok: '', diff: '' }], '未回答は空欄');
+const htmlBlank = M.leoJidoHtml({
+  month, child: '', names: namesJa, confirmRows: rows,
+});
+assert.ok(htmlBlank.includes('選んでください'));
+assert.ok(htmlBlank.includes('class="jd-kk"'));
+assert.ok(htmlBlank.includes('<th>利用者</th><th>内容に相違ありません</th><th>内容に相違あります</th>'));
+assert.ok(htmlBlank.indexOf('利用者負担') < htmlBlank.indexOf('class="jd-kk"'), '確認一覧は利用者負担の下');
+assert.ok(htmlBlank.includes('jd-kk-name">児童A') && htmlBlank.includes('>12/29<'));
+assert.ok(htmlBlank.includes('>12/20<'));
+assert.ok(!htmlBlank.includes('○'), '未回答に○を使わない');
+assert.ok(!M.leoJidoHtml({ month, child: '児童C', names: namesJa, sheet, confirmRows: rows }).includes('jd-kk'), '選択後は渡しても出さない');
+assert.ok(view.includes('leo_confirm_links?month=eq.${JD_MONTH}&select=token,child,month'), 'その月の確認リンクを読む');
+assert.ok(view.includes('leo_confirmations?select=id,token,confirm,submitted_at'), '返事と日付を読む');
+assert.ok(view.includes('leoJidoConfirmRows'));
+assert.ok(!view.slice(view.indexOf('if (!JD_CHILD)'), view.indexOf('const html = leoJidoHtml')).includes('leo_confirm_make_links'), '一覧表示ではリンクを作らない');
+assert.ok(read('index.html').includes('table.jd-kk th{background:#3d5a7a;color:#fff'));
+assert.ok(read('index.html').includes('td.jd-kk-name{background:#dfe6ee'));
+assert.ok(read('index.html').includes('table.jd-kk{margin-top:14px'));
 
 {
   const start = view.indexOf('function leoJippiAmt');
@@ -261,3 +304,5 @@ console.log('leo_jidobetsu_test: ok');
   const none = jippiHtml({ found: true, lunch: 0, snack: 0, burden: 4600, total: 4600, pay_link: 'https://square.link/u/demo' });
   assert.strictEqual(none, '');
 }
+
+console.log('leo_jidobetsu_test: ok');
