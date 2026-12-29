@@ -38,6 +38,16 @@ button{background:var(--main);color:#fff;border:0}
 /* ヒヤリハットの未読バッジ（既存処理が先頭に差し込む）は、題名と › の間に置く */
 .leo-menu-btn .badge{flex:none;order:2;margin:0 0 0 auto;padding:1px 6px!important;border-radius:999px;font-size:11px!important;line-height:1.3;white-space:nowrap;display:inline-block}
 @media (min-width:960px){.leo-folder>summary{padding:17px 18px;font-size:18px}.leo-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px}.leo-menu-btn{min-height:56px;padding:12px 14px;gap:10px}.leo-menu-t{font-size:15px}.leo-menu-n{font-size:12px;padding:2px 8px}.leo-menu-go{font-size:20px}.leo-menu-btn .badge{padding:2px 10px!important;font-size:12px!important}}
+/* 金斗雲・茶夢ホーム専用：4フォルダ（日次だけ最初から開く。アイコン残し＋ポルトガル語併記＋スマホ1列で見やすく。2026-12-29） */
+.kin-menu .leo-folder>summary{border-left:6px solid var(--fc,#c9a227);font-size:17px}
+.kin-menu .leo-folder-name .pt{display:block;font-size:.76em;font-weight:500;color:#6f655a;font-style:normal;margin-top:2px}
+.kin-menu .leo-menu-grid{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+.kin-menu .leo-menu-btn{gap:10px;min-height:56px;padding:10px 12px;border-radius:11px;border-color:#e3dbd0}
+.kin-menu .leo-menu-ico{flex:none;font-size:24px;line-height:1}
+.kin-menu .leo-menu-t{font-size:15.5px}
+.kin-menu .leo-menu-t .pt,.kin-menu .leo-menu-t small{display:block;font-size:.78em;font-weight:500;color:#6f655a;font-style:normal;margin-top:2px;line-height:1.25}
+@media (min-width:560px){.kin-menu .leo-menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}}
+@media (min-width:960px){.kin-menu .leo-folder>summary{font-size:20px}.kin-menu .leo-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px}.kin-menu .leo-menu-btn{min-height:72px;padding:14px 16px;gap:12px}.kin-menu .leo-menu-ico{font-size:28px}.kin-menu .leo-menu-t{font-size:17px}}
 /* 対象職員のレオホーム：520〜640pxでタイルを横6個。字は2行まで折返し */
 .grid.leo3.leo6{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .grid.leo3.leo6 .tile.big{padding:10px 3px;font-size:12px;line-height:1.25}
@@ -353,14 +363,14 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <div id="home" hidden><p id="hi"></p><div id="view"></div>
 <p id="help"></p></div>
 </main>
-<script src="config.js?v=20261229soumu1"></script>
+<script src="config.js?v=20261229ido1"></script>
 <script src="gl.js?v=202610201000"></script>
 <script src="leo_name.js?v=20261028"></script>
 <script src="leo_left.js?v=202610211700"></script>
 <script src="leo_driver.js?v=20261111staff"></script>
-<script src="leo_meal.js?v=20261229jdk2"></script>
+<script src="leo_meal.js?v=20261229jdk3"></script>
 <script src="assess_lib.js?v=20261030assess"></script>
-<script src="leo.js?v=20261229jdk2"></script>
+<script src="leo.js?v=20261229jdk3"></script>
 <script src="kin.js?v=20261220kinend1"></script>
 <script src="kin_ledger.js?v=20261220kinend1"></script>
 <script src="kin_visit.js?v=20261220kinend1"></script>
@@ -368,6 +378,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="kin_check.js?v=20261220kinend1"></script>
 <script src="signpad.js?v=202610170620"></script>
 <script src="nicchu.js?v=20261107b"></script>
+<script src="ido.js?v=20261229ido1"></script>
 <script src="sui_render.js?v=202610301600"></script>
 <script src="sui.js?v=202610301600"></script>
 <script src="sui_contract.js?v=202610301300"></script>
@@ -417,7 +428,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="staff.js?v=20261106staff"></script>
 <script src="me.js?v=20261120mn"></script>
 <script src="taxcal.js?v=20261127fuyou"></script>
-<script src="banto.js?v=20261229rules"></script>
+<script src="banto.js?v=20261229kinfolder1"></script>
 <script src="kisoku.js?v=20261229rules"></script>
 <script src="sns.js?v=202610271650"></script>
 <script src="study_materials.js?v=20261229study3"></script>
@@ -463,7 +474,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261229jdk2';
+  var BUILD = '20261229jdk3';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -708,8 +719,44 @@ async function leoHomeStatus() {
     document.querySelectorAll('[data-hs-kids]').forEach(el => { el.innerHTML = kidsHtml; });
   } catch (e) { }
 }
+// 金斗雲・茶夢ホームの4フォルダ（業務のタイミング別：日次だけ最初から開く。2026-12-29）。アイコン・ポルトガル語併記・権限は既存タイル（visTiles）のまま。
+const KIN_MENU = [
+  ['日次（毎日）', true, ['記録記入', '今月の記録', 'ヒヤリハット']],
+  ['月次・予定', false, ['土日スケジュール', '支給量と土曜の予定', '記録・署名チェック', 'サービス提供実績記録表', '国保連請求（請求CSV）']],
+  ['計画（同意）', false, ['居宅介護計画の同意']],
+  ['新規・変更時', false, ['台帳', '利用契約書・重要事項説明書']],
+];
+const CHAMU_MENU = [
+  ['日次（毎日）', true, ['業務日誌', '日誌一覧', 'ヒヤリハット']],
+  ['月次・配置', false, ['サービス提供実績記録票', '国保連CSV', '献立報告', '職員配置表', '勤務実績及び利用者の実績表']],
+  ['計画', false, ['個別支援計画']],
+  ['新規・変更時', false, ['利用者']],
+];
+const NICCHU_MENU = [
+  ['移動支援（四日市市）', true, ['支援記録（移動支援）', '請求書類・実績記録票', '利用契約書類']],
+  ['日中一時支援', true, ['支援記録（日中一時）', '実績記録票（印刷）']],
+  ['共通（スケジュール）', false, ['利用者別 土日スケジュール（支給量）']],
+];
+function ptFolderHomeBody(o, menu, opts) {
+  const vis = visTiles(o), banto = !(opts && opts.banto === false), sub = !!(opts && opts.sub);
+  const folders = menu.map(([title, open, names]) => {
+    const shown = names.flatMap(n => vis.filter(t => t[1] === n));
+    if (!shown.length) return '';
+    const btns = shown.map(t => {
+      const ext = /^https?:/.test(t[2]) ? ' target="_blank" rel="noopener"' : '';
+      const label = o.pt ? ptL(o, t[1]) : `${esc(t[1])}${sub && t[3] ? `<small>${esc(t[3])}</small>` : ''}`;
+      return `<a class="leo-menu-btn" href="${t[2]}"${ext}><span class="leo-menu-ico" aria-hidden="true">${t[0]}</span><span class="leo-menu-t">${label}</span><span class="leo-menu-go" aria-hidden="true">›</span></a>`;
+    }).join('');
+    return `<details class="leo-folder"${open ? ' open' : ''}><summary><span class="leo-folder-ico" aria-hidden="true">${open ? '📂' : '📁'}</span><span class="leo-folder-name">${ptL(o, title)}</span><span class="leo-folder-cnt">${shown.length}</span><span class="leo-folder-chev" aria-hidden="true">›</span></summary><div class="leo-menu-grid">${btns}</div></details>`;
+  }).join('');
+  const quick = (banto && typeof bnQuickHtml === 'function' && !hideBantoQuick()) ? bnQuickHtml({ pt: !!o.pt }) : '';
+  return `<div class="leo-menu kin-menu" style="--fc:${o.color}">${folders}</div>${quick}`;
+}
 function officeBody(o) {
   if (o.home && o.groups) { setTimeout(leoHomeStatus, 0); if (typeof myTodoBox === 'function') setTimeout(myTodoBox, 0); if (typeof leoHomeCal === 'function') setTimeout(leoHomeCal, 0); if (typeof homeTodo === 'function') setTimeout(homeTodo, 0); return leoHomeBody(o); }
+  if (o.id === 'kintoun') return ptFolderHomeBody(o, KIN_MENU);
+  if (o.id === 'chamu') return ptFolderHomeBody(o, CHAMU_MENU);
+  if (o.id === 'nicchu') return ptFolderHomeBody(o, NICCHU_MENU, { banto: false, sub: true });
   if (!o.groups) return `<div class="grid">${visTiles(o).map(t => tileHtml(o.pt ? [t[0], ptL(o, t[1]), ...t.slice(2)] : t, o.color)).join('')}</div>`;
   const vis = visTiles(o);
   const nx = ((o.next || {})[myDuty()] || []).flatMap(n => vis.filter(t => t[1] === n)).slice(0, 3);
@@ -764,6 +811,10 @@ async function render() {
   if (id === 'nicchu' && sub === 'log' && typeof renderNicchu === 'function') return renderNicchu();
   if (id === 'nicchu' && sub === 'jisseki' && typeof renderNicchuJisseki === 'function') return renderNicchuJisseki();
   if (id === 'nicchu' && sub === 'sign' && typeof renderNicchuSign === 'function') return renderNicchuSign();
+  if (id === 'nicchu' && sub === 'ido_log' && typeof renderIdoLog === 'function') return renderIdoLog();
+  if (id === 'nicchu' && sub === 'ido_contract' && typeof renderIdoContract === 'function') return renderIdoContract();
+  if (id === 'nicchu' && sub === 'ido_seikyu' && typeof renderIdoSeikyu === 'function') return renderIdoSeikyu();
+  if (id === 'nicchu' && sub === 'schedule' && typeof renderNicchuSchedule === 'function') return renderNicchuSchedule();
   if (id === 'kintoun' && sub === 'consent') { KIN.name = null; return renderKin(); }
   if (id === 'me' && sub === 'list' && sub2 && typeof renderMeDetail === 'function') return renderMeDetail(sub2);
   if (id === 'me' && sub === 'list' && typeof renderMeList === 'function') return renderMeList();
@@ -810,7 +861,8 @@ async function render() {
     return;
   }
   // 評定所タイルは HYOJOSHO_HOLD（leaderboard.js）が true のあいだ出さない。戻すときはそのフラグを false に。
-  const topConsult = [['📌', '私への依頼', '#report', '届いた依頼を見て、「済」にする'], ['🧑‍💼', '番頭さん', '#banto', '規則・操作・福祉・メンタルヘルスの質問'], ['📜', '就業規則', '#kisoku', '星心会の就業規則を読む（職員のみ）'], ['🍵', '人事労務の相談所', '#soudan', '休み・給料・働き方の相談'], ['📨', '受付', '#uketsuke', '不具合や修正の依頼、報告を送る']];
+  // 「私への依頼」「番頭さん」は上の折りたたみ欄にあるため、相談・報告からは外す（2026-12-29。画面と直リンクは残す）
+  const topConsult = [['📜', '就業規則', '#kisoku', '星心会の就業規則を読む（職員のみ）'], ['🍵', '人事労務の相談所', '#soudan', '休み・給料・働き方の相談'], ['📨', '受付', '#uketsuke', '不具合や修正の依頼、報告を送る']];
   const topLearn = [['🎓', '法定研修', '#ht', '研修・委員会・訓練の記録と受講証明'], ['📸', 'SNS投稿素材', '#sns', 'Instagram・Googleマップ用の写真とひとこと'], ['📚', '自主研修資料', '#study', '福祉・メンタルヘルスのミニ資料']];
   const officesHome = (typeof visibleOffices === 'function' ? visibleOffices() : C.offices);
   const canSeePaused = ROLE === '事務' || DUTY === '管理者' || (typeof IS_CHAIR !== 'undefined' && IS_CHAIR);

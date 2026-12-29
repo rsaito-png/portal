@@ -107,17 +107,24 @@ async function bnReply(id) {
   try { await sb('banto_msg?id=eq.' + id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ chair_reply: t, chair_replied_at: new Date().toISOString(), status: 'chair_replied', chair_seen: true }) }); bnChair(); } catch (e) { alert('送れませんでした: ' + e.message); }
 }
 // 番頭さんの短い質問欄（総合トップの折りたたみの中とレオホームの一番下）
-function bnQuickHtml() {
+function bnQuickHtml(opts) {
   const demo = typeof DEMO !== 'undefined' && DEMO;
+  const pt = !!(opts && opts.pt);
+  const title = pt ? `${BN_TITLE}<em class="pt" style="display:block;font-size:.78em;font-weight:500;color:#6f655a;font-style:normal;margin-top:2px">Chat com o Banto (dúvidas)</em>` : BN_TITLE;
+  const desc = pt ? `${BN_DESC}<br><span style="font-size:.9em">Tire dúvidas sobre regras, sistema, benefícios e trabalho.</span>` : BN_DESC;
+  const priv = pt ? `${BN_PRIVATE}<br><span style="font-size:.9em">Conversa privada: ninguém (nem a chefia) pode ler.</span>` : BN_PRIVATE;
+  const ph = pt ? '規則・マニュアル・操作・福祉などの質問をどうぞ / Digite sua dúvida' : '規則・マニュアル・ポータル操作・福祉制度・メンタルヘルスの質問をどうぞ';
+  const sendTxt = pt ? '送る / Enviar' : '送る';
+  const listTxt = pt ? 'やり取りの一覧はこちら / Ver histórico' : 'やり取りの一覧はこちら';
   return `<div class="card bn-quick" id="bn_quick">
-    <div class="bn-qh">🧑‍💼 ${BN_TITLE}</div>
-    <p class="note">${BN_DESC}</p>
-    <p class="note bn-private">${BN_PRIVATE}</p>
-    <textarea id="bn_qb" rows="2" maxlength="4000" placeholder="規則・マニュアル・ポータル操作・福祉制度・メンタルヘルスの質問をどうぞ"></textarea>
-    <button type="button" class="bn-qgo" id="bn_qgo">送る</button>
+    <div class="bn-qh">🧑‍💼 ${title}</div>
+    <p class="note">${desc}</p>
+    <p class="note bn-private">${priv}</p>
+    <textarea id="bn_qb" rows="2" maxlength="4000" placeholder="${ph}"></textarea>
+    <button type="button" class="bn-qgo" id="bn_qgo">${sendTxt}</button>
     <div id="bn_qout" class="bn-qout"${demo ? '' : ' hidden'}>${demo ? '見本モードでは送れません。本番ではここに返事が出ます。' : ''}</div>
     ${bnLinks()}
-    <p class="note"><a href="#banto">やり取りの一覧はこちら</a></p>
+    <p class="note"><a href="#banto">${listTxt}</a></p>
   </div>`;
 }
 function bnEnsureCss() {

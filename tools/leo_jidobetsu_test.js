@@ -230,11 +230,11 @@ assert.ok(office.who[0][1].includes('サービス提供実績記録'), 'ホー�
 assert.ok(office.who[0][1].indexOf('受給者証の入力（保護者から）') < office.who[0][1].indexOf('サービス提供実績記録'), '受給者証は1行目、サービス提供実績記録は2行目');
 assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事務担当の記録表はそのまま');
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
-assert.ok(read('index.html').includes('leo.js?v=20261229jdk2'));
-assert.ok(read('index.html').includes('leo_meal.js?v=20261229jdk2'));
-assert.ok(read('index.html').includes("var BUILD = '20261229jdk2'"));
+assert.ok(read('index.html').includes('leo.js?v=20261229jdk3'));
+assert.ok(read('index.html').includes('leo_meal.js?v=20261229jdk3'));
+assert.ok(read('index.html').includes("var BUILD = '20261229jdk3'"));
 assert.ok(read('index.html').includes('pc-scale.js?v=20261212notice1'));
-assert.ok(read('index.html').includes('config.js?v=20261229soumu1'));
+assert.ok(read('index.html').includes('config.js?v=20261229ido1'));
 assert.ok(leo.includes('>サービス提供実績記録</a>'), '実績記録の画面の上に入口');
 
 assert.strictEqual(M.leoJidoConfirmMd('2026-12-28T16:30:00Z'), '12/29', '日付は日本時間');
