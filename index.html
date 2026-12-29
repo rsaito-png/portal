@@ -443,6 +443,8 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="shogu.js?v=20261030proto"></script>
 <script src="payroll.js?v=20261229payroll1"></script>
 <script src="board.js?v=20261229board1"></script>
+<script src="kankouju.js?v=20261229kj1"></script>
+<style>#kagyo_slot a.kj-tile > span{background:#2c3a6b!important;color:#f6efe1!important;font-family:"Kaisei Opti",serif!important}</style>
 <style>
 /* 総合トップの6枠（打刻・お知らせ・ニュース・会長からひとこと・占い・番頭さん）を1行に畳む（2026-12-29 会長指示） */
 .top-folds{display:flex;flex-direction:column;gap:8px;margin:4px 0 14px}
@@ -474,7 +476,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261229list2';
+  var BUILD = '20261229kj1';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -838,6 +840,7 @@ async function render() {
   if (id === 'soumu') return renderSoumu();
   if (id === 'payroll' && typeof renderPayroll === 'function') return renderPayroll();
   if (id === 'board' && typeof renderBoard === 'function') return renderBoard();
+  if (id === 'kankouju' && typeof renderKankouju === 'function') return renderKankouju();
   if (id === 'shogu' && typeof renderShogu === 'function') return renderShogu(route.slice(1));
   if (id === 'taxcal' && typeof renderTaxCal === 'function') return renderTaxCal(sub || '');
   if (id === 'soudan' && typeof renderSoudan === 'function') return renderSoudan();
@@ -1008,15 +1011,19 @@ async function accAdmin() {
     const r = await fetch(C.supabaseUrl + '/rest/v1/rpc/acc_is_admin', { method: 'POST', headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + s.token, 'Content-Type': 'application/json' }, body: '{}' });
     return r.ok && (await r.json()) === true; } catch (e) { return false; }
 }
-// トップの「その他事業」：障害福祉以外の仕事をまとめる（2026-12-29 会長）。実施者養成研修（運営）#sct を総務から移した。入札の画面はまだポータルに無い
+// トップの「その他事業」：障害福祉以外の仕事をまとめる（2026-12-29 会長）。実施者養成研修（運営）#sct を総務から移した。官公需（#kankouju）は会長・事務だけに出す
 async function kagyoSection() {
   const slot = document.getElementById('kagyo_slot'); if (!slot) return;
   const chair = (typeof IS_CHAIR !== 'undefined' && IS_CHAIR) || (typeof chairCheck === 'function' && await chairCheck());
   if (!(ROLE === C.clerk.role || chair || (await sctIsAdmin()))) return;
   if (!document.getElementById('kagyo_slot') || slot.dataset.on) return;
   slot.dataset.on = '1';
-  slot.innerHTML = '<h3>その他事業</h3><div class="grid pl-links">' + tileHtml(['🩺', 'ストレスチェック実施者養成研修', '#sct', '運用マニュアル'], '#2e6b4f') + '</div>';
+  // 官公需タイルは会長と事務だけ（sct管理者には出さない）。権限の本体は kankouju_can()
+  const kj = (chair || ROLE === C.clerk.role) && typeof kankoujuCan === 'function' && (await kankoujuCan());
+  const kjTile = kj ? tileHtml(['札', '官公需', '#kankouju', '入札案件の進み具合'], '#2c3a6b').replace('<a class="tile"', '<a class="tile kj-tile"') : '';
+  slot.innerHTML = '<h3>その他事業</h3><div class="grid pl-links">' + tileHtml(['🩺', 'ストレスチェック実施者養成研修', '#sct', '運用マニュアル'], '#2e6b4f') + kjTile + '</div>';
   slot.hidden = false;
+  if (kj && typeof kankoujuTileNote === 'function') kankoujuTileNote().then(t => { const a = document.querySelector('#kagyo_slot a[href="#kankouju"] small'); if (a) a.textContent = t; });
 }
 // 総合トップの「総務」。全員が開ける（自分の書類の署名）。中の人事労務・補助金・経理は事務、会計（簡易）は法人管理者
 const soumuTile = () => `<div class="grid"><a id="soumu_tile" class="tile main" href="#soumu" style="border-top:4px solid #555"><span>🗂️</span>総務<small>書類の署名・給与口座の届出は全員。人事労務・経理は事務</small></a></div>`;
@@ -1170,7 +1177,7 @@ attachPwToggle('npw');
 $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
 $('npw').addEventListener('keydown', e => { if (e.key === 'Enter') setPassword(); });
 show();
-</script><script src="pc-scale.js?v=20261212notice1"></script>
+</script><script src="pc-scale.js?v=20261229kj1"></script>
 <script src="to-top.js?v=20261105top"></script>
 <script src="leo_back.js?v=20261208uplan"></script>
 </body></html>

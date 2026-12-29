@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.banto]
 verify_jwt = false
+
+[functions.kankouju-bid]
+verify_jwt = false
