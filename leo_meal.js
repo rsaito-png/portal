@@ -252,6 +252,50 @@
     if (p.length < 3) return '';
     return Number(p[1]) + '月' + Number(p[2]) + '日';
   }
+  // 保護者の返事の日付。日本時間の月/日（ゼロ埋めなし）。
+  function leoJidoConfirmMd(at) {
+    if (!at) return '';
+    const d = new Date(at);
+    if (isNaN(d.getTime())) return '';
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' }).formatToParts(d);
+    const get = t => (p.find(v => v.type === t) || {}).value || '';
+    const m = get('month'), day = get('day');
+    return m && day ? m + '/' + day : '';
+  }
+  // 保存値は「内容に相違ありません」「相違があります」。見出しの「内容に相違あります」も同じ列へ。
+  function leoJidoConfirmSide(confirm) {
+    const s = String(confirm || '');
+    if (s === '内容に相違ありません') return 'ok';
+    if (s === '相違があります' || s === '内容に相違あります') return 'diff';
+    return '';
+  }
+  function leoJidoConfirmLatest(confs) {
+    const last = {};
+    (confs || []).forEach(c => {
+      if (!c || !c.token) return;
+      const prev = last[c.token];
+      if (!prev) { last[c.token] = c; return; }
+      const a = String(c.submitted_at || ''), b = String(prev.submitted_at || '');
+      if (a > b || (a === b && Number(c.id || 0) > Number(prev.id || 0))) last[c.token] = c;
+    });
+    return last;
+  }
+  function leoJidoConfirmRows(names, links, confs) {
+    const last = leoJidoConfirmLatest(confs);
+    return (names || []).map(name => {
+      const key = leoMealNorm(name);
+      const link = (links || []).find(l => l && leoMealNorm(l.child) === key);
+      const c = link ? last[link.token] : null;
+      const md = c ? leoJidoConfirmMd(c.submitted_at) : '';
+      const side = c && md ? leoJidoConfirmSide(c.confirm) : '';
+      return { name, ok: side === 'ok' ? md : '', diff: side === 'diff' ? md : '' };
+    });
+  }
+  function leoJidoConfirmHtml(rows) {
+    const esc = leoJidoEsc;
+    const body = (rows || []).map(r => `<tr><td class="jd-kk-name">${esc(r && r.name)}</td><td>${esc(r && r.ok)}</td><td>${esc(r && r.diff)}</td></tr>`).join('');
+    return `<table class="jd-kk"><thead><tr><th>利用者</th><th>内容に相違ありません</th><th>内容に相違あります</th></tr></thead><tbody>${body}</tbody></table>`;
+  }
   function leoJidoHtml(vm) {
     const v = vm || {};
     const esc = leoJidoEsc;
@@ -296,12 +340,14 @@
       ${v.jippiMissing ? '<p class="jd-miss">実費の記録を一部読めません。お昼代・おやつ代は、読めた分だけです。</p>' : (v.missing ? '<p class="jd-miss">食事の記録を一部読めません。備考は、読めた分だけです。</p>' : '')}
       ${table}
     </div>
+    ${!child && v.confirmRows ? `${v.confirmMissing ? '<p class="jd-miss">確認の返事を読めませんでした。</p>' : ''}${leoJidoConfirmHtml(v.confirmRows)}` : ''}
 </div>`;
   }
   const api = {
     leoMealNorm, leoClip, leoMealFlag, leoMealPrefill, leoSnackYenValue, leoDayLogBody, leoMealBody,
     leoMealByChild, leoJissekiChildren, leoChildMonth,
     LEO_LUNCH_YEN, leoTripMark, leoJidoHm, leoJidoDow, leoJidoEra, leoJidoYen, leoJidoFeeYen, leoJidoJippiDayMap, leoJidoBetsu, leoJidoHtml,
+    leoJidoConfirmMd, leoJidoConfirmSide, leoJidoConfirmLatest, leoJidoConfirmRows, leoJidoConfirmHtml,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   Object.assign(g, api);

@@ -966,10 +966,30 @@ LEO_VIEWS.jidobetsu = async function () {
       return { pick: t.pick || '', drop: t.drop || '' };
     },
   }) : null;
+  let confirmRows = null, confirmMissing = false;
+  if (!JD_CHILD) {
+    let links = [], confs = [];
+    if (DEMO) {
+      links = names.map((n, i) => ({ token: 'demo' + i, child: n, month: JD_MONTH }));
+      const first = names[0];
+      confs = first ? [{ id: 1, token: 'demo0', confirm: '内容に相違ありません', submitted_at: JD_MONTH + '-15T12:00:00+09:00' }] : [];
+    } else {
+      try {
+        links = await sb(`leo_confirm_links?month=eq.${JD_MONTH}&select=token,child,month`) || [];
+        confs = links.length ? await sb(`leo_confirmations?select=id,token,confirm,submitted_at&token=in.(${links.map(l => l.token).join(',')})&order=id.desc`) || [] : [];
+      } catch (e) {
+        links = [];
+        confs = [];
+        confirmMissing = true;
+      }
+    }
+    confirmRows = leoJidoConfirmRows(names, links, confs);
+  }
   const html = leoJidoHtml({
     month: JD_MONTH, child: JD_CHILD, names, sheet, missing: pack.missing, jippiMissing,
     service: JD_CHILD ? leoJidoService(JD_CHILD, kinds, pack.nk) : '',
     dayLink: day => '#leo/nikki?day=' + encodeURIComponent(day),
+    confirmRows, confirmMissing,
   });
   const hint = '';
   if (!JD_CHILD) return html + hint;
