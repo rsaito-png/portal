@@ -116,27 +116,184 @@
     return out({ state: docs.some(d => d.state === 'failed') ? 'failed' : 'ready', docs, result: res });
   }
 
-  const api = { maskName, fileHead, rLabel, mailFor, fileName, ichiranHtml, kekkaHtml, childStatus, LABEL, TEST_TO, IC };
+  // ===== 他社が管理する児童へ送る前の確認（金額そのものは leoCostKyosei のまま）=====
+  // block＝記録を直すまで送れない／check＝日付と理由を見て、人が確かめるまで送れない
+  function reviewIssues(child, raw, base, extra, ym, tday) {
+    const dayOf = x => String(x || '').slice(0, 10);
+    const mine = x => x && x.child === child && dayOf(x.day).slice(0, 7) === ym;
+    const N = (raw.nikki || []).filter(mine), JS = (raw.jis || []).filter(mine), FL = (raw.flags || []).filter(mine);
+    const kid = (raw.kids || []).find(k => k.name === child) || {};
+    const issues = [];
+    const add = (day, reason, level, type) => {
+      const d = dayOf(day), l = level || 'block';
+      if (issues.some(i => i.day === d && i.reason === reason)) return;
+      issues.push({ day: d, reason, level: l, type: type || 'record' });
+    };
+    ((base && base.ask) || []).forEach(w => { const m = /^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(w); if (m) add(m[1], m[2], 'block'); else add('', String(w), 'block'); });
+    ((base && base.warn) || []).forEach(w => { const m = /^(\d{4}-\d{2}-\d{2})\s+(.*)$/.exec(w); if (m) add(m[1], m[2], 'check', 'addon'); else add('', String(w), 'check', 'addon'); });
+    const days = [...new Set([...N, ...JS, ...FL].map(x => dayOf(x.day)))].sort();
+    const holidays = new Set(((extra && extra.holidays) || []).map(dayOf));
+    days.forEach(d => {
+      const ns = N.filter(n => dayOf(n.day) === d), js = JS.filter(j => dayOf(j.day) === d);
+      const n = ns[0], j = js[js.length - 1], f = FL.find(x => dayOf(x.day) === d) || {};
+      if (ns.length > 1) add(d, '同じ日の日誌が複数あります。どの記録で計算するか確かめてください', 'block');
+      if (js.length > 1) add(d, '同じ日の実績記録が複数あります', 'block');
+      if (!n) {
+        if (j) add(d, '実績記録はありますが日誌がありません。この日は金額に入っていません', 'block');
+        else if (f.absent_support || f.kosodate) add(d, '加算の印はありますが日誌がありません。この加算は金額に入っていません', 'block', 'addon');
+        return;
+      }
+      if (!j) add(d, '日誌はありますが実績記録がありません', 'block');
+      else {
+        const expected = n.kind === '欠席' ? '欠席' : '出席';
+        if (j.status !== expected) add(d, '日誌（' + n.kind + '）と実績記録（' + (j.status || '未入力') + '）が違います', 'block');
+      }
+      if (d > tday) add(d, 'まだ来ていない日の記録があります', 'block');
+      if (n.service && kid.kind && n.service !== kid.kind) add(d, '日誌のサービス（' + n.service + '）と台帳（' + kid.kind + '）が違います', 'block');
+      if (n.kind === '利用') {
+        const start = j && j.start_time ? j.start_time : n.start_time;
+        if (!String(n.pick_driver || '').trim() || !String(n.drop_driver || '').trim())
+          add(d, '送迎の記録が空欄です。空欄の送迎は金額に入っていません', 'check', 'addon');
+        if (kid.kind === '放デイ' && !f.holiday) {
+          const m = /^(\d{1,2}):(\d{2})/.exec(String(start || '').normalize('NFKC').trim());
+          const dow = new Date(d + 'T00:00:00Z').getUTCDay();
+          const morning = m && +m[1] < 12;
+          if (morning || dow === 0 || dow === 6 || holidays.has(d)) {
+            const why = morning ? '午前（' + (+m[1]) + ':' + m[2] + '）に始まっていますが' : (dow === 0 || dow === 6 ? '土日ですが' : '祝日ですが');
+            add(d, '放デイで' + why + '、学校休業日の印がありません。学校休業日（507単位）か授業終了後（430単位）か確かめてください', 'check', 'holiday');
+          }
+        }
+        if (f.kosodate) add(d, '子育てサポートの印があります。この計算には入っていないため、金額を確かめてください', 'check', 'addon');
+        if (f.absent_support) add(d, '利用の日に欠席時対応の印があります。この欠席時対応は金額に入っていません', 'check', 'addon');
+      } else if (n.kind === '欠席') {
+        if (!f.absent_support) add(d, '欠席の日ですが、欠席時対応の印がありません。欠席時対応が必要か確かめてください', 'check', 'addon');
+        if (f.kosodate) add(d, '欠席の日に子育てサポートの印があります。この計算には入っていません', 'check', 'addon');
+      }
+    });
+    (raw.events || []).forEach(e => {
+      const d = dayOf(e.day);
+      if (d.slice(0, 7) !== ym || d > tday) return;
+      if (e.title === 'カレンダーで削除' || e.note === 'カレンダーで削除') return;
+      const names = e.kids && e.kids.length ? e.kids : (e.child ? [e.child] : []);
+      if (!names.includes(child) && e.child !== child) return;
+      if ((raw.events || []).some(x => dayOf(x.day) === d && x.kind === '休所' && x.title !== 'カレンダーで削除' && x.note !== 'カレンダーで削除')) return;
+      if (N.some(n => dayOf(n.day) === d) || JS.some(j => dayOf(j.day) === d)) return;
+      if (e.kind === '利用') add(d, 'カレンダーに利用の予定がありますが、日誌も実績記録もありません', 'check', 'record');
+      if (e.kind === '休み') {
+        const t = String(e.title || ''), note = String(e.note || '');
+        if (t === 'キャンセル' || /区分[:：]キャンセル/.test(note)) return;
+        add(d, 'カレンダーでは休みですが、日誌も実績記録もありません。欠席時対応が必要か確かめてください', 'check', 'addon');
+      }
+    });
+    ((extra && extra.parents) || []).filter(p => p.child === child).forEach(p => {
+      const comment = String(p.comment || '').trim();
+      const reason = '保護者から実績に相違があるとの返事があります' + (comment ? '：' + comment : '');
+      const found = [];
+      const re = /(\d{1,2})\s*[\/月]\s*(\d{1,2})/g;
+      let m;
+      while ((m = re.exec(comment.normalize('NFKC')))) {
+        if (+m[1] === +ym.slice(5, 7) && +m[2] >= 1 && +m[2] <= 31) found.push(ym + '-' + String(+m[2]).padStart(2, '0'));
+      }
+      if (found.length) [...new Set(found)].forEach(d => add(d, reason, 'check', 'parent'));
+      else add('', reason, 'check', 'parent');
+    });
+    if ((!base || base.cost == null) && !issues.some(i => i.level === 'block'))
+      add('', (base && base.how) || 'この月の日誌・実績がありません', 'block');
+    issues.sort((x, y) => (x.day || '').localeCompare(y.day || ''));
+    return issues;
+  }
+  function issueKey(i) { return [i.level, i.day, i.reason].join('|'); }
+
+  const api = { reviewIssues, maskName, fileHead, rLabel, mailFor, fileName, ichiranHtml, kekkaHtml, childStatus, LABEL, TEST_TO, IC };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   g.leoJoganSend = Object.assign(g.leoJoganSend || {}, api);
   if (typeof document === 'undefined') return;
 
   // ===== ここから画面 =====
-  const rpc = (fn, body) => sb('rpc/' + fn, { method: 'POST', body: JSON.stringify(body) });
+  const db = (path, opt, retried) => demoMode() ? Promise.resolve().then(() => demoDb(path, opt)) : sb(path, opt, retried);
+  const rpc = (fn, body) => db('rpc/' + fn, { method: 'POST', body: JSON.stringify(body) });
   const fmtAt = t => t ? new Date(t).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
   const isTripL = d => !!d && !/送迎なし|保護者|なし/.test(d);
   const todayJ = () => (typeof today === 'function' ? today() : new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Tokyo' }));
   let D = {}, CUR = null, POLL = null;
+  // 見本モード：架空のデータだけ。保存も送信もしない
+  const demoMode = () => typeof DEMO !== 'undefined' && !!DEMO;
+  let DEMO_DB = null;
+  function demoDb(path, opt) {
+    if (!DEMO_DB) {
+      const t = todayJ(), cur = t.slice(0, 7);
+      const [y, m] = cur.split('-').map(Number);
+      const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+      DEMO_DB = { cur, prev, kids: [
+        { name: '見本 一郎', kind: '児発', jukyusha_no: '0000000001', city_no: '000000', cap_monthly: 4600 },
+        { name: '見本 二郎', kind: '放デイ', jukyusha_no: '0000000002', city_no: '000000', cap_monthly: 4600 },
+        { name: '見本 三郎', kind: '放デイ', jukyusha_no: '0000000003', city_no: '000000', cap_monthly: 4600 },
+        { name: '見本 四郎', kind: '児発', jukyusha_no: '0000000004', city_no: '000000', cap_monthly: 4600 }
+      ], nikki: [], jis: [], flags: [], events: [], kanri: [] };
+      DEMO_DB.kids.forEach((k, i) => {
+        DEMO_DB.kanri.push({ child: k.name, pattern: 'B', active: true, sort_no: i, kanri_office_name: '見本事業所' + ['A', 'B', 'C', 'D'][i], kanri_office_no: '000000000' + i, partner_email: 'demo' + (i + 1) + '@example.com' });
+        [prev, cur].forEach(ym => {
+          const wd = [];
+          for (let n = 1; n <= 28; n++) {
+            const ds = ym + '-' + String(n).padStart(2, '0'), dow = new Date(ds + 'T00:00:00Z').getUTCDay();
+            if (dow !== 0 && dow !== 6) wd.push(String(n).padStart(2, '0'));
+          }
+          const rows = k.kind === '児発'
+            ? [[wd[0], '利用', '10:00', '14:00', '職員X', '職員Y'], [wd[1], '欠席', '', '', '', '']]
+            : [[wd[0], '利用', '15:00', '17:00', '保護者', '職員Y'], [wd[1], '利用', i === 1 ? '11:00' : '15:00', '17:00', '職員X', '職員Y']];
+          rows.forEach((r, ri) => {
+            const day = ym + '-' + r[0];
+            if (day > t) return;
+            DEMO_DB.nikki.push({ day, child: k.name, kind: r[1], service: k.kind, start_time: r[2], end_time: r[3], pick_driver: r[4], drop_driver: r[5], row_no: ri });
+            DEMO_DB.jis.push({ day, child: k.name, status: r[1] === '欠席' ? '欠席' : '出席', start_time: r[2], end_time: r[3] });
+            if (r[1] === '欠席') DEMO_DB.flags.push({ day, child: k.name, holiday: false, absent_support: true, kosodate: false });
+          });
+          const d4 = ym + '-' + wd[2];
+          if (d4 <= t && i === 2) {
+            DEMO_DB.nikki.push({ day: d4, child: k.name, kind: '利用', service: k.kind, start_time: '', end_time: '', pick_driver: '職員X', drop_driver: '職員Y', row_no: 3 });
+            DEMO_DB.jis.push({ day: d4, child: k.name, status: '出席', start_time: '', end_time: '' });
+          }
+          const d5 = ym + '-' + wd[3];
+          if (d5 <= t && i === 3) DEMO_DB.events.push({ day: d5, kind: '休み', child: k.name, kids: [], title: '休み', note: null });
+        });
+      });
+    }
+    const o = opt || {};
+    if (path === 'rpc/leo_jgs_review') {
+      const ym = JSON.parse(o.body || '{}').p_ym;
+      return { confirmed: ym < DEMO_DB.cur, holidays: [], parents: [] };
+    }
+    const [table, qs] = path.split('?');
+    const p = new URLSearchParams(qs || '');
+    if (table === 'leo_day_flags' && o.method === 'POST') {
+      const row = JSON.parse(o.body);
+      const f = DEMO_DB.flags.find(x => x.day === row.day && x.child === row.child);
+      if (f) Object.assign(f, row); else DEMO_DB.flags.push(row);
+      return null;
+    }
+    if (o.method && o.method !== 'GET') throw new Error('見本モードでは保存・送信しません');
+    const map = { leo_children: DEMO_DB.kids, leo_jg_kanri: DEMO_DB.kanri, leo_nikki: DEMO_DB.nikki, leo_jisseki: DEMO_DB.jis, leo_day_flags: DEMO_DB.flags, leo_events: DEMO_DB.events };
+    let rows = (map[table] || []).slice();
+    p.forEach((v, k) => {
+      if (k === 'day' || k === 'child') {
+        const i = v.indexOf('.'), op = v.slice(0, i), val = v.slice(i + 1);
+        rows = rows.filter(r => op === 'gte' ? r[k] >= val : op === 'lte' ? r[k] <= val : op === 'eq' ? r[k] === val : true);
+      }
+    });
+    return JSON.parse(JSON.stringify(rows));
+  }
+
+
 
   async function load(ym) {
     const [kanri, months, results, sends, offices, kids, infos] = await Promise.all([
-      sb('leo_jg_kanri?order=sort_no,child'),
-      sb(`leo_jg_kanri_month?ym=eq.${ym}`),
-      sb(`leo_jg_result?ym=eq.${ym}&is_test=eq.false&order=version`),
-      sb(`leo_jg_send?ym=eq.${ym}&order=id&select=id,ym,child,doc_kind,doc_version,office_id,office_name,office_no,to_email,subject,filename,is_test,status,source,error,queued_by_name,queued_at,sent_at,created_at`),
-      sb('leo_jg_office?is_test=eq.false&order=sort_no,id'),
-      sb('leo_children?select=name,jukyusha_no,city_no,cap_monthly,mushouka,kind'),
-      sb('leo_child_info?select=name,guardian_name').catch(() => [])]);
+      db('leo_jg_kanri?order=sort_no,child'),
+      db(`leo_jg_kanri_month?ym=eq.${ym}`),
+      db(`leo_jg_result?ym=eq.${ym}&is_test=eq.false&order=version`),
+      db(`leo_jg_send?ym=eq.${ym}&order=id&select=id,ym,child,doc_kind,doc_version,office_id,office_name,office_no,to_email,subject,filename,is_test,status,source,error,queued_by_name,queued_at,sent_at,created_at`),
+      db('leo_jg_office?is_test=eq.false&order=sort_no,id'),
+      db('leo_children?select=name,jukyusha_no,city_no,cap_monthly,mushouka,kind'),
+      db('leo_child_info?select=name,guardian_name').catch(() => [])]);
     D = { ym, kanri, months, results, sends, offices, kids, infos };
     return D;
   }
@@ -181,10 +338,10 @@
     const p = (async () => {
       const J = g.JGU, [y, m] = ym.split('-').map(Number), last = new Date(y, m, 0).getDate(), a = ym + '-01', b = `${ym}-${last}`;
       const [nikki, flags, jis, kids] = await Promise.all([
-        sb(`leo_nikki?day=gte.${a}&day=lte.${b}&kind=in.(利用,欠席)&order=day,row_no&select=day,child,kind,service,start_time,end_time,pick_driver,drop_driver`),
-        sb(`leo_day_flags?day=gte.${a}&day=lte.${b}&select=day,child,holiday,absent_support,kosodate`),
-        sb(`leo_jisseki?day=gte.${a}&day=lte.${b}&select=day,child,start_time,end_time`),
-        sb('leo_children')]);
+        db(`leo_nikki?day=gte.${a}&day=lte.${b}&kind=in.(利用,欠席)&order=day,row_no&select=day,child,kind,service,start_time,end_time,pick_driver,drop_driver`),
+        db(`leo_day_flags?day=gte.${a}&day=lte.${b}&select=day,child,holiday,absent_support,kosodate`),
+        db(`leo_jisseki?day=gte.${a}&day=lte.${b}&select=day,child,status,start_time,end_time`),
+        db('leo_children')]);
       const jt = {}; (jis || []).forEach(j => { jt[j.day + j.child] = j; });   // 時間は実績記録を優先（請求元）
       (nikki || []).forEach(n => { const j = jt[n.day + n.child]; if (j && j.start_time) { n.start_time = j.start_time; n.end_time = j.end_time; } });
       const F = {}; (flags || []).forEach(f => { F[f.day + f.child] = f; });
@@ -200,6 +357,7 @@
         names.forEach(n => { const bl = r.bills.find(x => x.name === n), mine = (r.warn || []).filter(w => w.startsWith(n));
           out[n] = { cost: bl ? bl.cost : null, how: '請求CSVと同じ計算', warn: mine.filter(w => !/時間が無いか30分未満/.test(w)), ask: mine.filter(w => /時間が無いか30分未満/.test(w)), c: null }; });
       }
+      Object.defineProperty(out, '__raw', { value: { nikki: nikki || [], jis: jis || [], flags: flags || [], kids: kids || [] }, enumerable: false });
       return out;
     })();
     COSTS[ym] = { at: Date.now(), p };
@@ -211,20 +369,105 @@
     return all[child] || { cost: null, how: 'この月の日誌・実績がありません', warn: [], ask: [] };
   }
 
+  // 月の確定と、他社へ送る児童ごとの要確認事項。読めなかったときは送らせない。
+  const REVIEWS = {};
+  function reviewMonth(ym, force) {
+    if (!force && REVIEWS[ym] && Date.now() - REVIEWS[ym].at < 20000) return REVIEWS[ym].p;
+    const p = (async () => {
+      const [y, m] = ym.split('-').map(Number), last = new Date(y, m, 0).getDate();
+      const a = ym + '-01', b = ym + '-' + last;
+      const [costs, extra, events] = await Promise.all([
+        leoCostsForMonth(ym, !!force),
+        rpc('leo_jgs_review', { p_ym: ym }),
+        db('leo_events?day=gte.' + a + '&day=lte.' + b + '&kind=in.(利用,休み,休所)&order=day,id&select=day,kind,child,kids,title,note')
+      ]);
+      const raw = Object.assign({}, costs.__raw || {}, { events: events || [] });
+      if (!extra || typeof extra.confirmed !== 'boolean') throw new Error('実績の確定状況を読めませんでした');
+      const children = {};
+      return { ym, costs, confirmed: extra.confirmed, ended: ym < todayJ().slice(0, 7), child(child) {
+        if (children[child]) return children[child];
+        const base = costs[child] || { cost: null, how: 'この月の日誌・実績がありません', warn: [], ask: [], c: null };
+        let issues;
+        if (ym >= '2026-11') issues = reviewIssues(child, raw, base, extra, ym, todayJ());
+        else {
+          issues = [
+            ...(base.ask || []).map(w => ({ day: '', reason: w, level: 'block', type: 'record' })),
+            ...(base.warn || []).map(w => ({ day: '', reason: w, level: 'check', type: 'addon' }))
+          ];
+          if (base.cost == null) issues.push({ day: '', reason: base.how || 'この月の日誌・実績がありません', level: 'block', type: 'record' });
+        }
+        const only = arr => (arr || []).filter(x => x.child === child);
+        const signature = JSON.stringify({ cost: base.cost, issues, nikki: only(raw.nikki), jis: only(raw.jis), flags: only(raw.flags) });
+        children[child] = { ym, child, base, issues, confirmed: extra.confirmed, ended: ym < todayJ().slice(0, 7), signature };
+        return children[child];
+      } };
+    })();
+    REVIEWS[ym] = { at: Date.now(), p };
+    p.catch(() => { delete REVIEWS[ym]; });
+    return p;
+  }
+  function dayText(d) { return d ? (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) : ''; }
+  function issueHtml(ym, child, i, idx, checks) {
+    const addon = i.type === 'holiday' || i.type === 'addon';
+    const href = i.type === 'parent' ? '#leo/kakunin' : addon ? '#leo/shirushi?month=' + encodeURIComponent(ym) + '&day=' + encodeURIComponent(i.day) + '&child=' + encodeURIComponent(child) :
+      i.day ? '#leo/nikki?day=' + encodeURIComponent(i.day) : '#leo/check';
+    const label = i.type === 'parent' ? '保護者の確認を開く' : addon ? '請求の印を開く' : '日誌を開く';
+    let h = '<b>' + (i.level === 'block' ? '記録の修正が必要' : '要確認') + (i.day ? '　' + dayText(i.day) : '') + '</b>　' + escS(i.reason) +
+      '　<a href="' + escS(href) + '" onclick="leoJoganSend._leave()">' + label + '</a>';
+    if (checks && i.level === 'check') {
+      if (i.type === 'holiday') h += '<div><button type="button" class="jgs-sub" onclick="leoJoganSend._setHoliday(' + idx + ')">学校休業日にして計算し直す</button></div>';
+      h += '<label class="jgs-check"><input type="checkbox" data-jgs-check="' + idx + '" onchange="leoJoganSend._check(' + idx + ',this.checked)"' +
+        ((CUR.checked || {})[issueKey(i)] ? ' checked' : '') + '> ' + (i.type === 'holiday' ? '学校休業日ではありません。授業終了後の単位で計算してよいと確認しました' : '確認しました。今の記録と計算に漏れはありません') + '</label>';
+    }
+    return h;
+  }
+  function issuesHtml(v, checks) {
+    if (!v || !v.issues.length) return '';
+    return '<div class="jgs-issues"><ul>' + v.issues.map((i, idx) => '<li>' + issueHtml(v.ym, v.child, i, idx, checks) + '</li>').join('') + '</ul></div>';
+  }
+  function leave() {
+    if (POLL) { clearInterval(POLL); POLL = null; }
+    const o = document.getElementById('jgs_ov'); if (o) o.remove();
+    CUR = null;
+  }
+  function pendingChecks(v) { return (v.issues || []).filter(i => i.level === 'check' && !((CUR && CUR.checked) || {})[issueKey(i)]); }
+  function checkIssue(idx, on) {
+    if (!CUR || !CUR.review) return;
+    const i = CUR.review.issues[idx]; if (!i) return;
+    CUR.checked = CUR.checked || {};
+    CUR.checked[issueKey(i)] = !!on;
+    CUR.docs.forEach((d, n) => {
+      const btn = document.getElementById('jgs_send_' + n);
+      if (btn && d.state !== 'sent' && d.state !== 'queued') btn.disabled = !d.to_email || pendingChecks(CUR.review).length > 0 || !!CUR.busy;
+    });
+  }
+  async function setHoliday(idx) {
+    if (!CUR || !CUR.review || CUR.busy) return;
+    const v = CUR.review, i = v.issues[idx]; if (!i || i.type !== 'holiday') return;
+    const manual = CUR.manualFinal;
+    CUR.busy = true;
+    try {
+      await db('leo_day_flags?on_conflict=day,child', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ day: i.day, child: v.child, holiday: true }) });
+      delete COSTS[v.ym]; delete REVIEWS[v.ym];
+      await open(v.child, v.ym, manual);
+    } catch (e) { if (CUR) CUR.busy = false; alert('学校休業日を保存できませんでした：' + e.message); }
+  }
+
   function css() {
     if (document.getElementById('jgs_css')) return;
     const s = document.createElement('style'); s.id = 'jgs_css';
     s.textContent = `.jgs-ov{position:fixed;inset:0;background:rgba(20,20,20,.45);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 10px}
       .jgs-box{background:#fff;border-radius:12px;max-width:1100px;width:100%;padding:16px 18px;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:16px;line-height:1.55}
-      .jgs-box h3{margin:0 0 8px}.jgs-x{float:right;font-size:15px}.jgs-doc{border:1px solid #d6d3cc;border-radius:10px;padding:12px;margin:12px 0;background:#faf8f4}
+      .jgs-box h3{margin:0 0 8px}.jgs-x{float:right;font-size:15px;color:#1c241e;white-space:nowrap}.jgs-doc{border:1px solid #d6d3cc;border-radius:10px;padding:12px;margin:12px 0;background:#faf8f4}
       .jgs-grid{display:grid;grid-template-columns:minmax(260px,1fr) minmax(300px,1.2fr);gap:14px}@media(max-width:820px){.jgs-grid{grid-template-columns:1fr}}
       .jgs-prev{width:100%;border:1px solid #bbb;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}.jgs-doc pre{white-space:pre-wrap;background:#fff;border:1px solid #ddd;border-radius:6px;padding:8px;margin:4px 0;font-size:15px}
       .jgs-doc input{width:100%;max-width:26em}.jgs-tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:13px;font-weight:bold;border:1px solid currentColor}
       .jgs-ready{color:#166534}.jgs-sent{color:#1e3a8a}.jgs-queued{color:#9a3412}.jgs-no_email,.jgs-failed{color:#b91c1c}.jgs-wait,.jgs-none,.jgs-ask,.jgs-received{color:#52525b}
       .jgs-btn{font-size:16px;padding:8px 16px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-weight:bold;cursor:pointer}.jgs-btn[disabled]{background:#9ca3af;cursor:not-allowed}
-      .jgs-sub{font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #888;background:#fff;cursor:pointer}
+      .jgs-sub{font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #888;background:#fff;color:#1c241e;cursor:pointer}
       .jgs-box table{border-collapse:collapse;width:100%}.jgs-box th,.jgs-box td{border-bottom:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}
-      .jgs-msg{margin:8px 0;padding:8px 10px;border-radius:8px;background:#dcefe4}.jgs-err{background:#fde2e1}
+      .jgs-msg{margin:8px 0;padding:8px 10px;border-radius:8px;background:#dcefe4}.jgs-pending{background:#fff4df;color:#7c3d00}.jgs-issues{margin:8px 0;padding:8px 10px;background:#fff4e5;border:1px solid #efd2ac;border-radius:8px;font-size:14px;overflow-wrap:anywhere}.jgs-issues ul{margin:0;padding-left:20px}.jgs-issues li+li{margin-top:8px}.jgs-check{display:flex;align-items:flex-start;margin-top:5px;line-height:1.5}.jgs-box .jgs-issues input[type=checkbox]{width:auto;flex:none;margin:4px 8px 0 0}@media(max-width:820px){.jgs-grid{grid-template-columns:minmax(0,1fr)}.jgs-box{padding:12px}.jgs-box input{max-width:100%;box-sizing:border-box}}.jgs-err{background:#fde2e1}
       .jg-send-slot .jgs-slot{font-size:13px;padding:4px 8px;border-radius:7px;border:1px solid #888;background:#fff;cursor:pointer;white-space:nowrap}
       .jg-send-slot .jgs-slot.go{background:#16a34a;color:#fff;border-color:#16a34a;font-weight:bold}`;
     document.head.appendChild(s);
@@ -250,7 +493,7 @@
   const kidOf = n => (D.kids || []).find(k => k.name === n) || {};
   const guardianOf = n => ((D.infos || []).find(i => i.name === n) || {}).guardian_name || '';
 
-  async function open(child, ym) {
+  async function open(child, ym, manualFinal) {
     ym = ym || (D.ym) || todayJ().slice(0, 7);
     shell(`<h3>${escS(child)}　${escS(ym.replace('-', '年'))}月分の送信</h3><p>読み込み中…</p>`);
     try { await load(ym); } catch (e) { shell(`<h3>送信</h3><p class="jgs-msg jgs-err">読めませんでした：${escS(e.message)}</p>`); return; }
@@ -271,11 +514,29 @@
         const r = st.result, sh = Object.assign({}, r.sheet, { version: r.version, masked: false });
         html = kekkaHtml(sh); payload = { result_id: r.id, kind: r.result_kind, lines: r.lines };
       } else {
-        const k = kidOf(child), c = await leoCost(ym, child), d0 = st.docs[0];
-        if (c.cost == null) throw new Error('レオの総費用額を出せません：' + c.how);
-        if ((c.ask || []).length) throw new Error('レオの金額に要確認があります（' + c.ask.join('／') + '）。日誌・実績を直してから送ってください');
+        const k = kidOf(child), R = await reviewMonth(ym, true), v = R.child(child), c = v.base, d0 = st.docs[0];
+        CUR.review = v;
+        CUR.manualFinal = manualFinal === true && v.ended;
+        const blocked = v.issues.some(i => i.level === 'block') || c.cost == null;
+        const unconfirmed = !v.confirmed && !CUR.manualFinal;
+        if (blocked || unconfirmed) {
+          let h = head;
+          if (unconfirmed) h += '<div class="jgs-msg jgs-pending"><b>実績未確定</b><br>実績が確定すると、当月の記録から計算した総費用額が表示されます。</div>';
+          else h += '<div class="jgs-msg jgs-err"><b>記録に欠けや食い違いがあるため、まだ送れません。</b></div>';
+          h += '<p>送り先：' + escS(d0.office_name || '') + '<br>' + escS(d0.to_email || '宛先未登録') + '</p>';
+          h += issuesHtml(v, false);
+          h += v.issues.map((i, idx) => i.type === 'holiday' ? '<p><button type="button" class="jgs-sub" onclick="leoJoganSend._setHoliday(' + idx + ')">' + dayText(i.day) + ' を学校休業日にして計算し直す</button></p>' : '').join('');
+          if (unconfirmed && v.ended && !blocked)
+            h += '<div class="jgs-doc"><p>月全体の確定を待たずに、この児童だけ送る場合は、この児童の当月の日誌・実績・加算がすべて確定していることを確かめてください。</p><button type="button" class="jgs-sub" onclick="leoJoganSend._manualFinal()">この児童の実績は確定済み（PDFを作る）</button></div>';
+          h += '<p><button type="button" class="jgs-sub" onclick="leoJoganSend._reopen()">記録を読み直す</button></p>';
+          if (['sent', 'queued', 'received'].includes(st.state)) h += receiveHtml();
+          shell(h + '<h4>送信の記録</h4>' + historyHtml(child));
+          return;
+        }
+        if (!k.city_no || !k.jukyusha_no) throw new Error('児童台帳に市町村番号または受給者証番号がありません');
         if (c.cost > 999999) throw new Error('総費用額が様式の桁を超えています');
         CUR.cost = c;
+        CUR.checked = {};
         const d = { ym, made_on: todayJ(), to_name: d0.office_name, city_no: k.city_no, jukyusha_no: k.jukyusha_no, child, cost: c.cost, service: k.kind };
         html = ichiranHtml(d, new URL(BG, location.href).href); payload = d;
       }
@@ -297,7 +558,7 @@
         <p style="margin:6px 0">件名<pre>${escS(d.subject)}</pre></p>
         <p style="margin:6px 0">本文<pre>${escS(d.body)}</pre></p>
         <p style="margin:6px 0">添付：${escS(d.filename)}</p>
-        <p style="margin:10px 0"><button type="button" class="jgs-btn" id="jgs_send_${i}" onclick="leoJoganSend._send(${i},false)" ${done || q || !d.to_email ? 'disabled' : ''}>${done ? '送信済み' : q ? '送信待ち' : 'この内容で送信'}</button>
+        <p style="margin:10px 0"><button type="button" class="jgs-btn" id="jgs_send_${i}" onclick="leoJoganSend._send(${i},false)" ${done || q || !d.to_email || (d.kind === 'ichiran' && CUR.review && pendingChecks(CUR.review).length) ? 'disabled' : ''}>${done ? '送信済み' : q ? '送信待ち' : 'この内容で送信'}</button>
           <button type="button" class="jgs-sub" onclick="leoJoganSend._send(${i},true)">テスト送信（齊藤さん宛）</button></p>
       </div><div><img class="jgs-prev" alt="添付PDFの中身" src="${CUR.pdf.img}"><p class="note">↑添付するPDFそのもの（A4・1枚）です。<a href="${CUR.url}" target="_blank" rel="noopener">PDFで開く</a>／<a href="${CUR.url}" download="${escS(d.filename)}">保存</a></p></div></div></div>`;
   }
@@ -312,7 +573,7 @@
   function render(msg, err) {
     if (!CUR) return;
     const st = CUR.st, c = CUR.cost;
-    const extra = st.pattern === 'B' && c ? `<p class="note">レオの総費用額 <b>${Number(c.cost).toLocaleString()}円</b>（当月の日誌・実績から：${escS(c.how)}）。負担額の欄は空欄です（管理事業所が決めます）。${c.warn.length ? '注意：' + escS(c.warn.join('／')) : ''}</p>`
+    const extra = st.pattern === 'B' && c ? `<p class="note">レオの総費用額 <b>${Number(c.cost).toLocaleString()}円</b>（当月の日誌・実績から：${escS(c.how)}）。利用者負担額の欄は空欄です（管理事業所が決めます）。</p>${CUR.review && CUR.review.issues.length ? '<p><b>次の項目を確かめてください。すべて確認すると送信できます。</b></p>' + issuesHtml(CUR.review, true) : ''}`
       : st.pattern === 'A' && st.result ? `<p class="note">管理結果【${st.result.result_kind}】（確定した第${st.result.version}版）。同じPDFを、下の事業所それぞれへ別々のメールで送ります。</p>` : '';
     shell(`<h3>${escS(CUR.child)}　${escS(CUR.ym.replace('-', '年'))}月分の送信</h3>
       <p>状態：<span class="jgs-tag jgs-${st.state}">${escS(st.label)}</span></p>
@@ -330,8 +591,8 @@
     const d = CUR.docs[i], v = (document.getElementById('jgs_to_' + i).value || '').trim();
     if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return alert('メールアドレスの形が違います');
     try {
-      if (d.kind === 'kekka') { if (!d.office_id) throw new Error('事業所マスタにない事業所です（上限管理の「他事業所」で登録してください）'); await sb(`leo_jg_office?id=eq.${d.office_id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ contact_email: v || null }) }); }
-      else await sb(`leo_jg_kanri?child=eq.${encodeURIComponent(CUR.child)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ partner_email: v || null }) });
+      if (d.kind === 'kekka') { if (!d.office_id) throw new Error('事業所マスタにない事業所です（上限管理の「他事業所」で登録してください）'); await db(`leo_jg_office?id=eq.${d.office_id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ contact_email: v || null }) }); }
+      else await db(`leo_jg_kanri?child=eq.${encodeURIComponent(CUR.child)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ partner_email: v || null }) });
       d.to_email = v; await reloadCur('宛先を保存しました。');
     } catch (e) { render('宛先を保存できませんでした：' + escS(e.message), true); }
   }
@@ -342,16 +603,43 @@
     if (!test && to !== d.to_email) return alert('宛先が保存されていません。「宛先を保存」を押してから送ってください。');
     const q = test ? `テストとして ${TEST_TO}（齊藤さん）だけに送ります。件名に【テスト】が付きます。よいですか？`
       : `${d.office_name}（${to}）へ\n「${d.subject}」\nを送ります。取り消せません。よいですか？`;
+    if (demoMode()) return alert('見本モードでは送信しません');
+    if (CUR.busy) return;
+    if (!CUR.pdf) return alert('PDFがありません。画面を開き直してください');
+    const cur = CUR;
     if (!confirm(q)) return;
+    if (CUR !== cur || cur.busy) return;
+    cur.busy = true;
     const btn = document.getElementById('jgs_send_' + i); if (btn) { btn.disabled = true; btn.textContent = '送信中…'; }
     try {
-      const id = await rpc('leo_jgs_prepare', { p_ym: CUR.ym, p_child: CUR.child, p_doc_kind: d.kind, p_doc_version: d.version || 1, p_result_id: (CUR.payload && CUR.payload.result_id) || null,
+      if (d.kind === 'ichiran') {
+        if (!cur.review) throw new Error('記録を読み直してから送ってください');
+        const fresh = (await reviewMonth(cur.ym, true)).child(cur.child);
+        if (!fresh.confirmed && !(cur.manualFinal && fresh.ended)) throw new Error('実績未確定のため送れません');
+        if (fresh.issues.some(x => x.level === 'block')) throw new Error('記録に欠けや食い違いがあるため送れません。画面を開き直してください');
+        if (fresh.signature !== cur.review.signature) throw new Error('PDFを作ったあとに記録が変わりました。画面を開き直して確かめてください');
+        if (pendingChecks(fresh).length) throw new Error('要確認の項目を確かめてください');
+        if (!test) {
+          const ks = await db('leo_jg_kanri?child=eq.' + encodeURIComponent(cur.child)) || [];
+          const k = ks[0];
+          if (!k || k.pattern !== 'B' || k.active === false || k.partner_email !== to ||
+              (k.kanri_office_no || null) !== (d.office_no || null) || k.kanri_office_name !== d.office_name)
+            throw new Error('管理事業所または宛先が変わりました。画面を開き直してください');
+        }
+        const kids = await db('leo_children?name=eq.' + encodeURIComponent(cur.child) + '&select=name,jukyusha_no,city_no,kind') || [];
+        const kid = kids[0] || {}, pl = cur.payload || {};
+        if (kid.city_no !== pl.city_no || kid.jukyusha_no !== pl.jukyusha_no || kid.kind !== pl.service)
+          throw new Error('児童台帳の内容が変わりました。画面を開き直してください');
+        cur.payload = Object.assign({}, pl, { checked: fresh.issues.map(x => ((x.day ? x.day + ' ' : '') + x.reason)), confirmed_by_sender: !fresh.confirmed });
+      }
+      const id = await rpc('leo_jgs_prepare', { p_ym: cur.ym, p_child: cur.child, p_doc_kind: d.kind, p_doc_version: d.version || 1, p_result_id: (cur.payload && cur.payload.result_id) || null,
         p_office_id: d.office_id || null, p_office_name: d.office_name, p_office_no: d.office_no || null, p_to: to, p_subject: d.subject, p_body: d.body, p_filename: d.filename,
-        p_payload: CUR.payload || null, p_pdf_b64: CUR.pdf.b64, p_is_test: !!test });
+        p_payload: cur.payload || null, p_pdf_b64: cur.pdf.b64, p_is_test: !!test });
       await rpc('leo_jgs_send', { p_id: id });
       await reloadCur(test ? `テスト送信を受け付けました（${TEST_TO} 宛）。1〜2分で届きます。` : `${escS(d.office_name)}への送信を受け付けました。送信係が rsaito@ から送ります（1〜2分）。下の記録が「送信済み」になれば完了です。`);
       watch();
-    } catch (e) { await reloadCur('送れませんでした：' + escS(e.message), true); }
+    } catch (e) { cur.busy = false; if (CUR === cur) await reloadCur('送れませんでした：' + escS(e.message), true); }
+    finally { cur.busy = false; }
   }
   function watch() {
     if (POLL) clearInterval(POLL); let n = 0;
@@ -374,6 +662,15 @@
     ym = ym || todayJ().slice(0, 7);
     shell(`<h3>${escS(ym.replace('-', '年'))}月分の上限管理の送信</h3><p>読み込み中…</p>`);
     let S; try { S = await getStatus(ym); } catch (e) { shell(`<h3>送信</h3><p class="jgs-msg jgs-err">${escS(e.message)}</p>`); return; }
+    let R = null;
+    try { R = await reviewMonth(ym, true); } catch (e) { shell('<h3>送信</h3><p class="jgs-msg jgs-err">読めませんでした：' + escS(e.message) + '</p>'); return; }
+    Object.keys(S).forEach(c => {
+      const x = S[c];
+      if (x.pattern !== 'B' || x.state !== 'ready') return;
+      const v = R.child(c);
+      if (!v.confirmed) { x.state = 'wait'; x.label = '実績未確定'; }
+      else if (v.issues.length) { x.state = 'ask'; x.label = '要確認'; }
+    });
     const kids = Object.keys(S).filter(c => S[c].state !== 'none');
     const n = s => kids.filter(c => S[c].state === s).length;
     shell(`<h3>${escS(ym.replace('-', '年'))}月分の上限管理の送信</h3>
@@ -411,5 +708,9 @@
   const prevHook = g.jgOnListRendered;
   g.jgOnListRendered = function (ctx) { if (typeof prevHook === 'function') { try { prevHook(ctx); } catch (e) {} } return fillList(ctx); };
 
-  Object.assign(g.leoJoganSend, { open, openMonth, getStatus, refreshList, close, leoCostsForMonth, leoCost, _send: send, _saveTo: saveTo, _receive: receive, _htmlToPdf: htmlToPdf, _leoCost: leoCost, _cur: () => CUR });
+  Object.assign(g.leoJoganSend, { reviewMonth, _leave: leave, _check: checkIssue, _setHoliday: setHoliday,
+    _reopen: () => { if (CUR) return open(CUR.child, CUR.ym); },
+    _manualFinal: () => { if (CUR && CUR.review && CUR.review.ended && confirm('この児童の当月の日誌・実績・加算が確定していることを確認しましたか？')) return open(CUR.child, CUR.ym, true); },
+    demoDb: (path, opt) => demoMode() ? Promise.resolve().then(() => demoDb(path, opt)) : Promise.reject(new Error('見本モードではありません')),
+    open, openMonth, getStatus, refreshList, close, leoCostsForMonth, leoCost, _send: send, _saveTo: saveTo, _receive: receive, _htmlToPdf: htmlToPdf, _leoCost: leoCost, _cur: () => CUR });
 })(typeof window !== 'undefined' ? window : globalThis);

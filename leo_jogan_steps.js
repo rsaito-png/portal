@@ -79,11 +79,16 @@
     }
     // 他社が管理
     if (/利用なし|手続き不要/.test(month.status || '')) return Object.assign(base, { group: 'B', skip: '不要', done: null });
-    const leoAsk = askOf();
+    const review = D.reviews ? D.reviews.child(child) : null;
+    base.review = review;
+    base.kanri = (D.kanri || []).find(k => k.child === child) || null;
+    const issueText = i => (i.day ? i.day + ' ' : '') + i.reason;
+    const leoAsk = review ? review.issues.map(issueText) : askOf();
     const sentish = st.state === 'sent' || st.state === 'received' || (st.docs || []).some(d => d.state === 'sent');
     let s1 = leoAsk.length ? 'ask' : 'done', s2 = 'fut', s3 = 'fut', s4 = 'fut', btn = null;
     if (sentish) { s2 = 'done'; if (s1 === 'ask') s1 = 'done'; }
-    else if (s1 === 'ask') btn = { label: '欠けを見る', kind: 'ask', act: { t: 'ask' } };
+    else if (review && !review.confirmed) { s1 = leoAsk.length ? 'ask' : 'now'; btn = { label: '確認する', kind: 'wait', act: { t: 'send', child } }; }
+    else if (s1 === 'ask') btn = { label: review ? '確かめる' : '欠けを見る', kind: 'ask', act: review ? { t: 'send', child } : { t: 'ask' } };
     else if (st.state === 'queued') { s2 = 'now'; btn = { label: '送信中', kind: 'busy', act: { t: 'send', child } }; }
     else if (st.state === 'no_email') { s2 = 'ask'; btn = { label: '宛先', kind: 'ask', act: { t: 'send', child } }; }
     else if (st.state === 'failed') { s2 = 'ask'; btn = { label: '送る', kind: 'ask', act: { t: 'send', child } }; }
@@ -123,7 +128,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let LAST = { ym: '', items: [] };
   async function load(ym) {
-    const sb0 = (p) => sb(p);
+    const sb0 = (p) => (typeof DEMO !== 'undefined' && DEMO) ? g.leoJoganSend.demoDb(p) : sb(p);
     const [kids, infos, kanri, months, results, sends, offices, ocs, subs, flags, jippi, costs] = await Promise.all([
       sb0('leo_children?select=name,jukyusha_no,city_no,cap_monthly,mushouka,kind,contract_end&order=name'),
       sb0('leo_child_info?select=name,left_on,sort_order,guardian_name'),
@@ -136,8 +141,9 @@
       sb0(`leo_jg_sub?ym=eq.${ym}&select=id,office_id,version,submitted_at,leo_jg_sub_row(oc_id,child,total_yen,num_wrong)&order=version`),
       sb0(`leo_jg_numflag?ym=eq.${ym}&select=office_id,oc_id,child,resolved_at`),
       sb0(`leo_jippi?ym=eq.${ym}&select=child,burden`).catch(() => []),
-      g.leoJoganSend.leoCostsForMonth(ym, true)]);
-    return { ym, kids, infos, kanri, months, results, sends, offices, ocs, subs, flags, jippi, costs };
+      g.leoJoganSend.reviewMonth ? Promise.resolve({}) : g.leoJoganSend.leoCostsForMonth(ym, true)]);
+    const reviews = g.leoJoganSend.reviewMonth ? await g.leoJoganSend.reviewMonth(ym, true) : null;
+    return { ym, kids, infos, kanri, months, results, sends, offices, ocs, subs, flags, jippi, costs: reviews ? reviews.costs : costs, reviews };
   }
   function css() {
     return `<style>
@@ -189,6 +195,17 @@
       .jst .chk{color:var(--done);font-size:24px;font-weight:800;text-align:center}
       .jst .more{grid-column:1/-1;background:#fbf8f2;border-radius:8px;padding:8px 10px;font-size:13px;margin-top:2px}
       .jst .more.red{background:#fde8e3;color:#8a2a17}.jst .more a{color:inherit}
+@media(min-width:961px){
+.jst .row.brow{grid-template-columns:minmax(0,1fr) auto}
+.jst .row.brow>.who{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+.jst .row.brow>.who>b{margin:0;overflow-wrap:anywhere}
+.jst .row.brow>.who .yen{display:inline}
+.jst .row.brow>.st{grid-column:1/-1;grid-row:2;padding-top:8px}
+.jst .row.brow>.act{grid-column:2;grid-row:1}
+.jst .row.brow .lab{line-height:1.4}
+}
+.jst .ym button{width:auto;min-width:36px;padding:2px 8px}
+.jst .pending{color:#9a4b00}.jst .bpending{background:#fff4df;color:#7c3d00;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700}.jst .bdetail{grid-column:1/-1;font-size:13px;line-height:1.6;overflow-wrap:anywhere;border-top:1px solid var(--line);padding-top:7px}.jst .bdetail .dest{color:var(--sub)}.jst .bdetail ul{list-style:none;margin:6px 0 0;padding:8px 10px;background:#fff4e5;border-radius:8px;color:#7c3514}.jst .bdetail li+li{margin-top:4px}.jst .bdetail a{color:inherit}
       .jst .plain{font-size:14px;font-weight:700;color:var(--sub)}
       @media(min-width:960px){.jst{font-size:17px}.jst .lab{font-size:14px}.jst .who b{font-size:19px}.jst .yen{font-size:14px}.jst .off i{font-size:13px}.jst .btn{font-size:17px}}
     </style>`;
@@ -216,8 +233,14 @@
     return `<div class="sum">${box('A')}${box('B')}</div>`;
   }
   function costLine(x) {
-    const c = x.cost, parts = [];
-    if (c && c.cost != null && !(c.ask || []).length) parts.push(`レオ ${yen(c.cost)}${c.c ? ` <a href="javascript:void 0" onclick="jstMore('${esc(x.key)}','cost')">内訳</a>` : ''}`);
+    const v = x.review;
+    const c = v ? v.base : x.cost, parts = [];
+    if (v) {
+      const unsent = !(x.steps && x.steps[1] && x.steps[1].state === 'done');
+      if (!v.confirmed && (unsent || c.cost == null)) parts.push('<b class="pending">実績未確定</b>');
+      else if (v.issues.some(i => i.level === 'block') || c.cost == null) parts.push('<b>総費用額は未確定</b>');
+      else parts.push('レオ総費用額 ' + (v.issues.length && unsent ? '（暫定）' : '') + yen(c.cost) + (c.c ? ' <a href="javascript:void 0" onclick="jstMore(\'' + esc(x.key) + '\',\'cost\')">内訳</a>' : ''));
+    } else if (c && c.cost != null && !(c.ask || []).length) parts.push(`レオ ${yen(c.cost)}${c.c ? ` <a href="javascript:void 0" onclick="jstMore('${esc(x.key)}','cost')">内訳</a>` : ''}`);
     if (x.group === 'A' && x.result) parts.push(`結果【${x.result.result_kind}】`);
     if (x.group === 'B' && x.month && x.month.leo_burden != null) parts.push(`負担 ${yen(x.month.leo_burden)}`);
     return parts.length ? `<span class="yen">${parts.join('　')}</span>` : '';
@@ -238,7 +261,22 @@
     }
     const steps = x.steps.map((s, i) => `<div class="step ${s.state}"><div class="dot">${s.state === 'done' ? '✓' : s.state === 'ask' ? '!' : i + 1}</div><div class="lab">${esc(s.label)}${s.state === 'ask' ? '<br>要確認' : ''}</div>${s.dots && s.dots.length ? `<div class="off">${s.dots.map(d => `<i class="${d.st}">${esc(d.name)}</i>`).join('')}</div>` : ''}</div>`).join('');
     const act = x.done ? '<span class="chk">✓</span>' : (x.btn ? `<button type="button" class="btn ${x.btn.kind}" ${x.btn.kind === 'busy' ? 'disabled' : ''} onclick="jstAct('${esc(x.key)}')">${esc(x.btn.label)}</button>` : '');
-    return `<div class="row${x.done ? ' fin' : ''}" id="jst_${esc(x.key)}">${who}<div class="st">${steps}</div><div class="act">${act}</div><div class="more red" id="jst_m_${esc(x.key)}" ${x.askList && x.askList.length ? '' : 'hidden'}>${x.askList && x.askList.length ? moreAsk(x.askList) : ''}</div></div>`;
+    const html = `<div class="row${x.done ? ' fin' : ''}" id="jst_${esc(x.key)}">${who}<div class="st">${steps}</div><div class="act">${act}</div><div class="more red" id="jst_m_${esc(x.key)}" ${x.askList && x.askList.length && !x.review ? '' : 'hidden'}>${x.askList && x.askList.length ? moreAsk(x.askList) : ''}</div></div>`;
+    if (!x.review) return html;
+    const v = x.review, k = x.kanri || {};
+    const unsent = !(x.steps[1] && x.steps[1].state === 'done');
+    let detail = '<div class="bdetail"><div class="dest">送り先：' + esc(k.kanri_office_name || '未登録') + '　' + esc(k.partner_email || '宛先未登録') + '　／　利用者負担額：空欄</div>';
+    if (unsent && v.issues.length) {
+      detail += '<ul>' + v.issues.map(i => {
+        const href = i.type === 'parent' ? '#leo/kakunin' : (i.type === 'holiday' || i.type === 'addon') ?
+          '#leo/shirushi?month=' + encodeURIComponent(v.ym) + '&day=' + encodeURIComponent(i.day) + '&child=' + encodeURIComponent(x.child) :
+          i.day ? '#leo/nikki?day=' + encodeURIComponent(i.day) : '#leo/check';
+        return '<li><a href="' + esc(href) + '"><b>' + (i.day ? (+i.day.slice(5, 7)) + '/' + (+i.day.slice(8, 10)) : '月全体') + '</b></a>　' +
+          (i.level === 'block' ? '記録の修正が必要：' : '要確認：') + esc(i.reason) + '</li>';
+      }).join('') + '</ul>';
+    }
+    detail += '</div>';
+    return (html.slice(0, -6) + detail + '</div>').replace('<div class="row', '<div class="row brow');
   }
   // その月の全員分の工程（画面と「私への依頼」の自動済で同じ判定を使う）
   async function monthItems(ym) {
@@ -255,11 +293,11 @@
     LAST = { ym, items };
     const order = x => (x.done ? 1 : 0);
     const sec = (k, title) => { const xs = items.filter(x => x.group === k).sort((a, b) => order(a) - order(b) || (a.steps ? 0 : 1) - (b.steps ? 0 : 1)); return xs.length ? `<div class="sec">${title}</div>${xs.map(rowHtml).join('')}` : ''; };
-    return `<div class="jst">${css()}${headHtml(ym, 'now', shiftFn)}${sumHtml(items)}${sec('A', 'レオが管理')}${sec('B', '他社が管理')}${sec('none', '管理なし')}</div>`;
+    return `<div class="jst">${css()}${headHtml(ym, 'now', shiftFn)}${sumHtml(items)}${D.reviews && !D.reviews.confirmed && items.some(x => x.group === 'B' && x.steps && x.steps[1].state !== 'done') ? '<div class="jst" style="margin-bottom:12px"><div class="bpending"><b>実績未確定</b>　他社が管理する児童の総費用額は、実績の確定後に表示します。</div></div>' : ''}${sec('A', 'レオが管理')}${sec('B', '他社が管理')}${sec('none', '管理なし')}</div>`;
   }
   g.jstMore = function (key, what) {
     const x = LAST.items.find(i => i.key === key), el = document.getElementById('jst_m_' + key); if (!x || !el) return;
-    if (what === 'cost') { el.classList.remove('red'); el.innerHTML = moreCost(x.cost); el.hidden = !el.hidden; }
+    if (what === 'cost') { el.classList.remove('red'); el.innerHTML = moreCost(x.review ? x.review.base : x.cost); el.hidden = !el.hidden; }
   };
   g.jstAct = function (key) {
     const x = LAST.items.find(i => i.key === key); if (!x || !x.btn) return;

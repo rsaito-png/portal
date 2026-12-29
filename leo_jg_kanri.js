@@ -432,8 +432,11 @@
     if (!allow) return '<p>この画面は児発管・管理者・事務・請求担当の方だけが使えます。</p>';
     { const q = new URLSearchParams((location.hash.split('?')[1]) || ''); const y = q.get('ym'); if (/^\d{4}-\d{2}$/.test(y || '')) { S.ym = y; try { history.replaceState(null, '', location.pathname + location.search + '#leo/jogan_list' + (q.get('tab') === 'tanto' ? '?tab=tanto' : '')); } catch (e) {} } }
     if (!S.ym) S.ym = defYm();
-    if (typeof DEMO !== 'undefined' && DEMO) return '<p>見本モードでは使えません。ログインして開いてください。</p>';
     const ST = g.LEO_JG_STEPS;
+    if (typeof DEMO !== 'undefined' && DEMO) {
+      if (tabOf() === 'now' && ST && ST.view) return '<p class="note">見本データです（架空）。保存・送信はしません。</p>' + await ST.view(S.ym, 'jgkShift');
+      return '<p>見本モードでは使えません。ログインして開いてください。</p>';
+    }
     if (tabOf() === 'now' && ST && ST.view) return ST.view(S.ym, 'jgkShift');
     try { await load(); } catch (e) { return `<p>この画面は児発管・管理者・事務・請求担当の方だけが使えます。（${esc(e.message)}）</p>`; }
     const rows = attachProgress(buildRows(D.kids, D.infos, D.kanri, D.months, D.uke), D.uke, D.amounts || {}, D.links || [], S.ym);
