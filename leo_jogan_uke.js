@@ -1,21 +1,66 @@
-// レオ 上限管理 受付所（#leo/jogan_uke）— レオが上限額管理事業所のときだけ使う。
-// 他事業所は専用リンク（jogan_uke.html?t=…）で総費用額を入れる。ここは会長・事務・レオ管理者向け：
-// 集まり具合／リンクの発行・再発行・無効化と案内文（コピーのみ・送信しない）／番号違いの確認／管理結果の確定と結果票（印刷→PDF）／事業所マスタ。
-// 表と関数は supabase/leo_jogan_uke.sql。計算は jogan_uke_lib.js（JGU）。
+// レオ 上限管理 受付所（#leo/jogan_uke）— レオが上限額管理事業所のとき＋他社管理の結果票入力に使う。
+// 他事業所は専用リンク（jogan_uke.html?t=…）で総費用額を入れる。ここは会長・事務・レオ管理者・請求担当向け：
+// メールで届いた一覧表の代理入力／事業所番号の追加／他社が管理する子の結果票入力／集まり具合／リンク発行・案内文／結果票づくり／事業所マスタ。
+// 表と関数は supabase/leo_jogan_uke.sql・leo_jogan_portal_only.sql。計算は jogan_uke_lib.js（JGU）。
 (function () {
   if (typeof LEO_VIEWS === 'undefined') return;
-  const S = { ym: '', open: {}, leoAuto: {}, leoHow: {}, leoAsk: {}, leoCost: {}, msg: '', focus: '', proxy: 0 };
+  const S = { ym: '', open: {}, leoAuto: {}, leoHow: {}, leoAsk: {}, leoCost: {}, msg: '', focus: '', proxy: 0, receive: '', addingOffice: false };
   const D = {};
+  let DEMO_STATE = null;
   const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
   function defYm() { const t = today(); return +t.slice(8, 10) >= 25 ? t.slice(0, 7) : ymAdd(t.slice(0, 7), -1); }
   const rpcSb = (fn, body) => sb('rpc/' + fn, { method: 'POST', body: JSON.stringify(body) });
   const linkUrl = tok => location.origin + location.pathname.replace(/[^/]*$/, '') + 'jogan_uke.html?t=' + tok;
   const fmtAt = t => t ? new Date(t).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
-  const encIn = arr => arr.map(v => encodeURIComponent('"' + String(v).replace(/(["\\])/g, '\\$1') + '"')).join(',');
+  const ocActiveIn = (c, ym) => !!c && c.active !== false && (!ym || ((!c.from_ym || c.from_ym <= ym) && (!c.to_ym || c.to_ym >= ym)));
+
+  function initDemo(ym) {
+    if (DEMO_STATE && DEMO_STATE.ym === ym) return DEMO_STATE;
+    const prev = ymAdd(ym, -1);
+    DEMO_STATE = {
+      ym, prev,
+      offices: [
+        { id: 101, office_no: '2450200101', name: 'ひだまり学園', service_kind: '放課後等デイサービス', contact_name: '', contact_email: '', active: true, is_test: false, sort_no: 1 },
+        { id: 102, office_no: '2450200102', name: 'ひだまり学園', service_kind: '保育所等訪問支援', contact_name: '', contact_email: '', active: true, is_test: false, sort_no: 2 }
+      ],
+      ocs: [
+        { id: 201, office_id: 101, child: '森 ゆうと', active: true, sort_no: 1, from_ym: null, to_ym: null },
+        { id: 202, office_id: 101, child: '北川 みお', active: true, sort_no: 2, from_ym: null, to_ym: null },
+        { id: 203, office_id: 102, child: '北川 みお', active: true, sort_no: 1, from_ym: ym, to_ym: null },
+        { id: 204, office_id: 102, child: '青木 はる', active: true, sort_no: 2, from_ym: ym, to_ym: null }
+      ],
+      links: [],
+      subs: [
+        { id: 301, ym: prev, office_id: 101, version: 1, service_kind: '放課後等デイサービス', contact: 'レオが代理入力（メール受領）', source: 'leo_proxy_mail', submitted_at: prev + '-28T09:00:00Z', leo_jg_sub_row: [{ oc_id: 201, child: '森 ゆうと', total_yen: 40362 }, { oc_id: 202, child: '北川 みお', total_yen: 10297 }] },
+        { id: 302, ym, office_id: 101, version: 1, service_kind: '放課後等デイサービス', contact: 'レオが代理入力（メール受領）', source: 'leo_proxy_mail', received_note: '12/28 メールで受領', submitted_at: ym + '-28T09:30:00Z', leo_jg_sub_row: [{ oc_id: 201, child: '森 ゆうと', total_yen: 41077 }] }
+      ],
+      flags: [],
+      results: [],
+      kids: [
+        { name: '森 ゆうと', jukyusha_no: '2400001234', city_no: '242021', cap_monthly: 4600, mushouka: false, kind: '放デイ' },
+        { name: '北川 みお', jukyusha_no: '2400005678', city_no: '242021', cap_monthly: 4600, mushouka: false, kind: '放デイ' },
+        { name: '青木 はる', jukyusha_no: '2400009012', city_no: '242021', cap_monthly: 4600, mushouka: false, kind: '放デイ' },
+        { name: '佐々木 いつき', jukyusha_no: '2400003456', city_no: '242021', cap_monthly: 4600, mushouka: false, kind: '放デイ' }
+      ],
+      infos: [],
+      conf: [],
+      kanriB: [
+        { child: '佐々木 いつき', pattern: 'B', kanri_office_name: 'さくら学園', kanri_office_no: '2450200999', active: true, sort_no: 1 }
+      ],
+      kmonths: []
+    };
+    return DEMO_STATE;
+  }
 
   async function load() {
     const ym = S.ym, prev = ymAdd(ym, -1);
-    const [offices, ocs, links, subs, flags, results, kids, infos, conf] = await Promise.all([
+    if (DEMO) {
+      Object.assign(D, initDemo(ym));
+      S.leoAuto = { 'r|森 ゆうと': 22905, 'r|北川 みお': 18400, 'r|青木 はる': 15200 };
+      S.leoAsk = {}; S.leoHow = {}; S.leoCost = {};
+      return;
+    }
+    const [offices, ocs, links, subs, flags, results, kids, infos, conf, kanriB, kmonths] = await Promise.all([
       sb('leo_jg_office?order=is_test,sort_no,id'),
       sb('leo_jg_office_child?order=sort_no,id'),
       sb(`leo_jg_link?ym=eq.${ym}&order=id`),
@@ -23,16 +68,18 @@
       sb(`leo_jg_numflag?ym=eq.${ym}&order=id`),
       sb(`leo_jg_result?ym=eq.${ym}&order=version`),
       sb('leo_children?select=name,jukyusha_no,city_no,cap_monthly,mushouka,kind&order=name'),
-      sb('leo_child_info?select=name,guardian_name').catch(() => []),
-      // 保護者の実績確認（leo_kakunin）。その月の回答。読めないときは空（画面は「未回答」になる）
-      sb(`leo_confirm_links?month=eq.${ym}&select=child,leo_confirmations(confirm,comment,submitted_at)`).catch(() => [])]);
-    Object.assign(D, { offices, ocs, links, subs, flags, results, kids, infos, conf, prev });
+      sb('leo_child_info?select=name,guardian_name,left_on').catch(() => []),
+      sb(`leo_confirm_links?month=eq.${ym}&select=child,leo_confirmations(confirm,comment,submitted_at)`).catch(() => []),
+      sb('leo_jg_kanri?pattern=eq.B&active=eq.true&order=sort_no,child').catch(() => []),
+      sb(`leo_jg_kanri_month?ym=eq.${ym}&order=child`).catch(() => [])
+    ]);
+    Object.assign(D, { offices, ocs, links, subs, flags, results, kids, infos, conf, kanriB: kanriB || [], kmonths: kmonths || [], prev });
     await leoAutoAll();
   }
   // レオの総費用額は開いたときに当月の日誌・実績から自動で出す（手入力はしない）。欠けた日は金額に入れず要確認。
   async function leoAutoAll() {
     S.leoAuto = {}; S.leoHow = {}; S.leoAsk = {}; S.leoCost = {};
-    if (!(window.leoJoganSend && window.leoJoganSend.leoCostsForMonth)) return;
+    if (DEMO || !(window.leoJoganSend && window.leoJoganSend.leoCostsForMonth)) return;
     const all = await window.leoJoganSend.leoCostsForMonth(S.ym, true);
     resultGroups().forEach(g => {
       const key = (g.test ? 't|' : 'r|') + g.child, c = all[g.child];
@@ -67,6 +114,7 @@
   const activeLink = officeId => D.links.filter(l => l.office_id === officeId && !l.revoked_at).slice(-1)[0] || null;
   const linkState = l => !l ? ['なし', 't-no'] : (new Date(l.expires_at) < new Date() ? ['期限切れ', 't-no'] : (l.fail_count >= 10 ? ['止まっている（番号の打ち間違い10回）', 't-no'] : ['有効', 't-ok']));
   const latestResult = (child, test) => { const xs = D.results.filter(r => r.child === child && r.is_test === test); return xs.length ? xs[xs.length - 1] : null; };
+  const ocsForMonth = officeId => D.ocs.filter(c => c.office_id === officeId && ocActiveIn(c, S.ym));
 
   // 1行（事業所×児童）の状態
   function rowState(oc) {
@@ -83,69 +131,194 @@
     else if (res && resLine) st = ['届いた（結果票の作り直しが要る）', 't-w'];
     else if (warn.length) st = [warn.map(w => JGU.WARN_TEXT[w]).join('・'), 't-w'];
     else st = ['届いた', 't-ok'];
-    return { o, sub, r, f, total, ci, warn, st, ichi: total != null ? JGU.ichiwari(total, ci.mushouka) : null };
+    return { o, sub, r, f, total, prevTotal: pr ? pr.total_yen : null, ci, warn, st, ichi: total != null ? JGU.ichiwari(total, ci.mushouka) : null };
   }
 
   function css() {
     return `<style>
       .jgu{--ink:#1d2a3a;--paper:#f6f1e7;--red:#b23a2a;--line:#d8cfbd;--ok:#2f6b4f;color:var(--ink)}
-      .jgu .jc{background:#fffdf8;border:1px solid var(--line);border-radius:6px;padding:14px;margin:12px 0;position:relative}
+      .jgu .jc{background:#fffdf8;border:1px solid var(--line);border-radius:8px;padding:16px;margin:12px 0;position:relative}
       .jgu .jc h4{margin:0 0 10px;padding-left:10px;border-left:5px solid var(--red);font-size:16px}
       .jgu .stamp{position:absolute;top:10px;right:12px;border:2px solid var(--red);color:var(--red);border-radius:50%;width:58px;height:58px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;transform:rotate(-12deg)}
-      .jgu table{width:100%;border-collapse:collapse;font-size:14px}.jgu th,.jgu td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+      .jgu table{width:100%;border-collapse:collapse;font-size:14px}.jgu th,.jgu td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}
       .jgu th{font-size:12px;color:#667;font-weight:normal}.jgu .n{text-align:right;font-variant-numeric:tabular-nums}
-      .jgu .tag{font-size:11.5px;padding:2px 7px;border-radius:10px;display:inline-block}.jgu .t-ok{background:#dcefe4;color:var(--ok)}.jgu .t-no{background:#f6dcd7;color:var(--red)}.jgu .t-w{background:#fff0c2;color:#7a5b00}
-      .jgu button.j,.jgu button.jl,.jgu button.jr{width:auto;min-height:0;line-height:1.3}
-      .jgu button.j{background:var(--ink);color:#fff;border:0;border-radius:4px;padding:8px 12px;font-size:14px;cursor:pointer;margin:2px 0}
-      .jgu button.jl{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:5px 9px;font-size:13px;cursor:pointer;margin:2px 0}
-      .jgu button.jr{background:#fff;color:var(--red);border:1px solid var(--red);border-radius:4px;padding:5px 9px;font-size:13px;cursor:pointer;margin:2px 0}
-      .jgu .scroll{overflow-x:auto}.jgu .note{font-size:12.5px;color:#556}
-      .jgu textarea{width:100%;box-sizing:border-box;font-size:14px;min-height:16em}.jgu input,.jgu select{font-size:15px;padding:6px;border:1px solid var(--line);border-radius:4px;box-sizing:border-box}
-      .jgu .gd{background:#f6f1e7;border:1px dashed var(--line);border-radius:6px;padding:10px;margin:8px 0}
+      .jgu .tag{font-size:11.5px;padding:2px 8px;border-radius:10px;display:inline-block;white-space:nowrap}.jgu .t-ok{background:#dcefe4;color:var(--ok)}.jgu .t-no{background:#f6dcd7;color:var(--red)}.jgu .t-w{background:#fff0c2;color:#7a5b00}.jgu .t-b{background:#e7effb;color:#274c77}
+      .jgu button.j,.jgu button.jl,.jgu button.jr,.jgu button.jgo{width:auto;min-height:0;line-height:1.3}
+      .jgu button.j{background:var(--ink);color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer;margin:2px 0;font-weight:700}
+      .jgu button.jgo{background:var(--red);color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:14px;cursor:pointer;margin:2px 0;font-weight:700}
+      .jgu button.jl{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer;margin:2px 0;font-weight:600}
+      .jgu button.jr{background:#fff;color:var(--red);border:1px solid var(--red);border-radius:6px;padding:5px 10px;font-size:13px;cursor:pointer;margin:2px 0}
+      .jgu .scroll{overflow-x:auto}.jgu .note{font-size:12.5px;color:#556;margin:4px 0}
+      .jgu textarea{width:100%;box-sizing:border-box;font-size:14px;min-height:16em}.jgu input,.jgu select{font-size:15px;padding:7px 9px;border:1px solid #b9b09e;border-radius:6px;box-sizing:border-box;background:#fff;color:var(--ink)}
+      .jgu .gd{background:#f6f1e7;border:1px dashed var(--line);border-radius:8px;padding:12px;margin:10px 0}
       .jgu td.chg{background:#fff0c2;font-weight:bold}.jgu .test{background:#fff3c4;color:#6b5200;font-size:11px;padding:1px 6px;border-radius:8px}
       .jgu .gd p{margin:6px 0}.jgu input{width:auto;margin:0}.jgu textarea{width:100%}
-      @media(min-width:960px){.jgu{font-size:22px}.jgu table{font-size:21px}.jgu th{font-size:17px}.jgu .note{font-size:18px}.jgu small{font-size:17px}
-        .jgu .jc h4{font-size:22px}.jgu button.j,.jgu button.jl,.jgu button.jr{font-size:17px;padding:9px 14px}.jgu input,.jgu select,.jgu textarea{font-size:18px}.jgu .tag{font-size:15px}}
-      @media(max-width:700px){.jgu .hide-sp{display:none}.jgu th,.jgu td{font-size:13px}}
+      .jgu .jgp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:10px 0}
+      .jgu .jgp-grid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#445;font-weight:600}
+      .jgu .jgp-grid input,.jgu .jgp-grid select{width:100%}
+      .jgu .jgp-kids{display:flex;flex-wrap:wrap;gap:8px 14px;margin:8px 0}
+      .jgu .jgp-kids label{display:inline-flex;align-items:center;gap:5px;font-size:14px;white-space:nowrap}
+      .jgu .jgp-yen{width:7.5em;text-align:right;font-variant-numeric:tabular-nums}
+      .jgu .jgp-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}
+      .jgu .jgb-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(180px,1.2fr) 120px minmax(140px,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+      .jgu .jgb-row:last-child{border-bottom:0}
+      .jgu .jgb-row.hi{outline:3px solid #e8833a;border-radius:6px;padding:10px 8px;background:#fff8ee}
+      .jgu .jgb-row select,.jgu .jgb-row input{width:100%}
+      @media(min-width:960px){.jgu{font-size:18px}.jgu table{font-size:16px}.jgu th{font-size:14px}.jgu .note{font-size:14px}.jgu small{font-size:13.5px}
+        .jgu .jc h4{font-size:19px}.jgu button.j,.jgu button.jgo,.jgu button.jl,.jgu button.jr{font-size:15px;padding:8px 14px}.jgu input,.jgu select,.jgu textarea{font-size:16px}.jgu .tag{font-size:13px}}
+      .jgu .show-sp{display:none}@media(max-width:700px){.jgu .hide-sp{display:none}.jgu .show-sp{display:block}.jgu th,.jgu td{font-size:13px}.jgu .jgb-row{grid-template-columns:1fr;gap:6px}}
     </style>`;
+  }
+
+  // ===== メールで届いた一覧表を入れる（代理入力）＋事業所番号を追加 =====
+  function proxySection(m) {
+    const offices = D.offices.filter(o => o.active && !o.is_test);
+    const rows = offices.map(o => {
+      const ocs = ocsForMonth(o.id);
+      if (!ocs.length && S.proxy !== o.id) return '';
+      const sub = latestSub(o.id);
+      const filled = ocs.filter(oc => { const r = rowOf(sub, oc.id); return r && r.total_yen != null; }).length;
+      let badge;
+      if (sub && filled > 0) badge = sub.source === 'leo_proxy_mail' ? '<span class="tag t-ok">入力済み（代理入力）</span>' : '<span class="tag t-ok">届いた</span>';
+      else badge = '<span class="tag t-no">まだ</span>';
+      return `<tr>
+        <td><b>${esc(o.name)}</b><br><small class="note">${esc(o.office_no || '番号なし')}</small><small class="note show-sp">${esc(o.service_kind || '')}／${ocs.map(c => esc(c.child)).join('、') || '—'}</small></td>
+        <td class="hide-sp">${esc(o.service_kind || '')}</td>
+        <td class="hide-sp">${ocs.map(c => esc(c.child)).join('、') || '—'}</td>
+        <td>${badge}</td>
+        <td style="text-align:right;white-space:nowrap"><button class="jl" onclick="jguOpenProxy(${o.id})">${sub && filled > 0 ? '直す' : '入れる'}</button></td>
+      </tr>`;
+    }).filter(Boolean).join('');
+
+    let formHtml = '';
+    if (S.proxy) {
+      const o = officeOf(S.proxy);
+      if (o) {
+        const ocs = ocsForMonth(o.id);
+        const sub = latestSub(o.id);
+        const prevSub = latestSub(o.id, D.prev);
+        const fRows = ocs.map(oc => {
+          const ci = childInfo(oc);
+          const cur = rowOf(sub, oc.id), prv = rowOf(prevSub, oc.id);
+          const val = cur && cur.total_yen != null ? String(cur.total_yen) : '';
+          // 同じ子の別サービス（この月に有効な別事業所）
+          const others = D.ocs.filter(x => x.id !== oc.id && x.child === oc.child && ocActiveIn(x, S.ym))
+            .map(x => officeOf(x.office_id)).filter(x => x && x.active && !x.is_test);
+          const sameCorp = others.filter(x => x.name === o.name);
+          const otherNote = (sameCorp.length ? sameCorp : others).map(x =>
+            `<span class="tag t-b">${esc(x.service_kind)} ${esc(x.office_no || '')} は別の行で入れます</span>`
+          ).join(' ') || '<small class="note">なし</small>';
+          return `<tr>
+            <td><b>${esc(oc.child)}</b></td>
+            <td>${last4(ci.jno)}</td>
+            <td class="n">${prv && prv.total_yen != null ? JGU.yen(prv.total_yen) + '円' : '—'}</td>
+            <td><input class="jgp-yen" id="jgp_y_${oc.id}" inputmode="numeric" autocomplete="off" value="${esc(val)}" placeholder="例 12000"> 円<br><small class="note">一覧表に載っていなければ空のまま</small></td>
+            <td class="hide-sp">${otherNote}</td>
+          </tr>`;
+        }).join('');
+        formHtml = `<div class="jc" id="jgu_proxy_box">
+          <h4>${esc(o.name)}（${esc(o.office_no || '番号なし')}・${esc(o.service_kind || '')}） ${m}月分</h4>
+          ${ocs.length ? `<div class="scroll"><table><tr><th>児童</th><th>受給者証</th><th class="n">前の月</th><th>届いた一覧表の総費用額</th><th class="hide-sp">同じ子の別サービス</th></tr>${fRows}</table></div>
+          <p style="margin-top:10px">メモ <input id="jgp_note" maxlength="300" style="width:min(360px,100%)" value="${esc((sub && sub.received_note) || '')}" placeholder="例：12/28 メールで受領"></p>
+          <div class="jgp-act"><button class="jgo" onclick="jguSaveProxy(${o.id})">保存する</button><button class="jl" onclick="jguCloseProxy()">やめる</button><small class="note">前に入れた分は消えず、新しい版として残ります。</small></div>`
+          : '<p class="note">この月にこの事業所の対象になっている児童がいません。</p><p><button class="jl" onclick="jguCloseProxy()">閉じる</button></p>'}
+        </div>`;
+      }
+    }
+
+    const addBox = S.addingOffice ? `<div class="gd" id="jgu_add_office_box">
+      <b>＋ 事業所番号を追加</b>
+      <div class="jgp-grid">
+        <label>事業所名<input id="jga_name" maxlength="200" placeholder="例：ひだまり学園"></label>
+        <label>事業所番号（10桁）<input id="jga_no" inputmode="numeric" maxlength="10" placeholder="例 2450200199"></label>
+        <label>サービス種類<select id="jga_kind">${JGU.KINDS.map(k => `<option>${esc(k)}</option>`).join('')}</select></label>
+        <label>開始月<input id="jga_from" value="${esc(S.ym)}" placeholder="YYYY-MM"></label>
+      </div>
+      <p style="margin:6px 0 4px;font-size:13px;font-weight:600;color:#445">この事業所を使う児童：</p>
+      <div class="jgp-kids">${D.kids.map((k, idx) => `<label><input type="checkbox" class="jga_kid" id="jga_k_${idx}" value="${esc(k.name)}"> ${esc(k.name)}</label>`).join('')}</div>
+      <p class="note">同じ番号がすでにあれば追加しません。同じ法人の別サービスは、名前が同じでも番号が違えば追加できます。</p>
+      <div class="jgp-act"><button class="jgo" onclick="jguAddOfficeSubmit()">追加して、この月の金額を入れる</button><button class="jl" onclick="jguToggleAddOffice(false)">やめる</button></div>
+    </div>` : '';
+
+    return `<div class="jc" id="jgu_proxy_sec">
+      <h4>メールで届いた一覧表を入れる（代理入力）</h4>
+      <p class="note">メールで一覧表を送ってくる事業所の分を、ここで入れます。同じ法人でも、事業所番号が違えば別の行になります。リンクは送りません。</p>
+      <div class="scroll"><table><tr><th>事業所</th><th class="hide-sp">サービス</th><th class="hide-sp">対象の児童</th><th>${m}月分</th><th></th></tr>${rows || '<tr><td colspan="5">事業所がありません。</td></tr>'}</table></div>
+      <div class="jgp-act"><button class="jl" onclick="jguToggleAddOffice(true)">＋ 事業所番号を追加</button><small class="note">届いた一覧表の事業所番号がまだ無いときに使います。</small></div>
+      ${addBox}
+    </div>${formHtml}`;
+  }
+
+  // ===== 他社が管理する子の結果票を入れる（B） =====
+  function kanriBSection(m) {
+    const left = new Set((D.infos || []).filter(i => i.left_on).map(i => i.name));
+    const list = (D.kanriB || []).filter(k => !left.has(k.child));
+    if (!list.length) return '';
+    const kmBy = {}; (D.kmonths || []).forEach(x => { kmBy[x.child] = x; });
+    const rows = list.map((k, i) => {
+      const km = kmBy[k.child] || {};
+      const done = km.result_kind != null && km.leo_burden != null;
+      const hi = S.receive && S.receive === k.child ? ' hi' : '';
+      return `<div class="jgb-row${hi}" id="jgu_rec_${i}" data-child="${esc(k.child)}">
+        <div><b>${esc(k.child)}</b><br><small class="note">${esc(k.kanri_office_name || '他事業所')}${k.kanri_office_no ? '（' + esc(k.kanri_office_no) + '）' : ''}</small><br>${done ? `<span class="tag t-ok">受領済み（管理結果【${km.result_kind}】）</span>` : '<span class="tag t-w">結果票がまだ</span>'}</div>
+        <div><small class="note">管理結果</small><select id="jgb_k_${i}">
+          <option value="">選ぶ</option>
+          <option value="1"${Number(km.result_kind) === 1 ? ' selected' : ''}>1：管理事業所で上限到達</option>
+          <option value="2"${Number(km.result_kind) === 2 ? ' selected' : ''}>2：上限額以内で調整なし</option>
+          <option value="3"${Number(km.result_kind) === 3 ? ' selected' : ''}>3：上限額を超え調整あり</option>
+        </select></div>
+        <div><small class="note">レオの負担額（円）</small><input id="jgb_b_${i}" inputmode="numeric" autocomplete="off" value="${km.leo_burden != null ? esc(String(km.leo_burden)) : ''}" placeholder="例 1273"></div>
+        <div><small class="note">メモ（任意）</small><input id="jgb_n_${i}" maxlength="200" value="${esc(km.note || '')}" placeholder="例：${m}月分 結果票受領"></div>
+        <div><button class="jgo" onclick="jguSaveReceive(${i})">保存する</button></div>
+      </div>`;
+    }).join('');
+    return `<div class="jc" id="jgu_kanri_b_box">
+      <h4>他社が管理する子の結果票を入れる（${m}月分）</h4>
+      <p class="note">他の事業所から届いた「上限額管理結果票」の「管理結果（1〜3）」と「レオの負担額」を入れます。保存すると実費画面の反映で使えます。</p>
+      ${rows}
+    </div>`;
   }
 
   LEO_VIEWS.jogan_uke = async function () {
     { const q = new URLSearchParams((location.hash.split('?')[1]) || '');
       if (/^\d{4}-\d{2}$/.test(q.get('ym') || '')) S.ym = q.get('ym');
-      S.focus = q.get('child') || ''; S.proxy = +(q.get('proxy') || 0) || 0;
+      if (q.has('child')) S.focus = q.get('child') || '';
+      if (q.has('proxy')) S.proxy = +(q.get('proxy') || 0) || 0;
+      if (q.has('receive')) S.receive = q.get('receive') || '';
       if (location.hash.includes('?')) try { history.replaceState(null, '', location.pathname + location.search + '#leo/jogan_uke'); } catch (e) {} }
     if (!S.ym) S.ym = defYm();
-    if (DEMO) return '<p>見本モードでは使えません。ログインして開いてください。</p>';
-    try { await load(); } catch (e) { return `<p>この画面は会長・事務・レオの管理者だけです。（${esc(e.message)}）</p>`; }
+    try { await load(); } catch (e) { return `<p>この画面は会長・事務・レオの管理者・請求担当だけです。（${esc(e.message)}）</p>`; }
     const [y, m] = S.ym.split('-').map(Number);
     const offices = D.offices.filter(o => o.active);
-    const ocsOf = o => D.ocs.filter(c => c.office_id === o.id && c.active);
+    const ocsOf = o => ocsForMonth(o.id);
     // 集まり具合
     const statusRows = offices.flatMap(o => ocsOf(o).map(oc => {
       const s = rowState(oc);
-      return `<tr><td>${esc(o.name)}${o.is_test ? ' <span class="test">見本</span>' : ''}</td><td>${last4(s.ci.jno)}<br><small>${esc(oc.child)}</small></td>
-        <td>${s.sub && s.total != null ? fmtAt(s.sub.submitted_at) + (s.sub.version > 1 ? `<br><small>第${s.sub.version}版</small>` : '') + (s.sub.source === 'leo_proxy_mail' ? '<br><span class="tag t-w">レオが代理入力（メール受領）</span>' : '') : '—'}${s.sub && s.sub.remarks ? `<br><small style="color:#b23a2a">備考：${esc(s.sub.remarks)}</small>` : ''}</td>
+      return `<tr><td>${esc(o.name)}${o.is_test ? ' <span class="test">見本</span>' : ''}<br><small class="note">${esc(o.service_kind || '')}</small></td><td>${last4(s.ci.jno)}<br><small>${esc(oc.child)}</small></td>
+        <td>${s.sub && s.total != null ? fmtAt(s.sub.submitted_at) + (s.sub.version > 1 ? `<br><small>第${s.sub.version}版</small>` : '') + (s.sub.source === 'leo_proxy_mail' ? '<br><span class="tag t-w">代理入力（メール受領）</span>' : '') : '—'}${s.sub && s.sub.remarks ? `<br><small style="color:#b23a2a">備考：${esc(s.sub.remarks)}</small>` : ''}</td>
         <td class="n">${s.total != null ? JGU.yen(s.total) : '—'}</td><td class="n">${s.ichi != null ? JGU.yen(s.ichi) + (s.ci.mushouka ? '<br><small>無償化</small>' : '') : '—'}</td>
         <td><span class="tag ${s.st[1]}">${esc(s.st[0])}</span>${s.f ? `<br><small>${esc(s.f.note || '')}</small><br><button class="jr" onclick="jguResolve(${s.f.id})">確かめた</button>` : ''}</td></tr>`;
     })).join('');
     // リンク
     const linkRows = offices.map(o => {
       const l = activeLink(o.id), [ls, lc] = linkState(l), n = ocsOf(o).length;
-      return `<tr><td><b>${esc(o.name)}</b>${o.is_test ? ' <span class="test">見本</span>' : ''}<br><small>${esc(o.office_no || '事業所番号なし')}・${n}人<br>開くときの確認：${o.tel ? '電話の下4桁' : '事業所番号'}</small></td>
+      return `<tr><td><b>${esc(o.name)}</b>${o.is_test ? ' <span class="test">見本</span>' : ''}<br><small>${esc(o.office_no || '事業所番号なし')}・${esc(o.service_kind || '')}・${n}人<br>開くときの確認：${o.tel ? '電話の下4桁' : '事業所番号'}</small></td>
         <td class="hide-sp"><small>${esc(o.contact_email || 'メール未登録')}</small></td>
         <td><span class="tag ${lc}">${ls}</span>${l ? `<br><small>締切 ${JGU.md(l.deadline)}<br>期限 ${JGU.md(JGU.lastDay(l.expires_at))}<br>${l.opened_at ? '開いた ' + fmtAt(l.opened_at) : 'まだ開かれていない'}</small>` : ''}</td>
         <td style="white-space:nowrap">${o.office_no && n ? `<button class="jl" onclick="jguIssue(${o.id})">${l ? '作り直す' : '発行'}</button>` : '<small class="note">番号と児童を登録すると発行できます</small>'}
-          ${n ? `<br><button class="jl" onclick="jguProxy(${o.id})">取り込む（メールで届いた分）</button>` : ''}
+          ${n ? `<br><button class="jl" onclick="jguOpenProxy(${o.id})">代理入力（メール分）</button>` : ''}
           ${l ? `<br><button class="jl" onclick="jguGuide(${o.id})">案内文</button><br><button class="jr" onclick="jguRevoke(${l.id})">無効にする</button>` : ''}</td></tr>`;
     }).join('');
     const ST = window.LEO_JG_STEPS;
-    if (S.focus || S.proxy) setTimeout(() => {
-      if (S.focus) { const i = resultGroups().findIndex(g => !g.test && g.child === S.focus), el = document.getElementById('jgu_g_' + i); if (el) { el.style.outline = '3px solid #e8833a'; el.scrollIntoView({ block: 'center' }); } S.focus = ''; }
-      if (S.proxy) { const id = S.proxy; S.proxy = 0; if (officeOf(id)) window.jguProxy(id); }
+    if (S.focus || S.proxy || S.receive) setTimeout(() => {
+      if (S.proxy) { const el = $('jgu_proxy_box'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+      else if (S.receive) { const el = document.querySelector(`#jgu_kanri_b_box .jgb-row[data-child="${CSS.escape(S.receive)}"]`) || $('jgu_kanri_b_box'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); S.receive = ''; }
+      else if (S.focus) { const i = resultGroups().findIndex(g => !g.test && g.child === S.focus), el = document.getElementById('jgu_g_' + i); if (el) { el.style.outline = '3px solid #e8833a'; el.scrollIntoView({ block: 'center' }); } S.focus = ''; }
     }, 50);
     return `${ST ? `<div class="jst">${ST.css()}${ST.headHtml(S.ym, 'uke', 'jguShift')}</div>` : '<h3>上限管理</h3>'}<div class="jgu sheet-scroll">${css()}
       ${S.msg ? `<div class="jc" style="background:#dcefe4">${S.msg}</div>` : ''}
+      ${proxySection(m)}
+      ${kanriBSection(m)}
       <div class="jc"><div class="stamp">${m}月分</div><h4>集まり具合</h4>
         <div class="scroll"><table><tr><th>事業所</th><th>児童</th><th>届いた日</th><th class="n">総費用額</th><th class="n">1割（自動）</th><th>状態</th></tr>${statusRows || '<tr><td colspan="6">事業所が登録されていません（下の事業所マスタで登録）。</td></tr>'}</table></div>
         <div id="jgu_vers">${versionPicker()}</div></div>
@@ -159,21 +332,84 @@
     </div>`;
   };
 
-  // メールで一覧表をくれた事業所の分を、レオが代理入力する（リンクは送らない）。新しい版として積む
-  window.jguProxy = async function (id) {
-    const o = officeOf(id), ocs = D.ocs.filter(c => c.office_id === id && c.active), rows = [];
+  // 代理入力フォームの開閉・保存（画面内フォーム。prompt は使わない）
+  window.jguOpenProxy = function (id) { S.proxy = +id || 0; S.addingOffice = false; S.msg = ''; renderLeoView('jogan_uke'); };
+  window.jguProxy = window.jguOpenProxy;
+  window.jguCloseProxy = function () { S.proxy = 0; renderLeoView('jogan_uke'); };
+  window.jguSaveProxy = async function (id) {
+    const o = officeOf(id), ocs = ocsForMonth(id), rows = [];
     for (const oc of ocs) {
-      const v = prompt(`${o.name}／${oc.child}（${last4(childInfo(oc).jno).replace(/<[^>]+>/g, '')}）\n届いた書類の総費用額（円）。載っていなければ空のまま OK`, '');
-      if (v === null) return;
-      const t = JGU.parseYen(v);
-      if (String(v).trim() !== '' && (t == null || Number.isNaN(t))) return alert('金額の形が違います：' + v);
-      if (String(v).trim() !== '') rows.push({ oc_id: oc.id, total_yen: t });
+      const el = $('jgp_y_' + oc.id);
+      const raw = el ? el.value : '';
+      const t = JGU.parseYen(raw);
+      if (String(raw).trim() !== '' && (t == null || Number.isNaN(t))) return alert(`${oc.child}：金額の形が違います（${raw}）`);
+      if (String(raw).trim() !== '') rows.push({ oc_id: oc.id, total_yen: t });
     }
-    if (!rows.length) return alert('金額が1つもありません。');
-    const note = prompt('メモ（例：12/1 メールで受領）', '') ?? '';
-    if (!confirm(`${o.name}の${S.ym.replace('-', '年')}月分として、レオが代理入力（メール受領）します。前の版は消えません。よいですか？`)) return;
-    try { const v = await rpcSb('leo_jg_proxy_submit', { p_ym: S.ym, p_office_id: id, p_service_kind: o.service_kind, p_rows: rows, p_note: note });
-      S.msg = `${o.name}：代理入力を第${v}版として保存しました。`; renderLeoView('jogan_uke');
+    if (!rows.length) return alert('金額が1つも入っていません。');
+    const note = ($('jgp_note') && $('jgp_note').value.trim()) || '';
+    if (DEMO) {
+      const v = D.subs.filter(s => s.ym === S.ym && s.office_id === id).length + 1;
+      D.subs.push({ id: Date.now(), ym: S.ym, office_id: id, version: v, service_kind: o.service_kind, contact: 'レオが代理入力（メール受領）', source: 'leo_proxy_mail', received_note: note, submitted_at: new Date().toISOString(), leo_jg_sub_row: rows.map(r => ({ oc_id: r.oc_id, child: (ocs.find(c => c.id === r.oc_id) || {}).child || '', total_yen: r.total_yen })) });
+      S.proxy = 0; S.msg = `${esc(o.name)}（${esc(o.service_kind)}）：代理入力を第${v}版として保存しました（見本）。`; renderLeoView('jogan_uke'); return;
+    }
+    try {
+      const v = await rpcSb('leo_jg_proxy_submit', { p_ym: S.ym, p_office_id: id, p_service_kind: o.service_kind, p_rows: rows, p_note: note });
+      S.proxy = 0;
+      S.msg = `${esc(o.name)}（${esc(o.service_kind)}）：代理入力を第${v}版として保存しました。`;
+      renderLeoView('jogan_uke');
+    } catch (e) { alert('保存できませんでした：' + e.message); }
+  };
+
+  window.jguToggleAddOffice = function (on) { S.addingOffice = !!on; if (on) S.proxy = 0; renderLeoView('jogan_uke'); };
+  window.jguAddOfficeSubmit = async function () {
+    const name = ($('jga_name') && $('jga_name').value.trim()) || '';
+    const no = ($('jga_no') && $('jga_no').value.trim().replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))) || '';
+    const kind = ($('jga_kind') && $('jga_kind').value) || '放課後等デイサービス';
+    const fromYm = ($('jga_from') && $('jga_from').value.trim()) || S.ym;
+    if (!name) return alert('事業所名を入れてください。');
+    if (!/^\d{10}$/.test(no)) return alert('事業所番号は10桁の数字で入れてください。');
+    if (fromYm && !/^\d{4}-(0[1-9]|1[0-2])$/.test(fromYm)) return alert('開始月は 2026-12 の形で入れてください。');
+    if (D.offices.some(o => !o.is_test && o.office_no === no)) return alert(`事業所番号 ${no} はすでに登録されています。同じ番号は追加できません。`);
+    const kids = [...document.querySelectorAll('.jga_kid:checked')].map(el => el.value);
+    if (!kids.length) return alert('この事業所を使う児童を1人以上選んでください。');
+    if (DEMO) {
+      const nid = Math.max(100, ...D.offices.map(o => o.id)) + 1;
+      D.offices.push({ id: nid, office_no: no, name, service_kind: kind, active: true, is_test: false, sort_no: D.offices.length + 1 });
+      kids.forEach((k, i) => D.ocs.push({ id: Date.now() + i, office_id: nid, child: k, active: true, sort_no: i + 1, from_ym: fromYm || null, to_ym: null }));
+      S.addingOffice = false; S.proxy = nid; S.msg = `${esc(name)}（${esc(no)}・${esc(kind)}）を追加しました（見本）。続けて金額を入れてください。`; renderLeoView('jogan_uke'); return;
+    }
+    try {
+      const r = await sb('leo_jg_office', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ name, office_no: no, service_kind: kind, active: true, sort_no: D.offices.length + 1 }) });
+      const oid = r && r[0] && r[0].id;
+      if (!oid) throw new Error('事業所を追加できませんでした');
+      await sb('leo_jg_office_child', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(kids.map((k, i) => ({ office_id: oid, child: k, active: true, sort_no: i + 1, from_ym: fromYm || null }))) });
+      S.addingOffice = false; S.proxy = oid;
+      S.msg = `${esc(name)}（${esc(no)}・${esc(kind)}）を追加しました。続けてこの月の金額を入れてください。`;
+      renderLeoView('jogan_uke');
+    } catch (e) { alert('追加できませんでした：' + e.message); }
+  };
+
+  // 他社管理の結果票保存（leo_jgs_receive）
+  window.jguSaveReceive = async function (i) {
+    const left = new Set((D.infos || []).filter(x => x.left_on).map(x => x.name));
+    const list = (D.kanriB || []).filter(k => !left.has(k.child));
+    const k = list[i]; if (!k) return;
+    const rk = Number($('jgb_k_' + i).value || 0);
+    const lbRaw = $('jgb_b_' + i).value;
+    const lb = JGU.parseYen(lbRaw);
+    const note = ($('jgb_n_' + i) && $('jgb_n_' + i).value.trim()) || '';
+    if (![1, 2, 3].includes(rk)) return alert('管理結果（1・2・3）を選んでください。');
+    if (lb == null || Number.isNaN(lb) || lb < 0) return alert('レオの負担額を数字で入れてください（0円は 0）。');
+    if (DEMO) {
+      const ex = D.kmonths.find(x => x.child === k.child);
+      if (ex) Object.assign(ex, { result_kind: rk, leo_burden: lb, note });
+      else D.kmonths.push({ ym: S.ym, child: k.child, result_kind: rk, leo_burden: lb, note });
+      S.msg = `${esc(k.child)}：結果票（管理結果【${rk}】・レオ負担額 ${JGU.yen(lb)}円）を保存しました（見本）。`; renderLeoView('jogan_uke'); return;
+    }
+    try {
+      await rpcSb('leo_jgs_receive', { p_ym: S.ym, p_child: k.child, p_result_kind: rk, p_leo_burden: lb, p_note: note });
+      S.msg = `${esc(k.child)}：結果票（管理結果【${rk}】・レオ負担額 ${JGU.yen(lb)}円）を保存しました。`;
+      renderLeoView('jogan_uke');
     } catch (e) { alert('保存できませんでした：' + e.message); }
   };
 
@@ -181,11 +417,11 @@
   function versionPicker() {
     const offs = D.offices.filter(o => D.subs.some(s => s.office_id === o.id && s.ym === S.ym));
     if (!offs.length) return '';
-    return `<p style="margin-top:10px"><b>送られてきた版を見る・比べる：</b><select id="jgu_vo" onchange="jguShowVers()"><option value="">事業所を選ぶ</option>${offs.map(o => `<option value="${o.id}">${esc(o.name)}（${D.subs.filter(s => s.office_id === o.id && s.ym === S.ym).length}版）</option>`).join('')}</select></p><div id="jgu_vbox"></div>`;
+    return `<p style="margin-top:10px"><b>送られてきた版を見る・比べる：</b><select id="jgu_vo" onchange="jguShowVers()"><option value="">事業所を選ぶ</option>${offs.map(o => `<option value="${o.id}">${esc(o.name)}（${esc(o.service_kind)}・${D.subs.filter(s => s.office_id === o.id && s.ym === S.ym).length}版）</option>`).join('')}</select></p><div id="jgu_vbox"></div>`;
   }
   window.jguShowVers = function () {
     const id = +$('jgu_vo').value, box = $('jgu_vbox'); if (!id) { box.innerHTML = ''; return; }
-    const subs = D.subs.filter(s => s.office_id === id && s.ym === S.ym), ocs = D.ocs.filter(c => c.office_id === id);
+    const subs = D.subs.filter(s => s.office_id === id && s.ym === S.ym), ocs = ocsForMonth(id);
     const head = subs.map(s => `<th class="n">第${s.version}版<br><small>${fmtAt(s.submitted_at)}</small></th>`).join('');
     const body = ocs.map(oc => `<tr><td>${last4(childInfo(oc).jno)}</td>${subs.map((s, i) => { const r = rowOf(s, oc.id), p = i ? rowOf(subs[i - 1], oc.id) : null, v = r ? r.total_yen : null, pv = p ? p.total_yen : null;
       return `<td class="n ${i && v !== pv ? 'chg' : ''}">${JGU.yen(v)}${r && r.num_wrong ? '<br><small>利用者ではない</small>' : ''}</td>`; }).join('')}</tr>`).join('');
@@ -196,7 +432,7 @@
   // ===== 管理結果 =====
   function resultGroups() {
     const g = {};
-    D.ocs.filter(c => c.active).forEach(oc => {
+    D.ocs.filter(c => ocActiveIn(c, S.ym)).forEach(oc => {
       const o = officeOf(oc.office_id); if (!o || !o.active) return;
       const k = (o.is_test ? 't|' : 'r|') + oc.child;
       (g[k] = g[k] || { child: oc.child, test: o.is_test, items: [] }).items.push(oc);
@@ -204,16 +440,29 @@
     return Object.values(g);
   }
   function groupCalc(gr) {
-    const ci = childInfo(gr.items[0]), others = [], problems = [];
+    const ci = childInfo(gr.items[0]), others = [], problems = [], missing = [];
+    const m = +String(S.ym || '').slice(5);
     gr.items.forEach(oc => {
       const s = rowState(oc);
-      if (s.f) problems.push(`${s.o.name}：「利用者ではない」連絡の確認待ち`);
-      else if (s.total == null) problems.push(`${s.o.name}：未提出`);
-      else others.push({ office_id: s.o.id, office_no: s.o.office_no, name: s.o.name, total: s.total });
+      if (s.f) {
+        problems.push(`${s.o.name}：「利用者ではない」連絡の確認待ち`);
+        missing.push({ child: gr.child, tag: '確認待ち', cls: 't-no', reason: `${s.o.name}（${s.o.service_kind} ${s.o.office_no || ''}）から「利用者ではない」連絡の確認待ちです`, act: { type: 'uke', child: gr.child, label: '受付所を開く ›' } });
+      } else if (s.total == null) {
+        problems.push(`${s.o.name}：未提出`);
+        missing.push({ child: gr.child, tag: '一覧表がまだ', cls: 't-no', reason: `${s.o.name}（${s.o.service_kind} ${s.o.office_no || ''}）の${m}月分の総費用額がまだ入っていません`, act: { type: 'proxy', officeId: s.o.id, label: '代理入力を開く ›' } });
+      } else {
+        others.push({ office_id: s.o.id, office_no: s.o.office_no, name: s.o.name, total: s.total });
+      }
     });
-    if (ci.cap == null || ci.cap === '') problems.push('上限月額が台帳（利用者情報）にありません');
-    if (!ci.jno) problems.push('受給者証番号が台帳にありません');
-    return { ci, others, problems };
+    if (ci.cap == null || ci.cap === '') {
+      problems.push('上限月額が台帳（利用者情報）にありません');
+      missing.push({ child: gr.child, tag: '台帳に欠け', cls: 't-w', reason: '上限月額が台帳（利用者情報）にありません', act: null });
+    }
+    if (!ci.jno) {
+      problems.push('受給者証番号が台帳にありません');
+      missing.push({ child: gr.child, tag: '台帳に欠け', cls: 't-w', reason: '受給者証番号が台帳にありません', act: null });
+    }
+    return { ci, others, problems, missing };
   }
   function resultSection() {
     const groups = resultGroups();
@@ -250,6 +499,11 @@
     if (!confirm(`${gr.child}：管理結果 ${c.kind}、レオ ${JGU.yen(v)}円で確定します。先方の画面にも出ます。よいですか？`)) return;
     const sheet = { ym: S.ym, city_no: ci.city, jukyusha_no: ci.jno, guardian: ci.guardian, child: gr.child, cap: c.cap, kind: c.kind,
       lines: c.lines, sumTotal: c.sumTotal, sumBurden: c.sumBurden, sumAfter: c.sumAfter, made_on: today() };
+    if (DEMO) {
+      const ver = D.results.filter(r => r.child === gr.child && r.is_test === gr.test).length + 1;
+      D.results.push({ id: Date.now(), ym: S.ym, child: gr.child, version: ver, result_kind: c.kind, cap: c.cap, leo_total: v, lines: c.lines, sheet, is_test: gr.test, created_at: new Date().toISOString() });
+      S.msg = `${esc(gr.child)}の結果票（第${ver}版）を作りました（見本）。`; renderLeoView('jogan_uke'); return;
+    }
     try {
       const ver = await rpcSb('leo_jg_save_result', { p_ym: S.ym, p_child: gr.child, p_kind: c.kind, p_cap: c.cap, p_leo_total: v, p_leo_source: source, p_lines: c.lines, p_sheet: sheet, p_is_test: gr.test });
       S.msg = `${esc(gr.child)}の結果票（第${ver}版）を作りました。「第${ver}版」を押すと結果票が開きます（印刷→PDFに保存）。`;
@@ -258,27 +512,44 @@
   };
   // 実費画面「上限額管理結果を反映」から使う（leo_jippi.js）。その月のレオが管理する子のうち、他の事業所の金額がそろった子の結果票を、
   // 「確定して結果票を作る」と同じ計算・同じ保存（leo_jg_save_result）で作る。最新の版と同じ内容なら作らない。見本（テスト事業所）は対象外。
-  // 戻り値：{ made:[{child,version,kind}], same:[child], skip:[{child,reason}] }。保護者確認が「相違あり」の子は作らずに skip に入れる
+  // 戻り値：{ made:[{child,version,kind}], same:[child], skip:[{child,reason}], missing:[{child,tag,cls,reason,act}] }。
   window.jguAutoResults = async function (ym) {
-    const keep = S.ym, out = { made: [], same: [], skip: [] };
+    const keep = S.ym, out = { made: [], same: [], skip: [], missing: [] };
     const sameLines = (a, b) => Array.isArray(a) && a.length === b.length && b.every((l, i) => String(a[i].office_id) === String(l.office_id) && Number(a[i].total) === Number(l.total) && Number(a[i].after) === Number(l.after));
     S.ym = ym;
     try {
       await load();
       for (const gr of resultGroups()) {
         if (gr.test) continue;
-        const { ci, others, problems } = groupCalc(gr), key = 'r|' + gr.child, ask = S.leoAsk[key] || [];
+        const { ci, others, problems, missing } = groupCalc(gr), key = 'r|' + gr.child, ask = S.leoAsk[key] || [];
         if (ask.length === 1 && ask[0] === 'この月のレオの日誌・実績がありません') continue;   // この月にレオを使っていない
-        ask.forEach(a => problems.push('レオの金額 要確認（' + a + '）'));
+        ask.forEach(a => {
+          problems.push('レオの金額 要確認（' + a + '）');
+          missing.push({ child: gr.child, tag: '記録に欠け', cls: 't-w', reason: 'レオの日誌・実績に欠けがあります（' + a + '）', act: { type: 'uke', child: gr.child, label: '受付所を開く ›' } });
+        });
         const v = S.leoAuto[key] != null ? Number(S.leoAuto[key]) : null;
-        if ((v == null || Number.isNaN(v)) && !problems.length) problems.push('レオの総費用額が出せません');
-        if (confOf(gr.child).st === 'diff') problems.push('保護者確認が「相違あり」（直し待ち）');
-        if (problems.length) { out.skip.push({ child: gr.child, reason: problems.join('／') }); continue; }
+        if ((v == null || Number.isNaN(v)) && !problems.length) {
+          problems.push('レオの総費用額が出せません');
+          missing.push({ child: gr.child, tag: '記録に欠け', cls: 't-w', reason: 'レオの総費用額が出せません', act: { type: 'uke', child: gr.child, label: '受付所を開く ›' } });
+        }
+        if (confOf(gr.child).st === 'diff') {
+          problems.push('保護者確認が「相違あり」（直し待ち）');
+          missing.push({ child: gr.child, tag: '相違あり', cls: 't-no', reason: '保護者確認が「相違あり」（直し待ち）です', act: { type: 'uke', child: gr.child, label: '受付所を開く ›' } });
+        }
+        if (problems.length) {
+          out.skip.push({ child: gr.child, reason: problems.join('／') });
+          missing.forEach(x => out.missing.push(x));
+          continue;
+        }
         const c = JGU.calc({ cap: ci.cap, mushouka: ci.mushouka, leo: { total: v }, others });
         const last = latestResult(gr.child, false);
         if (last && !last.provisional && Number(last.result_kind) === Number(c.kind) && sameLines(last.lines, c.lines)) { out.same.push(gr.child); continue; }
         const sheet = { ym, city_no: ci.city, jukyusha_no: ci.jno, guardian: ci.guardian, child: gr.child, cap: c.cap, kind: c.kind,
           lines: c.lines, sumTotal: c.sumTotal, sumBurden: c.sumBurden, sumAfter: c.sumAfter, made_on: today() };
+        if (DEMO) {
+          out.made.push({ child: gr.child, version: 1, kind: c.kind });
+          continue;
+        }
         const ver = await rpcSb('leo_jg_save_result', { p_ym: ym, p_child: gr.child, p_kind: c.kind, p_cap: c.cap, p_leo_total: v, p_leo_source: 'auto', p_lines: c.lines, p_sheet: sheet, p_is_test: false });
         out.made.push({ child: gr.child, version: ver, kind: c.kind });
       }
@@ -295,7 +566,7 @@
   };
 
   // ===== リンク =====
-  window.jguShift = d => { S.ym = ymAdd(S.ym, d); S.msg = ''; S.open = {}; renderLeoView('jogan_uke'); };
+  window.jguShift = d => { S.ym = ymAdd(S.ym, d); S.msg = ''; S.open = {}; S.proxy = 0; renderLeoView('jogan_uke'); };
   window.jguIssueAll = async function () {
     const [, m] = S.ym.split('-').map(Number);
     if (!confirm(`${m}月分のリンクを、全事業所（見本を除く）まとめて発行します。すでにあるリンクは作り直しになり、前のリンクは使えなくなります。よいですか？`)) return;
@@ -338,10 +609,11 @@
   // ===== 事業所マスタ =====
   function masterSection() {
     const kidsOpt = D.kids.map(k => k.name);
+    const fmtRange = c => (c.from_ym || c.to_ym) ? `（${c.from_ym || ''}〜${c.to_ym || ''}）` : '';
     const list = D.offices.map(o => {
-      const cs = D.ocs.filter(c => c.office_id === o.id && c.active).map(c => c.child);
+      const cs = D.ocs.filter(c => c.office_id === o.id && c.active).map(c => esc(c.child) + esc(fmtRange(c)));
       return `<tr style="${o.active ? '' : 'opacity:.6'}"><td><b>${esc(o.name)}</b>${o.is_test ? ' <span class="test">見本</span>' : ''}<br><small>${esc(o.office_no || '番号未登録')}・${esc(o.service_kind)}<br>電話 ${esc(o.tel || '未登録')}</small></td>
-        <td class="hide-sp"><small>${esc(o.contact_name || '')}<br>${esc(o.contact_email || 'メール未登録')}</small></td><td><small>${cs.map(esc).join('、') || '—'}</small></td>
+        <td class="hide-sp"><small>${esc(o.contact_name || '')}<br>${esc(o.contact_email || 'メール未登録')}</small></td><td><small>${cs.join('、') || '—'}</small></td>
         <td>${o.is_test ? '' : `<button class="jl" onclick="jguEdit(${o.id})">直す</button>`}</td></tr>`;
     }).join('');
     return `<details class="jc" id="jgu_master"><summary style="cursor:pointer;font-weight:bold">事業所マスタ（相手事業所・電話・担当者メール・対象児童）</summary>
@@ -393,8 +665,6 @@
     try {
       const ms = await sb('leo_jogan_master?side=eq.レオが管理&active=eq.true&order=sort_no');
       const by = {}; ms.forEach(m => (by[m.partner_name] = by[m.partner_name] || { email: m.partner_email, kids: [] }).kids.push(m.child));
-      // 名前が同じ事業所があるか、児童がもう全員どこかの事業所につながっていれば取り込まない
-      // （台帳は児童1人に相手先1つなので、分けた事業所・足した事業所を取り込みで元に戻さないため）
       const cp0 = x => String(x || '').replace(/[\s　]/g, ''), real = new Set(D.offices.filter(o => !o.is_test).map(o => o.id));
       const linked = k => D.ocs.some(c => c.active && real.has(c.office_id) && cp0(c.child) === cp0(k));
       const names = Object.keys(by).filter(n => !D.offices.some(o => o.name === n) && !by[n].kids.every(linked));

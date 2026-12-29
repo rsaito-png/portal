@@ -1070,7 +1070,7 @@ let BILLING = false;
 // 請求・上限管理の担当フラグ（role「事務」とは別。経理・口座・マイナンバーの権限は付かない）
 const canSeikyu = () => canManage() || !!BILLING;
 const isSeikyuClerk = () => !!BILLING && !canManage() && !IS_CHAIR && ROLE !== '事務';
-const SEIKYU_PATHS = { leo: ['jogan', 'jogan_list', 'jogan_uke', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] };
+const SEIKYU_PATHS = { leo: ['jogan', 'jogan_list', 'jogan_uke', 'jippi', 'seikyu'], kintoun: ['seikyu', 'jisseki'], chamu: ['billing'] };
 function seikyuAllowedTile(o, t) {
   const href = String((t && t[2]) || ''), allow = o && SEIKYU_PATHS[o.id];
   return !!(allow && allow.some(sub => href === '#' + o.id + '/' + sub));

@@ -159,86 +159,101 @@ window.jiUseCalc = async i => {
   jiSay('計算した額にしました。'); renderLeoView('jippi');
 };
 
-// ===== 「上限額管理結果を反映」（2026-12-11 齊藤さん承認） =====
-// 押す → leo_jippi_intake_request が依頼を積み、上限管理botを起動（Webhook）。ボットが届いたメールから他事業所の金額・届いた結果票を入れて「完了」にする。
-// 画面は開いている間だけ依頼の状態を見に行き（定期巡回はしない）、完了したら レオが管理する子の結果票を作り（leo_jogan_uke.js の jguAutoResults）、利用料を入れる。
-let JI_REQ = null;       // この月のいちばん新しい依頼
-let JI_POLL = null;      // 状態を見に行くタイマー（画面を離れたら止まる）
+// ===== 「上限額管理結果を反映」（2026-12-29 ポータル完結化） =====
+// 押したその場でポータル内のデータだけで結果票づくり（jguAutoResults）と利用料入力（JippiBurden.compute → jiApplyFill）を行う。
+// メールは読まない・bot/Webhookは呼ばない。記録として leo_jippi_intake_record で完了行だけ残す。
+let JI_REQ = null;       // この月のいちばん新しい反映記録
 let JI_OPEN = {};        // 詳細を開いている児童
-let JI_READY = {};       // 児童名 → コピーできなかった文面（「もう一度押すとコピー」で、押した瞬間に同期でコピーする）
-let JI_DAYSOPEN = {};    // 日別の明細を開いている児童（描き直しても開いたまま）
+let JI_READY = {};       // 児童名 → コピーできなかった文面
+let JI_DAYSOPEN = {};    // 日別の明細を開いている児童
 let JI_STAGE = '';       // 'screen'＝結果票と利用料を入れている最中
-const JI_STALE_MS = 30 * 60 * 1000;
 const jiHm = t => t ? new Date(t).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' }) : '';
-const jiReqBusy = q => !!q && ['受付', '処理中'].includes(q.status) && Date.now() - new Date(q.created_at).getTime() < JI_STALE_MS;
 async function jiReqLoad(ym, id) {
-  if (DEMO) return null;
+  if (DEMO) return JI_REQ && JI_REQ.ym === ym ? JI_REQ : null;
   try {
     const q = id ? `id=eq.${id}` : `ym=eq.${ym}&is_test=eq.false&order=id.desc&limit=1`;
     const r = await sb(`leo_jippi_intake_req?${q}&select=id,ym,status,kicked,created_at,started_at,finished_at,result,result_text,screen_claimed_at,screen_result`);
     return (r && r[0]) || null;
   } catch (e) { return null; }
 }
-const jiOnPage = () => /^#leo\/jippi/.test(location.hash);
-function jiPollStop() { if (JI_POLL) { clearTimeout(JI_POLL); JI_POLL = null; } }
-function jiPollStart() {
-  jiPollStop();
-  if (!JI_REQ || DEMO) return;
-  const id = JI_REQ.id, ym = JI_REQ.ym;
-  JI_POLL = setTimeout(async () => {
-    JI_POLL = null;
-    if (!jiOnPage() || JI_MONTH !== ym) return;
-    const q = await jiReqLoad(ym, id);
-    if (!q) return jiPollStart();
-    JI_REQ = q;
-    if (jiReqBusy(q)) { const t = $('jxbusy'); if (t) t.textContent = jiBusyText(q); return jiPollStart(); }
-    if (['完了', '失敗'].includes(q.status) && !q.screen_claimed_at) return jiAfterBot(q);
-    renderLeoView('jippi');
-  }, 5000);
-}
-function jiBusyText(q) {
-  if (JI_STAGE === 'screen') return '結果票と利用料を入れています…';
-  return `上限管理botが届いたメールを読んでいます…（${jiHm(q.created_at)}開始・${q.status === '処理中' ? '読み取り中・' : ''}数分かかります）`;
-}
-// ボットが終わったあと（または起動できなかったとき）：結果票を作る → 利用料を計算して入れる → 結果を依頼に書く
-async function jiAfterBot(q) {
-  if (JI_STAGE) return;
-  let claimed = false;
-  try { claimed = await sb('rpc/leo_jippi_intake_claim', { method: 'POST', body: JSON.stringify({ p_id: q.id }) }); } catch (e) { jiSay(e.message); }
-  if (!claimed) { JI_REQ = await jiReqLoad(q.ym, q.id) || q; if (jiOnPage()) renderLeoView('jippi'); return; }
-  JI_STAGE = 'screen'; JI_BUSY = true;
-  const out = { made: [], filled: [], check: [], manual: [], err: '' };
-  try {
-    if (jiOnPage()) { const t = $('jxbusy'); if (t) t.textContent = jiBusyText(q); }
-    if (window.jguAutoResults) {
-      try { const a = await window.jguAutoResults(q.ym); out.made = a.made; a.skip.forEach(s => out.check.push({ child: s.child, reason: '結果票を作れません：' + s.reason })); }
-      catch (e) { out.err = '結果票を作れませんでした：' + e.message; }
-    } else out.err = '結果票の部品が読み込めませんでした。';
-    JI_ROWS = await sb(`leo_jippi?ym=eq.${q.ym}&order=child`);
-    if (window.leoJoganSend && window.leoJoganSend.leoCostsForMonth) await window.leoJoganSend.leoCostsForMonth(q.ym, true);
-    JI_CALC = await jiCalcLoad(q.ym);
-    if (JI_CALC_ERR) out.err = (out.err ? out.err + '／' : '') + JI_CALC_ERR;
-    const p = jiFillPlan(), f = await jiApplyFill(p);
-    out.filled = f.filled; if (f.err) out.err = (out.err ? out.err + '／' : '') + '利用料を入れる途中で止まりました：' + f.err;
-    out.manual = p.manual;
-    p.hold.forEach(n => { if (!out.check.some(c => c.child === n)) { const c = JI_CALC[n] || {}; out.check.push({ child: n, reason: String(c.note || '利用料を計算できません').replace(/^⚠\s*/, '') }); } });
-    try { await sb('rpc/leo_jippi_intake_screen_done', { method: 'POST', body: JSON.stringify({ p_id: q.id, p_result: out }) }); } catch (e) { /* 表示は手元の結果で出す */ }
-  } catch (e) { out.err = (out.err ? out.err + '／' : '') + e.message; }
-  finally { JI_STAGE = ''; JI_BUSY = false; }
-  JI_REQ = Object.assign({}, await jiReqLoad(q.ym, q.id) || q); if (!JI_REQ.screen_result) JI_REQ.screen_result = out;
-  if (jiOnPage() && JI_MONTH === q.ym) renderLeoView('jippi');
+function jiPollStop() {}
+function jiActionHref(ym, act) {
+  if (!act) return '';
+  if (act.type === 'proxy' && act.officeId) return `#leo/jogan_uke?ym=${ym}&proxy=${act.officeId}`;
+  if (act.type === 'kanri_b' && act.child) return `#leo/jogan_uke?ym=${ym}&receive=${encodeURIComponent(act.child)}`;
+  if (act.type === 'uke' && act.child) return `#leo/jogan_uke?ym=${ym}&child=${encodeURIComponent(act.child)}`;
+  return `#leo/jogan_uke?ym=${ym}`;
 }
 window.jiReflect = async () => {
   if (JI_BUSY || JI_STAGE) return;
-  const m = +JI_MONTH.slice(5);
-  if (DEMO) { jiSay('見本モードでは上限管理botを起動しません。'); return; }
-  if (!confirm(`${m}月分の上限額管理結果を反映します。\n\n上限管理botが届いたメールを読み、結果票と利用料を入れます（数分かかります）。\nメールの送信や保護者への連絡はしません。手で直した利用料は変えません。\n\nよいですか？`)) return;
-  let r;
-  try { r = await sb('rpc/leo_jippi_intake_request', { method: 'POST', body: JSON.stringify({ p_ym: JI_MONTH }) }); }
-  catch (e) { jiSay('反映を始められませんでした：' + e.message); return; }
-  JI_MSG = '';
-  JI_REQ = await jiReqLoad(JI_MONTH, r && r.id);
-  if (JI_REQ && !jiReqBusy(JI_REQ) && !JI_REQ.screen_claimed_at) { renderLeoView('jippi'); return jiAfterBot(JI_REQ); }
+  const ym = JI_MONTH, m = +ym.slice(5);
+  if (DEMO) {
+    JI_REQ = {
+      id: 1, ym, status: '完了', kicked: false, finished_at: new Date().toISOString(),
+      screen_result: {
+        made: [{ child: '森 ゆうと', version: 1, kind: 3 }],
+        filled: [
+          { child: '森 ゆうと', from: 0, to: 2290 },
+          { child: '藤田 そう', from: 0, to: 2418 },
+          { child: '山口 はな', from: 0, to: 0 },
+          { child: '大野 りく', from: 0, to: 0 }
+        ],
+        missing: [
+          { child: '北川 みお', tag: '一覧表がまだ', cls: 't-no', reason: `ひだまり学園（保育所等訪問支援 2450200102）の${m}月分の総費用額がまだ入っていません`, act: { type: 'proxy', officeId: 102, label: '代理入力を開く ›' } },
+          { child: '青木 はる', tag: '一覧表がまだ', cls: 't-no', reason: `ひだまり学園（保育所等訪問支援 2450200102）の${m}月分の総費用額がまだ入っていません`, act: { type: 'proxy', officeId: 102, label: '代理入力を開く ›' } },
+          { child: '佐々木 いつき', tag: '結果票がまだ', cls: 't-w', reason: '他の事業所が管理している子です。届いた結果票の「管理結果」と「レオの負担額」を入れてください', act: { type: 'kanri_b', child: '佐々木 いつき', label: '結果票を入れる ›' } }
+        ],
+        check: [],
+        manual: [],
+        err: ''
+      }
+    };
+    JI_MSG = '';
+    renderLeoView('jippi');
+    return;
+  }
+  if (!confirm(`${m}月分の上限額管理結果を反映します。\n\nポータルに入っているデータだけで、結果票の作成と利用料の入力を行います（メールは読みません）。\nメールの送信や保護者への連絡はしません。手で直した利用料は変えません。\n\nよいですか？`)) return;
+  JI_STAGE = 'screen'; JI_BUSY = true; JI_MSG = '';
+  renderLeoView('jippi');
+  const out = { made: [], filled: [], missing: [], check: [], manual: [], err: '' };
+  try {
+    if (window.jguAutoResults) {
+      try {
+        const a = await window.jguAutoResults(ym);
+        out.made = a.made || [];
+        (a.missing || []).forEach(x => out.missing.push(x));
+        (a.skip || []).forEach(s => out.check.push({ child: s.child, reason: '結果票を作れません：' + s.reason }));
+      } catch (e) { out.err = '結果票を作れませんでした：' + e.message; }
+    } else out.err = '結果票の部品が読み込めませんでした。';
+    JI_ROWS = await sb(`leo_jippi?ym=eq.${ym}&order=child`);
+    if (window.leoJoganSend && window.leoJoganSend.leoCostsForMonth) await window.leoJoganSend.leoCostsForMonth(ym, true);
+    JI_CALC = await jiCalcLoad(ym);
+    if (JI_CALC_ERR) out.err = (out.err ? out.err + '／' : '') + JI_CALC_ERR;
+    const p = jiFillPlan(), f = await jiApplyFill(p);
+    out.filled = f.filled;
+    if (f.err) out.err = (out.err ? out.err + '／' : '') + '利用料を入れる途中で止まりました：' + f.err;
+    out.manual = p.manual;
+    p.hold.forEach(n => {
+      const c = JI_CALC[n] || {};
+      const reason = String(c.note || '利用料を計算できません').replace(/^⚠\s*/, '');
+      if (!out.check.some(x => x.child === n)) out.check.push({ child: n, reason });
+      if (!out.missing.some(x => x.child === n)) {
+        if (c.group === 'B') {
+          out.missing.push({ child: n, tag: '結果票がまだ', cls: 't-w', reason: '他の事業所が管理している子です。届いた結果票の「管理結果」と「レオの負担額」を入れてください', act: { type: 'kanri_b', child: n, label: '結果票を入れる ›' } });
+        } else {
+          out.missing.push({ child: n, tag: '記録に欠け', cls: 't-w', reason, act: null });
+        }
+      }
+    });
+    let rec = null;
+    try { rec = await sb('rpc/leo_jippi_intake_record', { method: 'POST', body: JSON.stringify({ p_ym: ym, p_result: out }) }); } catch (e) { /* 記録失敗でも画面は手元の結果で出す */ }
+    JI_REQ = rec || { id: 0, ym, status: '完了', kicked: false, finished_at: new Date().toISOString(), screen_result: out };
+  } catch (e) {
+    out.err = (out.err ? out.err + '／' : '') + e.message;
+    JI_REQ = { id: 0, ym, status: '完了', kicked: false, finished_at: new Date().toISOString(), screen_result: out };
+  } finally {
+    JI_STAGE = ''; JI_BUSY = false;
+  }
   renderLeoView('jippi');
 };
 window.jiToggle = child => {
@@ -309,6 +324,15 @@ const JX_CSS = `
 #view .jx .jx-panel .k{color:var(--sub);font-weight:700;margin-right:.4em}
 #view .jx .jxspin{display:inline-block;width:1em;height:1em;border:3px solid #9db8dc;border-top-color:#2b5d9e;border-radius:50%;vertical-align:-2px;margin-right:6px;animation:jxspin 1s linear infinite}
 @keyframes jxspin{to{transform:rotate(360deg)}}
+#view .jx .jx-panel.warn{border-left:5px solid #e07a22;background:#fffdf8}
+#view .jx .jx-miss{margin:8px 0 4px;border-top:1px solid #e8e2d4}
+#view .jx .jx-mrow{display:grid;grid-template-columns:minmax(90px,130px) auto 1fr auto;gap:8px 12px;align-items:center;padding:10px 0;border-bottom:1px solid #eeeae0;font-size:15px}
+#view .jx .jx-mtag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;display:inline-block}
+#view .jx .jx-mtag.t-no{background:#f8dcd6;color:#a3301c}
+#view .jx .jx-mtag.t-w{background:#fff0c2;color:#7a5b00}
+#view .jx a.jx-actbtn{display:inline-flex;align-items:center;justify-content:center;padding:7px 14px;border:1.5px solid var(--g);border-radius:8px;color:var(--g);font-weight:700;font-size:14px;text-decoration:none;background:#fff;white-space:nowrap}
+#view .jx a.jx-actbtn:hover{background:#eef6f0}
+@media (max-width:700px){#view .jx .jx-mrow{grid-template-columns:1fr;gap:4px}#view .jx a.jx-actbtn{width:100%}}
 #view .jx .jx-msg{margin:10px 0 0;font-size:14px;color:#4d5a52}
 #view .jx .jx-msg:empty{display:none}
 #view .jx .jx-sum{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;margin:18px 0 8px;font-size:16px}
@@ -413,50 +437,46 @@ function jiPendingDetail(n, c) {
 }
 function jiPanelHtml(m) {
   const q = JI_REQ;
-  if (JI_STAGE === 'screen' || jiReqBusy(q)) return `<div class="jx-panel busy"><p class="t"><span class="jxspin"></span>反映中</p><p id="jxbusy">${esc(jiBusyText(q || {}))}</p></div>`;
-  if (!q) return '';
-  if (['受付', '処理中'].includes(q.status)) return `<div class="jx-panel ng"><p class="t">時間がかかっています　<span>${m}月分・${jiHm(q.created_at)}開始</span></p><p>上限管理botから終わりの知らせが来ていません。もう一度「上限額管理結果を反映」を押すと、やり直します。</p></div>`;
+  if (JI_STAGE === 'screen') return `<div class="jx-panel busy"><p class="t"><span class="jxspin"></span>反映中</p><p id="jxbusy">ポータルのデータから結果票と利用料を入れています…</p></div>`;
+  if (!q || !q.screen_result) return '';
   const s = q.screen_result;
-  if (!s) {
-    if (q.screen_claimed_at && Date.now() - new Date(q.screen_claimed_at).getTime() < 3 * 60 * 1000) return `<div class="jx-panel busy"><p class="t"><span class="jxspin"></span>反映中</p><p>結果票と利用料を入れています…</p></div>`;
-    return `<div class="jx-panel ng"><p class="t">反映が途中で止まりました　<span>${m}月分・${jiHm(q.created_at)}</span></p><p>もう一度「上限額管理結果を反映」を押してください。</p></div>`;
-  }
   const nm = n => `<span class="nw">${esc(n)}</span>`;
-  const b = q.result || {}, rec = (b.received || []).filter(x => !/^same|^test/.test(String(x.change || '')));
-  const check = [];
-  (b.problems || []).forEach(x => check.push(x));
-  (s.check || []).forEach(x => { if (!check.some(c => c.child === x.child)) check.push(x); });
+  const missing = Array.isArray(s.missing) ? s.missing : (s.check || []).map(x => ({ child: x.child || '', tag: '確認が必要', cls: 't-w', reason: x.reason || '', act: null }));
   const L = [];
-  if (q.status === '失敗') L.push(`<p><span class="k">メール</span>${esc(q.result_text || '上限管理botが最後まで動きませんでした。')}${q.kicked ? '' : '（今ポータルにある結果票で利用料を入れました）'}</p>`);
-  L.push(`<p><span class="k">利用料を入れた（${(s.filled || []).length}人）</span>${(s.filled || []).length ? s.filled.map(f => `<span class="nw">${esc(String(f.child).replace(/\s/g, ''))} ${jiYen(f.to)}</span>`).join('、') : '変わった人はいません'}</p>`);
-  if ((s.made || []).length) L.push(`<p><span class="k">結果票を作った</span>${s.made.map(x => nm(x.child) + (x.version > 1 ? `<small>（第${x.version}版）</small>` : '')).join('・')}</p>`);
-  if (rec.length) L.push(`<p><span class="k">届いた結果票を入れた</span>${rec.map(x => nm(x.child)).join('・')}</p>`);
-  if (check.length) L.push(`<p><span class="k">確認が必要</span>${check.map(x => `${nm(x.child || '')}<span class="nw">（${esc(x.reason || '')}）</span>`).join('、')}</p>`);
-  if ((s.manual || []).length) L.push(`<p><span class="k">手で入れた額のまま</span>${s.manual.map(nm).join('・')}<small>（計算と違います。詳細で確かめてください）</small></p>`);
+  if ((s.made || []).length) L.push(`<p><span class="k">結果票を作った</span>${s.made.map(x => `${nm(x.child)}（結果${x.kind || ''}${x.version > 1 ? `・第${x.version}版` : ''}）`).join('、')}</p>`);
+  L.push(`<p><span class="k">利用料を入れた（${(s.filled || []).length}人）</span>${(s.filled || []).length ? s.filled.map(f => `<span class="nw">${esc(String(f.child).replace(/\s/g, ''))} ${jiYen(f.to)}${Number(f.to) === 0 ? '（無償化等）' : ''}</span>`).join('、') : '変わった人はいません'}</p>`);
+  if (missing.length) {
+    const mRows = missing.map(x => {
+      const href = x.act ? jiActionHref(q.ym || JI_MONTH, x.act) : '';
+      return `<div class="jx-mrow"><div><b>${esc(x.child)}</b></div><div><span class="jx-mtag ${esc(x.cls || 't-w')}">${esc(x.tag || '確認が必要')}</span></div><div>${esc(x.reason || '')}</div><div>${href ? `<a class="jx-actbtn" href="${esc(href)}">${esc(x.act.label || '入力画面を開く ›')}</a>` : ''}</div></div>`;
+    }).join('');
+    L.push(`<p style="margin-top:8px"><span class="k">足りないもの（${missing.length}件）</span><small>入れたら、もう一度「上限額管理結果を反映」を押してください。</small></p><div class="jx-miss">${mRows}</div>`);
+  }
+  L.push(`<p><span class="k">手で入れた額のまま</span>${(s.manual || []).length ? s.manual.map(nm).join('・') + '<small>（計算と違います。詳細で確かめてください）</small>' : 'なし'}</p>`);
   if (s.err) L.push(`<p style="color:#9a3412">${esc(s.err)}</p>`);
-  return `<div class="jx-panel"><p class="t">✓ 反映が終わりました　<span>${m}月分・${jiHm(q.finished_at || q.screen_claimed_at || q.created_at)}</span></p>${L.join('')}
-    <p class="jx-sub" style="margin-top:6px">次は 2「全員の支払いリンクを作る」を押してください。</p></div>`;
+  const title = missing.length ? '反映しました（一部は足りないものがあります）' : '✓ 反映が終わりました';
+  return `<div class="jx-panel${missing.length ? ' warn' : ''}"><p class="t">${title}　<span>${m}月分・${jiHm(q.finished_at || q.screen_claimed_at || q.created_at)}</span></p>${L.join('')}
+    ${missing.length ? '' : '<p class="jx-sub" style="margin-top:6px">次は 2「全員の支払いリンクを作る」を押してください。</p>'}</div>`;
 }
 LEO_VIEWS.jippi = async function () {
-  if (!canManage()) return '<p>この画面は児発管・管理者・事務の方だけが使えます。</p>';
+  if (!DEMO && (typeof canSeikyu === 'function' ? !canSeikyu() : !canManage())) return '<p>この画面は児発管・管理者・事務・請求担当の方だけが使えます。</p>';
   jxCss(); jiPollStop();
   JI_ROWS = DEMO ? jiDemoRows() : await sb(`leo_jippi?ym=eq.${JI_MONTH}&order=child`);
   const days = jiDaysBy(JI_ROWS.length ? await jiDaysFor(JI_MONTH) : []);
   JI_CALC = await jiCalcLoad(JI_MONTH);
   if (!JI_STAGE && (!JI_REQ || JI_REQ.ym !== JI_MONTH || !JI_REQ.screen_result)) JI_REQ = await jiReqLoad(JI_MONTH);
-  const busy = !!JI_STAGE || jiReqBusy(JI_REQ);
-  if (jiReqBusy(JI_REQ)) setTimeout(jiPollStart, 0);
-  else if (JI_REQ && !JI_STAGE && ['完了', '失敗'].includes(JI_REQ.status) && !JI_REQ.screen_claimed_at) setTimeout(() => jiAfterBot(JI_REQ), 0);
+  const busy = !!JI_STAGE;
   const [y, m] = JI_MONTH.split('-').map(Number), sum = JI_ROWS.reduce((s, r) => s + jiAmt(r), 0), sent = JI_ROWS.filter(r => r.sent).length;
   const dis = busy ? ' disabled' : '', has = JI_ROWS.length > 0, sp = window.innerWidth < 600;
   const pend = jiNewList();
   const help = `<div class="jx-helpbox" id="jxhelp" hidden>
-    <p><b>1 上限額管理結果を反映</b>：上限管理botが rsaito@ に届いたこの月の上限管理のメール（他の事業所の一覧表・結果票）を読み、ポータルに入れます。レオが管理する子は、金額がそろえば結果票を作ります。そのあと、全員の利用料を入れます（無償化は0円／上限管理はレオの管理後の額・届いた結果票のレオの負担額／管理なしは総費用額の1割と上限の小さいほう）。手で直した利用料は変えません。メールの送信や保護者への連絡はしません。数分かかります。</p>
+    <p><b>1 上限額管理結果を反映</b>：ポータルに入っているデータだけで、レオが管理する子の結果票を作り、全員の利用料を入れます（無償化は0円／上限管理はレオの管理後の額・届いた結果票のレオの負担額／管理なしは総費用額の1割と上限の小さいほう）。メールは読みません。足りないものは結果欄に名前・理由・入力画面へのボタンが出ます。手で直した利用料は変えません。メールの送信や保護者への連絡はしません。</p>
     <p><b>2 全員の支払いリンクを作る</b>：今の合計で Square の支払いリンクを作ります。金額が同じリンクは作り直しません。0円の人は作りません。</p>
     <p><b>3 入金を取り込む</b>：Square の完了した支払いを、一意に分かるときだけ支払済みにします。</p>
     <p>名前を押すと詳細が出ます。利用料は詳細で手で直せます（手で入れた額はボタンでも日誌でも上書きしません）。文面をコピーして、公式LINEで保護者に送ってください。ポータルからは送りません。お昼代は今日の日誌で食事が「あり」の日が1回300円、おやつ代はその日に入れた金額です。調整はお昼・おやつ・利用料とは別に差し引きます。</p></div>`;
   const steps = `<div class="jx-steps">
     <div class="jx-row1"><div class="jx-lab"><span class="jx-n">1</span>${busy ? '反映中' : '利用料を入れる'}</div><button class="b1" onclick="jiReflect()"${dis}>${busy ? '反映中…' : '上限額管理結果を反映'}</button></div>
+    <p class="jx-hint" style="margin:2px 0 0">ポータルに入っているデータだけで、結果票と利用料を入れます。メールは読みません。足りないものは下に名前と理由が出ます。</p>
     <div class="jx-row2">
       <div class="jx-step wide"><div class="jx-lab"><span class="jx-n">2</span></div><button class="b2" onclick="jiMake()"${dis || (has ? '' : ' disabled')}>全員の支払いリンクを作る</button></div>
       <div class="jx-step"><div class="jx-lab"><span class="jx-n">3</span></div><button class="b3" onclick="jiSyncPays()"${dis || (has ? '' : ' disabled')}>入金を取り込む</button></div>

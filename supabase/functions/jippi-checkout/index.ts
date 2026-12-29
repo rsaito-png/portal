@@ -70,9 +70,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
   const user = await authUser(req);
   if (!user?.id) return json({ error: "ログインしてください" }, 401);
-  const gate = await userRpc(req, "can_manage", {});
+  const gate = await userRpc(req, "leo_jg_staff", {});
   if (!gate.ok) return json({ error: "権限を確認できません" }, 403);
-  if (gate.body !== true) return json({ error: "児発管・管理者・事務だけが使えます" }, 403);
+  if (gate.body !== true) return json({ error: "児発管・管理者・事務・請求担当だけが使えます" }, 403);
 
   let raw: unknown = {};
   try { raw = await req.json(); } catch { raw = {}; }

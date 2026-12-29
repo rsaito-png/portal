@@ -22,9 +22,11 @@
     return xs[xs.length - 1] || null;
   }
   // 他事業所ごとの到着（丸：ok＝届いた／ng＝未着／flag＝先方が「利用者ではない」）
-  function officeDots(D, child) {
+  const ocActiveIn = (c, ym) => !!c && c.active !== false && (!ym || ((!c.from_ym || c.from_ym <= ym) && (!c.to_ym || c.to_ym >= ym)));
+  function officeDots(D, child, ym) {
     const byId = {}; (D.offices || []).forEach(o => { byId[o.id] = o; });
-    return (D.ocs || []).filter(c => c.active && c.child === child).map(oc => {
+    const m = ym || D.ym;
+    return (D.ocs || []).filter(c => ocActiveIn(c, m) && c.child === child).map(oc => {
       const o = byId[oc.office_id];
       if (!o || o.is_test || o.active === false) return null;
       const sub = latestSub(D.subs, o.id), row = sub ? (sub.leo_jg_sub_row || []).find(r => r.oc_id === oc.id) : null;
@@ -135,7 +137,7 @@
       sb0(`leo_jg_numflag?ym=eq.${ym}&select=office_id,oc_id,child,resolved_at`),
       sb0(`leo_jippi?ym=eq.${ym}&select=child,burden`).catch(() => []),
       g.leoJoganSend.leoCostsForMonth(ym, true)]);
-    return { kids, infos, kanri, months, results, sends, offices, ocs, subs, flags, jippi, costs };
+    return { ym, kids, infos, kanri, months, results, sends, offices, ocs, subs, flags, jippi, costs };
   }
   function css() {
     return `<style>

@@ -38,12 +38,13 @@
     });
     return map;
   }
-  function ukeBits(child, uke) {
+  const ocActiveIn = (c, ym) => !!c && c.active !== false && (!ym || ((!c.from_ym || c.from_ym <= ym) && (!c.to_ym || c.to_ym >= ym)));
+  function ukeBits(child, uke, ym) {
     if (!uke) return [];
     const offices = (uke.offices || []).filter(o => o && !o.is_test);
     const byId = {};
     offices.forEach(o => { byId[o.id] = o; });
-    const ocs = (uke.ocs || []).filter(c => c.active && c.child === child && byId[c.office_id]);
+    const ocs = (uke.ocs || []).filter(c => ocActiveIn(c, ym || uke.ym) && c.child === child && byId[c.office_id]);
     const bits = [];
     ocs.forEach(oc => {
       const o = byId[oc.office_id];
@@ -69,9 +70,9 @@
     if (m.note) bits.push(m.note);
     return bits;
   }
-  function mergeStatus(pattern, child, month, uke) {
+  function mergeStatus(pattern, child, month, uke, ym) {
     const a = monthBits(month);
-    const b = (pattern === 'A') ? ukeBits(child, uke) : [];
+    const b = (pattern === 'A') ? ukeBits(child, uke, ym || (uke && uke.ym)) : [];
     const seen = new Set();
     const out = [];
     a.concat(b).forEach(s => {
@@ -110,7 +111,7 @@
     }
     const offices = ((uke && uke.offices) || []).filter(o => o && !o.is_test);
     const byId = {}; offices.forEach(o => { byId[o.id] = o; });
-    const ocs = ((uke && uke.ocs) || []).filter(c => c.active && c.child === row.name && byId[c.office_id]);
+    const ocs = ((uke && uke.ocs) || []).filter(c => ocActiveIn(c, ym || (uke && uke.ym)) && c.child === row.name && byId[c.office_id]);
     const flags = ((uke && uke.flags) || []).filter(f => !f.resolved_at && ocs.some(c => c.id === f.oc_id));
     if (flags.length) return { key: 'flag', label: '要確認（先方の申告）', done: false, cls: 'ask' };
     const results = ((uke && uke.results) || []).filter(r => r.child === row.name && !r.is_test);
@@ -193,14 +194,14 @@
         sb('leo_jg_kanri?order=sort_no,child'),
         sb('leo_jg_kanri_month?ym=eq.' + ym + '&order=child').catch(() => []),
         sb('leo_jg_office?select=id,name,office_no,office_no_alt,is_test,active&order=sort_no,id'),
-        sb('leo_jg_office_child?select=id,office_id,child,active&order=id'),
+        sb('leo_jg_office_child?select=id,office_id,child,active,from_ym,to_ym&order=id'),
         sb('leo_jg_sub?ym=eq.' + ym + '&select=id,office_id,version,source,submitted_at,leo_jg_sub_row(oc_id,child,total_yen,num_wrong)&order=version'),
         sb('leo_jg_numflag?ym=eq.' + ym + '&select=office_id,oc_id,child,note,resolved_at'),
         sb('leo_jg_result?ym=eq.' + ym + '&is_test=eq.false&select=child,version,result_kind,provisional,note,is_test,created_at&order=version'),
         sb('leo_jogan_amount?ym=eq.' + ym + '&select=child,total_yen').catch(() => []),
         sb('leo_jg_link?ym=eq.' + ym + '&select=office_id,revoked_at,deadline,expires_at').catch(() => [])
       ]);
-      const uke = { offices: offices || [], ocs: ocs || [], subs: subs || [], flags: flags || [], results: results || [] };
+      const uke = { ym, offices: offices || [], ocs: ocs || [], subs: subs || [], flags: flags || [], results: results || [] };
       const amt = {}; (amounts || []).forEach(a => { amt[a.child] = a; });
       const rows = attachProgress(buildRows(kids || [], infos || [], kanri || [], months || [], uke), uke, amt, links || [], ym);
       const banner = progressBannerHtml(ym, rows) + '<p class="note"><a href="#leo/jogan_list">一覧で詳しく見る</a></p>';
@@ -258,7 +259,7 @@
       sb('leo_jg_kanri?order=sort_no,child'),
       sb('leo_jg_kanri_month?ym=eq.' + ym + '&order=child'),
       sb('leo_jg_office?select=id,name,office_no,office_no_alt,is_test,active&order=sort_no,id'),
-      sb('leo_jg_office_child?select=id,office_id,child,active&order=id'),
+      sb('leo_jg_office_child?select=id,office_id,child,active,from_ym,to_ym&order=id'),
       sb('leo_jg_sub?ym=eq.' + ym + '&select=id,office_id,version,source,submitted_at,leo_jg_sub_row(oc_id,child,total_yen,num_wrong)&order=version'),
       sb('leo_jg_numflag?ym=eq.' + ym + '&select=office_id,oc_id,child,note,resolved_at'),
       sb('leo_jg_result?ym=eq.' + ym + '&is_test=eq.false&select=child,version,result_kind,provisional,note,is_test,created_at&order=version'),
@@ -266,7 +267,7 @@
       sb('leo_jg_link?ym=eq.' + ym + '&select=office_id,revoked_at,deadline,expires_at').catch(() => [])
     ]);
     D.kids = kids || []; D.infos = infos || []; D.kanri = kanri || []; D.months = months || [];
-    D.uke = { offices: offices || [], ocs: ocs || [], subs: subs || [], flags: flags || [], results: results || [] };
+    D.uke = { ym, offices: offices || [], ocs: ocs || [], subs: subs || [], flags: flags || [], results: results || [] };
     D.amounts = {}; (amounts || []).forEach(a => { D.amounts[a.child] = a; });
     D.links = links || [];
   }
