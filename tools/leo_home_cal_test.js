@@ -443,7 +443,7 @@ assert.ok(field.includes('href="#leo/sougei"'), '現場職員の送迎は日次�
 const nakaField = renderLeoHome('職員', '現場支援員', '中村友香');
 assert.ok(nakaField.includes('中村友香担当'), '中村本人（現場職責でも）には担当欄を出す');
 {
-  const nsec = nakaField.slice(nakaField.indexOf('中村友香担当'));
+  const nsec = nakaField.slice(nakaField.indexOf('中村友香担当'), nakaField.indexOf('class="leo-menu"'));
   assert.ok(!nsec.includes('今日の日誌') && !nsec.includes('href="#leo/nikki"'), '中村本人の担当欄から今日の日誌を外す');
   assert.ok(nakaField.slice(0, nakaField.indexOf('中村友香担当')).includes('href="#leo/nikki"'), '中村本人も毎日やるの日誌は残す');
 }
@@ -503,7 +503,8 @@ assert.ok(mgr.includes('leo-folder') && !mgr.includes('事務担当'), '管理�
   assert.strictEqual(nikkiHref, '#leo/nikki');
   assert.ok(!leo.who[1][1].includes('日誌（見る・直す）'), '事務担当の欄には置かない');
   const nakamura = renderLeoHome('職員', '児発管', '中村友香');
-  const sec = nakamura.slice(nakamura.indexOf('中村友香担当'), nakamura.includes('事務担当') ? nakamura.indexOf('事務担当') : undefined);
+  const secEnd = [nakamura.indexOf('事務担当'), nakamura.indexOf('class="leo-menu"')].filter(i => i >= 0);
+  const sec = nakamura.slice(nakamura.indexOf('中村友香担当'), secEnd.length ? Math.min(...secEnd) : undefined);
   assert.ok(!sec.includes('href="#leo/nikki"') && !sec.includes('今日の日誌'), '中村の欄に今日の日誌を出さない');
   assert.ok(nakamura.slice(0, nakamura.indexOf('中村友香担当')).includes('href="#leo/nikki"'), '児発管の毎日やるに日誌は残す');
   assert.ok(sec.includes('href="#leo/master"'), '中村の欄に入力画面');
@@ -562,7 +563,8 @@ assert.ok(mgr.includes('leo-folder') && !mgr.includes('事務担当'), '管理�
   assert.ok(leo.groups[0][2].includes('送迎'), '現場の送迎はそのまま');
   const jim = renderLeoHome('事務', '管理者', '中村友香');
   assert.ok(jim.includes('事務担当'), '中村本人が事務・管理者なら事務担当も出す');
-  const jsec = jim.slice(jim.indexOf('事務担当'));
+  const jFolder = jim.indexOf('class="leo-menu"');
+  const jsec = jim.slice(jim.indexOf('事務担当'), jFolder >= 0 ? jFolder : undefined);
   assert.ok(jsec.includes('上限管理') && jsec.includes('href="#leo/jogan_list"') && !jsec.includes('href="#leo/jogan"'), '事務担当に上限管理');
   assert.ok(!jsec.includes('href="#leo/jukyusha"'), '事務担当に受給者証を置かない');
   assert.ok(!jsec.includes('href="#leo/jidobetsu"'), '事務担当の欄にはサービス提供実績記録を置かない');
@@ -687,6 +689,6 @@ delete sandbox.JP_HOLIDAYS;
   assert.strictEqual(r.ok, false, '氏名なしは対象外');
   assert.ok(html.includes("const LEO_DIRECT_STAFF = ['中村友香']"), '対象は1か所の定数');
   assert.ok(html.includes('onclick="location.hash=portalTopHash()"'), '事業所えらびへは portalTopHash');
-  assert.ok(html.includes("var BUILD = '20261229jdk1'"), 'BUILD を上げる');
+  assert.ok(html.includes("var BUILD = '20261229yuka1'"), 'BUILD を上げる');
 }
 console.log('leo_home_cal_test ok');

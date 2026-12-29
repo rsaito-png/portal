@@ -460,7 +460,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261229jdk1';
+  var BUILD = '20261229yuka1';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -612,7 +612,26 @@ function officeHeadHtml(o) {
   // 中村友香だけ、打刻の右横に「あなたへのお知らせ」の小さいボタン（押すと一覧が開く。2026-12-28 までのレオホーム）
   return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}${leoHomeNoticeBtnHtml()}</div>${leoHomeNoticePanelHtml()}</div>`;
 }
-// 中村友香のレオホームは、2026-12-28 23:01（f906ff0）のタイル画面のまま。ほかの職員は4フォルダ。
+// レオホームの4フォルダ（業務のタイミング別：日次→月次→計画→新規・変更時。2026-12-29）。権限は既存タイル（visTiles）のまま。
+const LEO_MENU = [
+  ['日次（毎日）', [['今日の利用児童', '今日の利用児童', '#leo/kids'], ['送迎', '送迎', '#leo/sougei'], ['日誌', '日誌（見る・直す）', '#leo/nikki'], ['LINE報告', 'LINE報告を書く', '#leo/line'], ['ヒヤリハット', 'ヒヤリハット', '#leo/hiyari']]],
+  ['月次（毎月）', [['来月の利用予定', '来月の利用予定（保護者に聞く）', '#leo/yotei'], ['シフト', 'シフト', '#leo/shift'], ['保護者の実績確認', '保護者の実績確認', '#leo/kakunin'], ['児童別の実績記録', 'サービス提供実績記録', '#leo/jidobetsu'], ['上限管理', '上限管理', '#leo/jogan_list'], ['利用料・実費請求（Square）', '利用料実費請求', '#leo/jippi'], ['国保連請求CSV', '国保連請求', '#leo/seikyu'], ['勤務実績・利用者実績表', '勤務実績及び利用者の実績表', '#leo/kinmu']]],
+  ['計画（半年ごと）', [['個別支援計画（保護者アンケート・同意）', '個別支援計画（管理）', '#leo/plan'], ['個別支援計画 管理表', '個別支援計画 管理表', '#leo/keikaku'], ['モニタリングシート', 'モニタリングシート（相談員へ渡す印刷）', '#leo/monitoring']]],
+  ['新規・変更時', [['初回利用', '初回利用', '#leo/shokai'], ['利用者情報', '利用者情報（児童ごと）', '#leo/userinfo'], ['受給者証の入力', '受給者証の入力（保護者から）', '#leo/jukyusha'], ['アセスメント', 'アセスメント', '#leo/assess'], ['契約書・重要事項', '利用契約書・重要事項説明書', '#leo/contract'], ['緊急連絡', '緊急連絡', '#leo/kinkyu']]],
+];
+function leoFolderMenuHtml(vis, kidsId) {
+  const btn = (label, href) => {
+    const kids = href === '#leo/kids';
+    const kidsMark = kids ? (kidsId ? ` id="${kidsId}"` : ' data-hs-kids="1"') : '';
+    return `<a class="leo-menu-btn" href="${href}"${kids ? ' onclick="PERIOD=\'today\'"' : ''}><span class="leo-menu-t">${label}</span>${kids ? `<small class="leo-menu-n"${kidsMark}></small>` : ''}<span class="leo-menu-go" aria-hidden="true">›</span></a>`;
+  };
+  return LEO_MENU.map(([title, items]) => {
+    const shown = items.filter(([, tile, href]) => vis.some(t => t[1] === tile && t[2] === href));
+    if (!shown.length) return '';
+    return `<details class="leo-folder"><summary><span class="leo-folder-ico" aria-hidden="true">📁</span><span class="leo-folder-name">${title}</span><span class="leo-folder-cnt">${shown.length}</span><span class="leo-folder-chev" aria-hidden="true">›</span></summary><div class="leo-menu-grid">${shown.map(([label, , href]) => btn(label, href)).join('')}</div></details>`;
+  }).join('');
+}
+// 中村友香のレオホームは、2026-12-28 23:01（f906ff0）のタイル画面のまま。担当欄の下に、ほかの職員と同じ4フォルダを足す。ほかの職員は4フォルダだけ。
 function leoHomeBodyLegacy(o) {
   const vis = visTiles(o), col = o.color;
   const leoGrid = 'grid leo3 leo6';
@@ -655,27 +674,12 @@ function leoHomeBodyLegacy(o) {
     ${big('#leo/nikki', '📔', '日誌', '', '')}</div>
     ${shiftRow}
     ${duty}
-    ${who}${rt}`;
+    ${who}${rt}<div class="leo-menu">${leoFolderMenuHtml(vis, '')}</div>`;
 }
 function leoHomeBody(o) {
   if (isLeoDirectStaff()) return leoHomeBodyLegacy(o);
   const vis = visTiles(o);
-  // レオホームの4フォルダ（業務のタイミング別：日次→月次→計画→新規・変更時。2026-12-29）。権限は既存タイル（visTiles）のまま。
-  const LEO_MENU = [
-    ['日次（毎日）', [['今日の利用児童', '今日の利用児童', '#leo/kids'], ['送迎', '送迎', '#leo/sougei'], ['日誌', '日誌（見る・直す）', '#leo/nikki'], ['LINE報告', 'LINE報告を書く', '#leo/line'], ['ヒヤリハット', 'ヒヤリハット', '#leo/hiyari']]],
-    ['月次（毎月）', [['来月の利用予定', '来月の利用予定（保護者に聞く）', '#leo/yotei'], ['シフト', 'シフト', '#leo/shift'], ['保護者の実績確認', '保護者の実績確認', '#leo/kakunin'], ['児童別の実績記録', 'サービス提供実績記録', '#leo/jidobetsu'], ['上限管理', '上限管理', '#leo/jogan_list'], ['利用料・実費請求（Square）', '利用料実費請求', '#leo/jippi'], ['国保連請求CSV', '国保連請求', '#leo/seikyu'], ['勤務実績・利用者実績表', '勤務実績及び利用者の実績表', '#leo/kinmu']]],
-    ['計画（半年ごと）', [['個別支援計画（保護者アンケート・同意）', '個別支援計画（管理）', '#leo/plan'], ['個別支援計画 管理表', '個別支援計画 管理表', '#leo/keikaku'], ['モニタリングシート', 'モニタリングシート（相談員へ渡す印刷）', '#leo/monitoring']]],
-    ['新規・変更時', [['初回利用', '初回利用', '#leo/shokai'], ['利用者情報', '利用者情報（児童ごと）', '#leo/userinfo'], ['受給者証の入力', '受給者証の入力（保護者から）', '#leo/jukyusha'], ['アセスメント', 'アセスメント', '#leo/assess'], ['契約書・重要事項', '利用契約書・重要事項説明書', '#leo/contract'], ['緊急連絡', '緊急連絡', '#leo/kinkyu']]],
-  ];
-  const btn = (label, href) => {
-    const kids = href === '#leo/kids';
-    return `<a class="leo-menu-btn" href="${href}"${kids ? ' onclick="PERIOD=\'today\'"' : ''}><span class="leo-menu-t">${label}</span>${kids ? '<small class="leo-menu-n" id="hs_kids"></small>' : ''}<span class="leo-menu-go" aria-hidden="true">›</span></a>`;
-  };
-  const menu = LEO_MENU.map(([title, items]) => {
-    const shown = items.filter(([, tile, href]) => vis.some(t => t[1] === tile && t[2] === href));
-    if (!shown.length) return '';
-    return `<details class="leo-folder"><summary><span class="leo-folder-ico" aria-hidden="true">📁</span><span class="leo-folder-name">${title}</span><span class="leo-folder-cnt">${shown.length}</span><span class="leo-folder-chev" aria-hidden="true">›</span></summary><div class="leo-menu-grid">${shown.map(([label, , href]) => btn(label, href)).join('')}</div></details>`;
-  }).join('');
+  const menu = leoFolderMenuHtml(vis, 'hs_kids');
   // 今日やること（児発管）は todoTop が空なので出さない（#leo/home の画面は残す）
   const todoT = o.todoTop ? vis.filter(t => t[1] === o.todoTop) : [];
   const todoRow = todoT.length ? `<div class="grid leo3">${todoT.map(t => `<a class="tile big main" href="${t[2]}" style="border-top:4px solid ${o.color}"><span>${t[0]}</span>${shortName(o, t[1])}<small>${t[3]}</small></a>`).join('')}</div>` : '';
@@ -696,7 +700,9 @@ async function leoHomeStatus() {
     const put = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
     put('hs_today', leoTileStatus(rows, evs, t));
     put('hs_tomorrow', leoTileStatus(rows, evs, tm));
-    put('hs_kids', leoKidTile(rows, evs, t));
+    const kidsHtml = leoKidTile(rows, evs, t);
+    put('hs_kids', kidsHtml);
+    document.querySelectorAll('[data-hs-kids]').forEach(el => { el.innerHTML = kidsHtml; });
   } catch (e) { }
 }
 function officeBody(o) {

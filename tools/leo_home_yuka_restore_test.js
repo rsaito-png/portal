@@ -36,7 +36,7 @@ assert.ok(yuka.head.includes('class="leo-head-row"') && yuka.head.includes('clas
 assert.ok(yuka.head.includes('id="leo_todo_btn"') && yuka.head.includes('📣 あなたへの') && yuka.head.includes('>お知らせ<'), '打刻の右横にあなたへのお知らせ');
 assert.ok(yuka.head.includes('id="home_todo"') && yuka.head.includes('leo-head-todo-panel'), 'お知らせ一覧は見出しの下');
 assert.ok(yuka.body.includes('毎日やる') && yuka.body.includes('class="grid leo3 leo6"'), '横に並ぶタイル（leo6）');
-assert.ok(!yuka.body.includes('leo-folder') && !yuka.body.includes('日次（毎日）'), '中村友香に4フォルダは出さない');
+assert.ok(yuka.body.includes('leo-folder') && yuka.body.includes('日次（毎日）') && yuka.body.includes('月次（毎月）') && yuka.body.includes('計画（半年ごと）') && yuka.body.includes('新規・変更時'), '中村友香の担当欄の下に4フォルダ');
 ['#leo/kids', '#leo/sougei', '#leo/hiyari', '#leo/line', '#leo/nikki', '#leo/shift', '#leo/g1'].forEach(h => {
   assert.ok(yuka.body.includes('href="' + h + '"'), '中村友香のホームに ' + h);
 });
@@ -44,9 +44,28 @@ assert.ok(yuka.body.includes('中村友香担当'), '担当欄を出す');
 assert.ok(yuka.body.includes('href="#leo/master"') && yuka.body.includes('href="#leo/check"') && yuka.body.includes('href="#leo/jippi"'), '担当欄に型表・月末チェック・実費');
 assert.ok(!yuka.body.includes('id="home_todo"'), '本文側にお知らせ枠を置かない');
 assert.ok(yuka.body.includes('id="leo_home_cal"'), 'カレンダーは残す');
+{
+  const whoAt = yuka.body.indexOf('中村友香担当');
+  const folderAt = yuka.body.indexOf('日次（毎日）');
+  const dailyAt = yuka.body.indexOf('毎日やる');
+  const jimuAt = yuka.body.indexOf('>事務<');
+  assert.ok(dailyAt >= 0 && jimuAt > dailyAt && whoAt > jimuAt && folderAt > whoAt, '並びは毎日やる→事務→中村友香担当→4フォルダ');
+  const before = yuka.body.slice(0, folderAt);
+  ['毎日やる', '今日の利用児童', '送迎', 'ヒヤリハット', 'LINE報告を書く', '日誌', '事務', 'シフト', '事務・計画', '中村友香担当', '来月の利用予定', '送迎<br>型表', '緊急連絡', '個別支援計画<br>（管理）', 'モニタリング<br>シート', '受給者証の入力（保護者から）', '月末チェック', 'サービス提供<br>実績記録', '利用料実費請求'].forEach(label => {
+    assert.ok(before.includes(label), 'フォルダより前に残す: ' + label);
+  });
+  const who = before.slice(whoAt);
+  const rows = [...who.matchAll(/<div class="grid leo3 leo6">([\s\S]*?)<\/div>/g)].map(m => m[1]);
+  assert.strictEqual(rows.length, 2, '中村友香担当は2行のまま');
+  assert.strictEqual((rows[0].match(/href="#leo\/[^"]+"/g) || []).join('|'), 'href="#leo/yotei"|href="#leo/master"|href="#leo/kinkyu"|href="#leo/plan"|href="#leo/monitoring"|href="#leo/jukyusha"', '1行目の並びは変えない');
+  assert.strictEqual((rows[1].match(/href="#leo\/[^"]+"/g) || []).join('|'), 'href="#leo/check"|href="#leo/jidobetsu"|href="#leo/jippi"', '2行目の並びは変えない');
+  assert.ok(yuka.body.includes('leo-folder-cnt">5') && yuka.body.includes('leo-folder-cnt">8') && yuka.body.includes('leo-folder-cnt">3') && yuka.body.includes('leo-folder-cnt">6'), '児発管のフォルダ件数はほかの職員と同じ');
+  assert.ok(yuka.body.includes('href="#leo/jidobetsu"') && yuka.body.includes('児童別の実績記録'), '月次フォルダから実績記録へ');
+  assert.ok(yuka.body.includes('data-hs-kids="1"'), '担当画面のフォルダは今日の利用児童の件数枠を重ねない');
+}
 
 const yukaSpace = render('職員', '児発管', '中村 友香');
-assert.ok(yukaSpace.body.includes('毎日やる') && !yukaSpace.body.includes('leo-folder'), 'スペース入り氏名も以前の画面');
+assert.ok(yukaSpace.body.includes('毎日やる') && yukaSpace.body.includes('leo-folder') && yukaSpace.body.indexOf('中村友香担当') < yukaSpace.body.indexOf('日次（毎日）'), 'スペース入り氏名も担当欄の下に4フォルダ');
 
 const otherField = render('職員', '現場支援員', '中村文');
 assert.strictEqual(otherField.direct, false);
@@ -60,6 +79,8 @@ const otherKanri = render('職員', '児発管', '齊藤連');
 assert.ok(otherKanri.body.includes('leo-folder') && otherKanri.body.includes('日次（毎日）'), '児発管でも本人以外は4フォルダ');
 assert.ok(otherKanri.body.includes('leo-folder-cnt">5') && otherKanri.body.includes('leo-folder-cnt">8') && otherKanri.body.includes('leo-folder-cnt">3') && otherKanri.body.includes('leo-folder-cnt">6'), '児発管のフォルダ件数は今のホームと同じ');
 assert.ok(!otherKanri.body.includes('毎日やる') && !otherKanri.head.includes('pl-punch'), '児発管でも本人以外はフォルダのまま');
+assert.ok(otherKanri.body.includes('id="hs_kids"') && !otherKanri.body.includes('data-hs-kids'), 'ほかの職員のフォルダ件数枠は今までどおり');
+assert.ok(!otherField.body.includes('href="#leo/plan"') && !otherField.body.includes('href="#leo/jogan_list"'), '現場職員のフォルダに児発管だけのボタンは出さない');
 
 const clerk = render('事務', '現場支援員', '宮本幸子');
 assert.ok(clerk.body.includes('leo-folder') && !clerk.body.includes('毎日やる'), '事務も4フォルダのまま');
