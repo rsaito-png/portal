@@ -232,7 +232,7 @@ assert.ok(office.who[1][1].includes('サービス提供実績記録表'), '事�
 assert.strictEqual(office.who[1][1].filter(n => n === 'サービス提供実績記録').length, 0, '事務担当には同名の入口を置かない');
 assert.ok(read('index.html').includes('leo.js?v=20261229jdk1'));
 assert.ok(read('index.html').includes('leo_meal.js?v=20261229jdk1'));
-assert.ok(read('index.html').includes("var BUILD = '20261229jdk1'"));
+assert.ok(read('index.html').includes("var BUILD = '20261229yuka1'"));
 assert.ok(read('index.html').includes('pc-scale.js?v=20261212notice1'));
 assert.ok(read('index.html').includes('config.js?v=20261229soumu1'));
 assert.ok(leo.includes('>サービス提供実績記録</a>'), '実績記録の画面の上に入口');
