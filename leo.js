@@ -1156,7 +1156,10 @@ async function hyStaff(oid) {
   return rows.filter(p => p && p.user_id && (p.office === of || (p.extra_offices || []).includes(of)) && !p.is_chair && p.role !== '事務')
     .map(p => ({ user_id: p.user_id, nikki_name: String(p.nikki_name || p.full_name || '').trim() }))
     .filter(p => p.nikki_name && !/共有/.test(p.nikki_name) && !(oid === 'leo' && typeof leoListedStaff === 'function' && !leoListedStaff(p.nikki_name)))
-    .filter(p => !seen.has(p.user_id) && seen.add(p.user_id));
+    .filter(p => !seen.has(p.user_id) && seen.add(p.user_id))
+    .sort((a, b) => oid === 'leo' && typeof leoStaffRank === 'function'
+      ? (leoStaffRank(a.nikki_name) - leoStaffRank(b.nikki_name) || a.nikki_name.localeCompare(b.nikki_name, 'ja'))
+      : 0);
 }
 async function hyView(oid = 'leo') {
   oid = hyOid(oid); const H = HY_OFFICES[oid];
@@ -1862,7 +1865,8 @@ function leoAbsCardHtml(child, flag, withSave, day, staff) {
   const f = flag || {};
   const v = leoAbsParse(f.absent_note);
   if (!v.plan && day) v.plan = day;
-  const names = (staff && staff.length ? staff : LEO_ABS_STAFF) || [];
+  const rawNames = (staff && staff.length ? staff : LEO_ABS_STAFF) || [];
+  const names = typeof leoSortStaffNames === 'function' ? leoSortStaffNames(rawNames) : rawNames;
   const sel = (k, list) => {
     const cur = v[k] || '';
     const all = cur && !list.includes(cur) ? [...list, cur] : list;
