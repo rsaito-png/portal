@@ -108,13 +108,13 @@
     const src = typeof leoPickerNames === 'function' ? leoPickerNames(names) : names;
     (src || []).forEach(n => { const t = String(n ?? '').trim(), k = nz(t); if (t && !seen.has(k)) { seen.add(k); uniq.push(t); } });
     const c = shiftCandidates(uniq, data, day, time);
-    const sortJa = a => a.sort((x, y) => x.localeCompare(y, 'ja'));
+    const sortStaff = a => typeof leoSortStaffNames === 'function' ? leoSortStaffNames(a) : a.sort((x, y) => x.localeCompare(y, 'ja'));
     const has = v && uniq.some(n => nz(n) === nz(v));
     const opt = n => `<option value="${e(nz(n) === nz(v) ? v : n)}"${nz(n) === nz(v) ? ' selected' : ''}>${e(nz(n) === nz(v) ? v : n)}</option>`;
     let h = `<option value="">${e(blank || '— 選んでください —')}</option>`;
     if (v && !has) h += `<option value="${e(v)}" selected>${e(v)}</option>`;
-    h += sortJa(c.main).map(opt).join('');
-    if (c.other.length) h += `<optgroup label="シフト外">${sortJa(c.other).map(opt).join('')}</optgroup>`;
+    h += sortStaff(c.main).map(opt).join('');
+    if (c.other.length) h += `<optgroup label="シフト外">${sortStaff(c.other).map(opt).join('')}</optgroup>`;
     const offCur = c.off.filter(n => nz(n) === nz(v));
     if (offCur.length) h += `<optgroup label="この日は休み">${offCur.map(opt).join('')}</optgroup>`;
     return h;
@@ -190,20 +190,23 @@
   }
   // シフトの戻りは名前だけ（所属は付かない）。レオの職員でない人は表・候補・その人の型から外す。データベースは変えない。
   function shiftWithoutHidden(data) {
-    if (!data || typeof leoListedStaff !== 'function') return data;
+    if (!data) return data;
+    const sortRows = rows => typeof leoSortStaffRows === 'function' ? leoSortStaffRows(rows) : rows;
+    if (typeof leoListedStaff !== 'function') {
+      return { ...data, staff: sortRows(data.staff), pick: sortRows(data.pick) };
+    }
     const hidden = row => !!(row && row.name && !leoListedStaff(row.name));
     const ids = new Set();
     (data.staff || []).forEach(s => { if (hidden(s)) ids.add(s.user_id); });
     (data.pick || []).forEach(s => { if (hidden(s)) ids.add(s.user_id); });
-    if (!ids.size) return data;
     const keep = row => !row || !ids.has(row.user_id);
     return {
       ...data,
-      staff: (data.staff || []).filter(s => !hidden(s)),
-      pick: (data.pick || []).filter(s => !hidden(s)),
-      base: (data.base || []).filter(keep),
-      days: (data.days || []).filter(keep),
-      punches: Array.isArray(data.punches) ? data.punches.filter(keep) : data.punches,
+      staff: sortRows((data.staff || []).filter(s => !hidden(s))),
+      pick: sortRows((data.pick || []).filter(s => !hidden(s))),
+      base: ids.size ? (data.base || []).filter(keep) : data.base,
+      days: ids.size ? (data.days || []).filter(keep) : data.days,
+      punches: ids.size && Array.isArray(data.punches) ? data.punches.filter(keep) : data.punches,
     };
   }
   const shiftClear = () => cache.clear();

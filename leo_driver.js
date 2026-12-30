@@ -56,6 +56,21 @@
   // すでに保存された担当名は消さない（その欄の今の値だけ残す）。データベースの行は変えない。RYDEEN・水晶玉・出退勤は別画面なのでここを見ない。
   const LEO_NOT_STAFF = new Set(['河合尚美']);
   const DRIVER_HIDE = new Set(['宮本幸子', '宮本', ...LEO_NOT_STAFF]);
+  // レオの職員名の並び（ゆか先生指定）。空白の有無は見ない。指定にない職員は指定の後ろ、保護者はそのあと。
+  const LEO_STAFF_ORDER = ['齊藤連', '中村友香', '中村文', '下村恵子', '横田祥', '安藤尚子', '加藤幸弘'];
+  function leoStaffRank(name) {
+    const k = normDriver(name);
+    const i = LEO_STAFF_ORDER.indexOf(k);
+    if (i >= 0) return i;
+    if (k === '保護者') return 1000;
+    return 500;
+  }
+  function leoSortStaffNames(names) {
+    return (names || []).slice().sort((a, b) => leoStaffRank(a) - leoStaffRank(b) || String(a).localeCompare(String(b), 'ja'));
+  }
+  function leoSortStaffRows(rows) {
+    return (rows || []).slice().sort((a, b) => leoStaffRank(a && a.name) - leoStaffRank(b && b.name) || String((a && a.name) || '').localeCompare(String((b && b.name) || ''), 'ja'));
+  }
   // レオの職員一覧に出してよいか。空の名前は判定しない（呼び出し側が空を捨てる）。河合尚美は出さない。宮本は休職でも在籍のまま。
   function leoListedStaff(name) {
     const k = normDriver(name);
@@ -71,7 +86,7 @@
       seen.add(k);
       out.push(v);
     });
-    return out;
+    return leoSortStaffNames(out);
   }
   async function leoDriverNames() {
     if (typeof DEMO !== 'undefined' && DEMO) return ['職員X', '職員Y'];
@@ -89,13 +104,13 @@
     const add = n => { const v = String(n ?? '').trim(); const k = normDriver(v); if (!v || seen.has(k) || DRIVER_HIDE.has(k)) return; seen.add(k); out.push(v); };
     // 関数が読めたら在籍のレオ職員だけ。読めないときだけ予定に出た名前と職員マスタ直読みで補う
     const fromRpc = (Array.isArray(rpc) ? rpc : []).map(r => r && typeof r === 'object' ? r.name : r).filter(Boolean);
-    if (fromRpc.length) { fromRpc.forEach(add); out.sort((a, b) => a.localeCompare(b, 'ja')); driverCache = out; return out; }
+    if (fromRpc.length) { fromRpc.forEach(add); const sorted = leoSortStaffNames(out); driverCache = sorted; return sorted; }
     (evs || []).forEach(e => add(e.staff));
     (prof || []).filter(r => r && r.active !== false && (r.office === 'レオ' || (Array.isArray(r.extra_offices) && r.extra_offices.includes('レオ'))))
       .forEach(r => add(r.nikki_name || r.full_name));
-    out.sort((a, b) => a.localeCompare(b, 'ja'));
-    if (out.length) driverCache = out;
-    return out;
+    const sorted = leoSortStaffNames(out);
+    if (sorted.length) driverCache = sorted;
+    return sorted;
   }
   // <option> の並び。先頭は空欄。今の保存値は、同じ人（空白違い）ならその選択肢の値を保存値に置き換え、無ければ足して選んだ状態にする。
   function driverOptionsHtml(names, cur, blank) {
@@ -109,7 +124,9 @@
       seen.add(k);
       list.push(t);
     });
-    list.sort((a, b) => a.localeCompare(b, 'ja'));
+    const ordered = leoSortStaffNames(list);
+    list.length = 0;
+    ordered.forEach(n => list.push(n));
     if (v) {
       const i = list.findIndex(n => normDriver(n) === normDriver(v));
       if (i >= 0) list[i] = v; else list.unshift(v);
@@ -117,7 +134,7 @@
     return `<option value="">${e(blank || '— 選んでください —')}</option>` + list.map(n => `<option value="${e(n)}"${n === v ? ' selected' : ''}>${e(n)}</option>`).join('');
   }
   function resetLeoDriverNames() { driverCache = null; }
-  const api = { LEO_FILING_DRIVERS, LEO_NOT_STAFF, normDriver, filingDriverName, nikkiShownValue, nikkiEditValue, filingTripDrivers, leoListedStaff, leoPickerNames, leoDriverNames, resetLeoDriverNames, driverOptionsHtml };
+  const api = { LEO_FILING_DRIVERS, LEO_NOT_STAFF, LEO_STAFF_ORDER, normDriver, filingDriverName, nikkiShownValue, nikkiEditValue, filingTripDrivers, leoListedStaff, leoStaffRank, leoSortStaffNames, leoSortStaffRows, leoPickerNames, leoDriverNames, resetLeoDriverNames, driverOptionsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   Object.assign(g, api);
 })(typeof window !== 'undefined' ? window : globalThis);

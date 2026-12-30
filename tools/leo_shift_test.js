@@ -151,6 +151,9 @@ assert.ok(!S.shiftEvents(offClosed, '2026-12-30', '2026-12-31').length, '休所�
 (async () => {
   const D = require('../leo_driver.js');
   global.leoListedStaff = D.leoListedStaff;
+  global.leoPickerNames = D.leoPickerNames;
+  global.leoSortStaffNames = D.leoSortStaffNames;
+  global.leoSortStaffRows = D.leoSortStaffRows;
   global.sb = async () => ({
     can_edit: true,
     staff: [{ user_id: 'k', name: '河合　尚美' }, { user_id: 'a', name: '安藤　尚子' }],
@@ -163,6 +166,7 @@ assert.ok(!S.shiftEvents(offClosed, '2026-12-30', '2026-12-31').length, '休所�
   const loaded = await S.shiftLoad('2026-11-16', '2026-11-22');
   assert.ok(loaded.staff.some(s => s.name.includes('安藤')) && !loaded.staff.some(s => s.name.includes('河合')));
   assert.ok(loaded.pick.some(p => p.name.includes('齊藤')) && loaded.pick.some(p => p.name.includes('宮本')));
+  assert.deepStrictEqual(loaded.pick.map(p => p.name), ['齊藤　連', '宮本　幸子']);
   assert.ok(!loaded.pick.some(p => p.name.includes('河合')));
   assert.ok(!loaded.base.some(b => b.user_id === 'k') && loaded.base.some(b => b.user_id === 'a'));
   assert.ok(!loaded.days.some(d => d.user_id === 'k'));

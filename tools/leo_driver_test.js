@@ -78,7 +78,7 @@ const cal = read('leo_cal.js');
 const yotei = read('leo_yotei.js');
 const index = read('index.html');
 
-assert.ok(index.includes('leo_driver.js?v=20261111staff'));
+assert.ok(index.includes('leo_driver.js?v=20261230order'));
 assert.ok(!cal.includes('filingDriverName'), 'カレンダーは写さない');
 assert.ok(!yotei.includes('filingDriverName'), '予定の作成・自分の送迎は写さない');
 for (const [a, b] of [
@@ -104,8 +104,14 @@ assert.strictEqual(D.leoListedStaff('中村　友香'), true);
 assert.strictEqual(D.leoListedStaff(''), true);
 assert.deepStrictEqual(
   D.leoPickerNames(['中村　友香', '河合 尚美', '河合尚美', '齊藤　連', '宮本　幸子', '宮本さん', '保護者']),
-  ['中村　友香', '齊藤　連', '宮本さん', '保護者']
+  ['齊藤　連', '中村　友香', '宮本さん', '保護者']
 );
+assert.deepStrictEqual(
+  D.leoSortStaffNames(['安藤　尚子', '横田　祥', '下村　恵子', '加藤　幸弘', '中村　文', '中村　友香', '保護者', '齊藤　連']),
+  ['齊藤　連', '中村　友香', '中村　文', '下村　恵子', '横田　祥', '安藤　尚子', '加藤　幸弘', '保護者']
+);
+assert.ok(D.driverOptionsHtml(['安藤　尚子', '下村　恵子', '齊藤　連', '保護者'], '').indexOf('齊藤　連') < D.driverOptionsHtml(['安藤　尚子', '下村　恵子', '齊藤　連', '保護者'], '').indexOf('下村　恵子'));
+assert.ok(D.driverOptionsHtml(['安藤　尚子', '下村　恵子', '齊藤　連', '保護者'], '').includes('下村　恵子'));
 const offered = D.driverOptionsHtml(['中村　友香', '河合　尚美', '齊藤　連', '宮本　幸子'], '');
 assert.ok(!offered.includes('河合') && !offered.includes('宮本'), offered);
 assert.ok(offered.includes('中村　友香') && offered.includes('齊藤　連'));
@@ -132,6 +138,7 @@ assert.ok(between(leo, 'async function hyStaff', 'async function hyView').includ
   assert.ok(!names.some(n => D.normDriver(n) === '河合尚美'), '所属がレオ扱いでも河合は出さない ' + names.join(','));
   assert.ok(!names.some(n => D.normDriver(n).startsWith('宮本')));
   assert.ok(names.some(n => D.normDriver(n) === '中村友香') && names.some(n => D.normDriver(n) === '齊藤連'));
+  assert.deepStrictEqual(names.map(n => D.normDriver(n)), ['齊藤連', '中村友香']);
 
   D.resetLeoDriverNames();
   global.sb = fakeSb({
@@ -152,6 +159,7 @@ assert.ok(between(leo, 'async function hyStaff', 'async function hyView').includ
   assert.ok(names.some(n => D.normDriver(n) === '齊藤連'));
   assert.ok(names.some(n => D.normDriver(n) === '安藤尚子'));
   assert.ok(names.some(n => D.normDriver(n) === '横田祥'), '兼務がレオの人は残す');
+  assert.deepStrictEqual(names.filter(n => ['齊藤連', '横田祥', '安藤尚子', '宮本さん'].includes(D.normDriver(n))).map(n => D.normDriver(n)), ['齊藤連', '横田祥', '安藤尚子', '宮本さん']);
   D.resetLeoDriverNames();
   delete global.sb;
   console.log('leo_driver_test ok');
