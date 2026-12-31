@@ -443,7 +443,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="shogu.js?v=20261030proto"></script>
 <script src="payroll.js?v=20261229payroll1"></script>
 <script src="board.js?v=20261229board1"></script>
-<script src="kankouju.js?v=20261229kj1"></script>
+<script src="kankouju.js?v=20261231kj2"></script>
 <style>#kagyo_slot a.kj-tile > span{background:#2c3a6b!important;color:#f6efe1!important;font-family:"Kaisei Opti",serif!important}</style>
 <style>
 /* 総合トップの6枠（打刻・お知らせ・ニュース・会長からひとこと・占い・番頭さん）を1行に畳む（2026-12-29 会長指示） */
@@ -476,7 +476,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20261229kj1';
+  var BUILD = '20261231kj2';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -840,7 +840,7 @@ async function render() {
   if (id === 'soumu') return renderSoumu();
   if (id === 'payroll' && typeof renderPayroll === 'function') return renderPayroll();
   if (id === 'board' && typeof renderBoard === 'function') return renderBoard();
-  if (id === 'kankouju' && typeof renderKankouju === 'function') return renderKankouju();
+  if (id === 'kankouju' && typeof renderKankouju === 'function') return renderKankouju(sub || '', sub2 || '');
   if (id === 'shogu' && typeof renderShogu === 'function') return renderShogu(route.slice(1));
   if (id === 'taxcal' && typeof renderTaxCal === 'function') return renderTaxCal(sub || '');
   if (id === 'soudan' && typeof renderSoudan === 'function') return renderSoudan();

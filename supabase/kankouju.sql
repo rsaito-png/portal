@@ -322,3 +322,33 @@ as $$
 $$;
 revoke all on function public.kankouju_can() from public, anon;
 grant execute on function public.kankouju_can() to authenticated;
+
+-- 2026-12-31：案件ごとの枝ページ用まとめ情報（PDFリンク・要点・TODO・メモ）
+alter table public.kankouju_bids
+  add column if not exists brief jsonb not null default '{}'::jsonb;
+
+create or replace function public.kankouju_save_brief(p_id text, p_brief jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare n public.kankouju_bids;
+begin
+  if not public.kankouju_can() or auth.uid() is null then
+    raise exception 'この画面を直す権限がありません' using errcode = '42501';
+  end if;
+  update public.kankouju_bids
+  set brief = coalesce(p_brief, '{}'::jsonb),
+      manual_updated_at = now(),
+      updated_at = now(),
+      updated_by = '画面'
+  where id = p_id
+  returning * into n;
+  if not found then
+    raise exception '案件が見つかりません';
+  end if;
+  return to_jsonb(n);
+end $$;
+revoke all on function public.kankouju_save_brief(text, jsonb) from public, anon;
+grant execute on function public.kankouju_save_brief(text, jsonb) to authenticated;
