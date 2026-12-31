@@ -20,7 +20,26 @@ function htCss() {
   .chip{display:inline-block;border-radius:0;border:2px solid #1a120c;padding:2px 8px;margin:1px;font-size:23px;background:#e6efe9}.chip.late{background:#fbd9d9;color:#900}.chip.now{background:#fff0b3}.chip.ok{background:#d6ecd9}.chip.ng{background:#fde0cc}
   .htm{position:fixed;inset:0;background:#000a;z-index:50;overflow:auto}.htm>div{background:#fff4dc;color:#1c140c;max-width:560px;margin:20px auto;padding:16px;border:4px solid #1a120c;border-radius:0;box-shadow:6px 6px 0 #07060a}.htm p,.htm label{display:block;font-size:24px;color:#4e4336;margin-top:8px}.htm input,.htm select,.htm textarea{margin:2px 0;padding:8px;font-size:26px;width:100%;box-sizing:border-box}.htm input[type=checkbox],.htm input[type=radio]{width:auto}.htm button{font-size:26px}
   .htbot{background:#fff4dc;border:4px solid #1a120c;padding:10px 12px;margin:8px 0 14px;box-shadow:4px 4px 0 #1a120c;color:#1c140c}.htbot textarea,.htbot select{width:100%;box-sizing:border-box;font-size:24px;padding:8px;margin:2px 0 6px}.htbot-l{display:block;font-size:24px;font-weight:bold}.htbot-ex{font-size:22px;margin:2px 0}.htbot-cardhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:26px}.htbot-item{background:#fff;border:3px solid #1a120c;padding:8px 10px;margin:8px 0}.htbot-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:22px}.htbot-req{font-size:25px;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}.htbot-meta,.htbot-parent{font-size:21px;color:#4e4336;margin:2px 0}.htbot-reply{background:#e6efe9;border-left:6px solid #2e6b4f;padding:6px 8px;margin-top:6px;font-size:24px;overflow-wrap:anywhere}.htbot-ans{margin-top:6px;font-size:23px}
-  .htbar{background:#fff3cd;border:3px solid #1a120c;border-radius:0;padding:8px 10px;font-size:24px;margin:8px 0;color:#1c140c}.htmo{background:#fff4dc;border:3px solid #1a120c;border-radius:0;padding:10px;margin:8px 0;box-shadow:3px 3px 0 #1a120c;color:#1c140c}.htmo.now{border-left:6px solid #e6b800}`;
+  .htbar{background:#fff3cd;border:3px solid #1a120c;border-radius:0;padding:8px 10px;font-size:24px;margin:8px 0;color:#1c140c}.htmo{background:#fff4dc;border:3px solid #1a120c;border-radius:0;padding:10px;margin:8px 0;box-shadow:3px 3px 0 #1a120c;color:#1c140c}.htmo.now{border-left:6px solid #e6b800}
+  .htc{font-size:16px;line-height:1.55;color:#1c140c;max-width:860px}
+  .htc-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 12px}
+  .htc-sec{font-size:15px;font-weight:700;color:#5a4e40;letter-spacing:.04em;margin:20px 0 8px}
+  .htc-help{font-size:14px}.htc-help summary{cursor:pointer;color:#4e4336;padding:4px 10px;border:1px solid #cbbda8;border-radius:6px;background:#faf6ee;list-style:none;display:inline-block}
+  .htc-help-body{margin-top:8px;padding:12px 14px;background:#faf6ee;border:1px solid #d8cbb8;border-radius:8px;font-size:14px;line-height:1.65}
+  .htc-help-body ol{margin:4px 0 10px;padding-left:1.3em}
+  .htc-hero{background:#fffaf0;border:1px solid #d8cbb8;border-left:5px solid #2e6b4f;border-radius:8px;padding:14px 16px;margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+  .htc-hero-title{font-size:18px;font-weight:700;margin:4px 0 2px}.htc-hero-sub{font-size:14px;color:#5a4e40}
+  .htc-list{background:#fff;border:1px solid #ddd4c6;border-radius:8px;overflow:hidden}
+  .htc-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:11px 14px;border-top:1px solid #eee7dc}
+  .htc-row:first-child{border-top:none}
+  .htc-main{min-width:200px;flex:1 1 260px}.htc-name{font-weight:700;font-size:16px}.htc-meta{font-size:13px;color:#665a4c;margin-top:2px}
+  .htc-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .htc-badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;vertical-align:middle;margin-right:6px}
+  .htc-badge.ok{background:#e3f3e6;color:#1f5c34}.htc-badge.warn{background:#fff1cc;color:#7a5200}.htc-badge.over{background:#fde2e2;color:#9b1c1c}.htc-badge.draft{background:#e6eefb;color:#1e429f}.htc-badge.joint{background:#efe9df;color:#4e4336}
+  .htc-btn{width:auto!important;display:inline-block!important;margin:0!important;padding:7px 14px!important;font-size:14px!important;font-weight:700;border-radius:6px!important;border:1px solid #2e6b4f!important;background:#2e6b4f!important;color:#fff!important;box-shadow:none!important;cursor:pointer}
+  .htc-btn.sub{background:#fff!important;color:#2b231b!important;border-color:#cbbda8!important;font-weight:500}
+  .htc-btn.del{background:#fff!important;color:#9b1c1c!important;border-color:#e8c4c4!important;font-weight:500}
+  .htc-empty{padding:16px;text-align:center;color:#776a5c;font-size:14px}`;
   document.head.appendChild(s);
 }
 async function htTry(path) {
@@ -346,21 +365,64 @@ async function htConfirm(tid) {
 }
 // ---------- 委員会
 const htIsSample = l => /^SAMPLE-/.test(l.id || '');
+async function htJointDelete(jid) {
+  const rows = HT.D.cl.filter(x => x.joint_id === jid && !htIsSample(x));
+  if (!rows.length) return;
+  if (!rows.every(r => htEditable('cl', r, true))) return alert('削除権限がありません');
+  if (!confirm(`この合同委員会の記録（${rows.length}委員会分）を削除しますか？元に戻せません。`)) return;
+  try {
+    for (const r of rows) await sb('ht_committee_logs?id=eq.' + encodeURIComponent(r.id), { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+    await htRefresh();
+  } catch (e) { alert('削除できません：' + e.message); }
+}
 function htComm() {
-  const D = HT.D, sc = htScope(), m = htNowM(), coms = D.com.filter(c => htAppliesScope(c));
+  const D = HT.D, sc = htScope(), coms = D.com.filter(c => htAppliesScope(c)), canEdit = D.editOffs.length > 0;
   const inSc = l => l.office_ids.some(x => sc.some(o => o.id === x));
-  const logsOf = id => D.cl.filter(l => !htIsSample(l) && htFixed(l) && l.committee_id === id && inSc(l));
-  const rows = coms.map(c => { const lg = logsOf(c.id), last = lg[0] ? lg[0].held_at : c.last_held, due = c.next_due;
-    const pl = D.plan.filter(p => p.fy === HT.fy && p.committee_ids.includes(c.id));
-    return `<tr><td><b>${esc(c.id)} ${esc(c.name)}</b><br><small>${c.interval_months}か月ごと${c.grp ? '・一体開催' + esc(c.grp) : ''}</small></td><td>${last ? htFmtD(last) : '未開催'}</td><td>${due ? esc(due) : '-'}</td><td>${pl.map(p => `<span class="chip ${p.month === m ? 'now' : ''}">${p.month}月${p.planned_on ? ' ' + esc(p.planned_on.slice(5)) : ''}</span>`).join('')}</td><td>${D.editOffs.length ? `<button class="htb" onclick="htCommForm('${c.id}')">開催を記録</button>` : ''}</td></tr>`; }).join('');
-  // 合同開催は joint_id ごとに1行にまとめる
-  const seen = new Set(), logs = D.cl.filter(l => !htIsSample(l) && inSc(l)).filter(l => !l.joint_id || (!seen.has(l.joint_id) && seen.add(l.joint_id))).map(l => {
-    const sib = l.joint_id ? D.cl.filter(x => x.joint_id === l.joint_id) : [l], names = sib.map(x => (D.com.find(c => c.id === x.committee_id) || {}).name || x.committee_id).join('・');
-    const fx = htFixed(l), open = l.joint_id ? `htJointForm('${esc(l.joint_id)}')` : `htCommOpen('${l.id}')`;
-    return `<tr><td>${fx ? '' : '<span class="chip now">下書き</span><br>'}${htFmtDT(l.held_at)}${fx ? '' : '<br><small>（予定）</small>'}</td><td>${l.joint_id ? '<span class="chip">合同</span> ' : ''}${esc(names)}</td><td>${esc(l.office_ids.map(htOffName).join('、'))}</td><td>${esc(l.decisions || '').slice(0, 80)}</td><td>${fx ? `<button class="htb g" onclick="htMinutes('${l.id}')">議事録PDF</button>` : `<button class="htb" onclick="${open}">開く</button>`}</td></tr>`; }).join('');
-  return `${htCommHow()}${htGbBox()}<h4>委員会ごとの状況</h4><div class="htw"><table class="htt"><tr><th>委員会</th><th>前回開催</th><th>次回期限</th><th>今年度の予定</th><th></th></tr>${rows}</table></div>
-  <h4>開催記録（議事録）</h4><div class="htw"><table class="htt"><tr><th>日時</th><th>委員会</th><th>対象事業所</th><th>決定事項</th><th></th></tr>${logs || '<tr><td colspan=5>まだ開催記録がありません</td></tr>'}</table></div>${htLogList('cl')}
-  <p class="note">「下書き」は開催前の議題・議事録の案です。前回開催・期限・議事録PDFには数えません。「見本」も数えません。合同で開いた回は、選んだ委員会それぞれの開催記録として数えます。</p>`;
+  const todayIso = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+  const groupLogs = list => {
+    const seen = new Set();
+    return list.filter(l => !l.joint_id || (!seen.has(l.joint_id) && seen.add(l.joint_id))).map(l => {
+      const sib = l.joint_id ? D.cl.filter(x => x.joint_id === l.joint_id && !htIsSample(x)) : [l];
+      const names = sib.map(x => (D.com.find(c => c.id === x.committee_id) || {}).name || x.committee_id);
+      return { l, sib, names };
+    });
+  };
+  const drafts = groupLogs(D.cl.filter(l => !htIsSample(l) && !htFixed(l) && inSc(l)));
+  const fixed = groupLogs(D.cl.filter(l => !htIsSample(l) && htFixed(l) && inSc(l)));
+  const sample = D.cl.find(htIsSample);
+  // ① 次回の委員会カード
+  let hero = '';
+  if (drafts.length) {
+    hero = drafts.map(({ l, sib, names }) => {
+      const open = l.joint_id ? `htJointForm('${esc(l.joint_id)}')` : `htCommOpen('${esc(l.id)}')`;
+      const title = l.joint_id ? `${sib.length}委員会 合同（${esc(names.map(n => n.replace(/委員会|検討|等適正化|見直し会議/g, '')).join('・'))}）` : esc(names[0]);
+      return `<div class="htc-hero"><div class="htc-main"><span class="htc-badge draft">下書き</span><span style="font-size:14px;color:#5a4e40">${htFmtDT(l.held_at)}</span><div class="htc-hero-title">${title}</div><div class="htc-hero-sub">${esc(l.office_ids.map(htOffName).join('・'))}</div></div><div class="htc-acts"><button class="htc-btn" onclick="${open}">議事録を開く</button></div></div>`;
+    }).join('');
+  } else {
+    const nextPl = D.plan.filter(p => p.fy === HT.fy && (!p.planned_on || p.planned_on >= todayIso))[0];
+    const plTxt = nextPl ? `次回予定：${nextPl.planned_on ? esc(nextPl.planned_on) : nextPl.month + '月'}` : '次回の議事録下書きはまだありません';
+    hero = `<div class="htc-hero"><div class="htc-main"><div class="htc-hero-title">次回の委員会</div><div class="htc-hero-sub">${plTxt}</div></div><div class="htc-acts">${canEdit ? `<button class="htc-btn" onclick="htJointForm(null,${sample ? 'true' : 'false'})">＋ 合同委員会の議事録を作る</button>` : ''}</div></div>`;
+  }
+  // ② 委員会ごとの状況（コンパクト5行）
+  const stRows = coms.map(c => {
+    const lg = D.cl.filter(l => !htIsSample(l) && htFixed(l) && l.committee_id === c.id && inSc(l));
+    const last = lg[0] ? lg[0].held_at : c.last_held, due = c.next_due;
+    let bCls = 'ok', bTxt = '予定内';
+    if (!last) { bCls = 'warn'; bTxt = '未開催'; }
+    else if (due && due < todayIso) { bCls = 'over'; bTxt = '期限超過'; }
+    else if (due && (new Date(due) - new Date(todayIso)) <= 30 * 86400000) { bCls = 'warn'; bTxt = '近日開催'; }
+    return `<div class="htc-row"><div class="htc-main"><div class="htc-name"><span class="htc-badge ${bCls}">${bTxt}</span>${esc(c.name)}</div><div class="htc-meta">前回：${last ? htFmtD(last) : 'なし'}　／　次回目安：${due ? esc(due) : '-'}　（${c.interval_months}か月ごと）</div></div><div class="htc-acts">${canEdit ? `<button class="htc-btn sub" onclick="htCommForm('${esc(c.id)}')">＋記録</button>` : ''}</div></div>`;
+  }).join('');
+  // ③ 確定済みの議事録一覧（重複なし・編集/削除も統合）
+  const logRows = fixed.map(({ l, sib, names }) => {
+    const idx = D.cl.indexOf(l);
+    const editBtn = canEdit && htEditable('cl', l) ? `<button class="htc-btn sub" onclick="${l.joint_id ? `htJointForm('${esc(l.joint_id)}')` : `htCommForm('${esc(l.committee_id)}','${esc(l.id)}')`}">編集</button>` : '';
+    const delBtn = canEdit && htEditable('cl', l, true) ? `<button class="htc-btn del" onclick="${l.joint_id ? `htJointDelete('${esc(l.joint_id)}')` : `htDeleteRow('cl',${idx})`}">削除</button>` : '';
+    return `<div class="htc-row"><div class="htc-main"><div class="htc-name">${l.joint_id ? '<span class="htc-badge joint">合同</span>' : ''}${esc(names.join('・'))}</div><div class="htc-meta">${htFmtD(l.held_at)}　／　${esc(l.office_ids.map(htOffName).join('・'))}</div></div><div class="htc-acts"><button class="htc-btn sub" onclick="htMinutes('${esc(l.id)}')">議事録PDF</button>${editBtn}${delBtn}</div></div>`;
+  }).join('') || '<div class="htc-empty">確定済みの議事録はまだありません</div>';
+  // 折りたたみ式ヘルプ（普段は閉じる）
+  const help = `<details class="htc-help"><summary>？ やり方・見本</summary><div class="htc-help-body"><ol><li>法人合同で1回・30分（水曜以外）。虐待防止・身体拘束・感染症・BCPをまとめて実施。</li><li>当日は下書きを開き、＿＿の空欄を埋める。</li><li>「確定する」を押すと各委員会の開催記録になり、議事録PDFが出せます。</li></ol><div class="htc-acts">${sample ? '<button class="htc-btn sub" onclick="htSampleOpen()">見本を見る</button>' : ''}${canEdit ? '<button class="htc-btn sub" onclick="htJointForm(null,false)">白紙から合同を作る</button>' : ''}</div></div></details>`;
+  return `<div class="htc"><div class="htc-top"><div class="htc-sec" style="margin:0">次回の委員会</div>${help}</div>${hero}<div class="htc-sec">委員会の状況</div><div class="htc-list">${stRows}</div><div class="htc-sec">確定済みの議事録</div><div class="htc-list">${logRows}</div></div>`;
 }
 // ---------- 委員会タブの「Grok Botに頼む」（Edge Function ht-bot-request 経由。頼める人＝public.ht_bot_can_ask()：全事業所の管理者＋ht_bot_allowed）
 const HTGB = { can: null, ok: true, rows: [], loaded: false, busy: false, msg: '' };
