@@ -241,7 +241,7 @@ function htTrain() {
     <td>${mats.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.kind)}</a>`).join('　')}</td>
     <td><button class="htb g" onclick="htImpl('${t.id}')">実施記録PDF</button><button class="htb g" onclick="htCert()">受講証明書</button>
     ${canQuiz ? (htWatchOnly(t.id) ? `<br><button class="htb" onclick="htWatched('${t.id}')">視聴しました（受講済みにする）</button><br><small>動画を見たら押すだけです。テストはありません</small><br>` : `<br><button class="htb" onclick="htQuiz('${t.id}')">テストを受ける</button><br><small>点数・気づき・計画は自動で記録されます</small><br>`) : ''}
-    ${canEdit ? `<button class="htb g" onclick="htRecForm('${t.id}')">紙で受けた分の記録を入力</button>` : ''}
+    ${canEdit ? `<button class="htb" onclick="htBulkRecForm('${t.id}')">集合研修を一括登録</button><button class="htb g" onclick="htRecForm('${t.id}')">個別記録を入力</button>` : ''}
     ${D.isAll ? `<button class="htb" onclick="htConfirm('${t.id}')"${s.unconf ? '' : ' disabled style="opacity:.4"'}>統括責任者確認</button>` : ''}</td></tr>`; }).join('');
   const ev = D.ev.filter(e => e.active && htAppliesScope(e)).map(e => {
     const logs = D.evl.filter(l => l.event_id === e.id && l.done_on >= HT.fy + '-04-01' && l.done_on <= (HT.fy + 1) + '-03-31' && htScope().some(o => o.id === l.office_id));
@@ -294,6 +294,34 @@ function htRecForm(tid) {
     await sb('ht_records', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ taken_at: o.day + 'T12:00:00+09:00', fy: htFy(new Date(o.day + 'T12:00:00+09:00')), training_id: t.id, training_name: t.name, staff_id: s.id, staff_name: s.name, email: s.email,
       offices: offs, score: rate, max_score: rate == null ? null : 100, rate, passed, impression: o.impression, plan: o.plan, source: '手入力' }) });
   }, '保存', null, 'rec:' + tid);
+}
+// 集合研修・同時視聴の一括出席登録（未受講者を初期選択し、管理者確認つきでまとめて登録）
+function htBulkRecForm(tid) {
+  const D = HT.D, t = D.tr.find(x => x.id === tid);
+  const cand = D.staff.filter(s => s.status === '在籍' && htStaffOffs(s).some(o => D.editOffs.includes(o) && htApplies(t, D.allOff.find(x => x.id === o))));
+  if (!cand.length) return alert('登録できる対象職員がいません');
+  const today0 = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+  const unDone = cand.filter(s => htDone(s, t) === 0).map(s => s.id);
+  htModal(`${esc(t.name)}：集合研修を一括登録<br><small style="font-size:18px;font-weight:normal">同時視聴・集合研修に参加した職員をチェックして保存すると、全員分の参加記録をまとめて作成します（未受講者を初期選択中）。</small>`, [
+    { k: 'day', label: '実施日', type: 'date', req: 1, val: today0 },
+    { k: 'staff_ids', label: '参加した職員', type: 'checks', opts: cand.map(s => [s.id, s.name + '（' + htOffName(s.main_office) + (htDone(s, t) ? '・受講済' : '') + '）']), val: unDone },
+    { k: 'impression', label: '実施内容・要点メモ', type: 'textarea', req: 1, val: '集合研修（オンライン併用）にて教材視聴・要点確認を実施。' },
+    { k: 'plan', label: '現場での実践・共有事項', type: 'textarea', req: 1, val: '確認した手順・ポイントを各事業所の日常支援に反映する。' }], async o => {
+    if (!o.staff_ids.length) throw new Error('参加した職員を1人以上選んでください');
+    const who = D.set['研修統括責任者 氏名'] || D.me, nowIso = new Date().toISOString();
+    const fy = htFy(new Date(o.day + 'T12:00:00+09:00'));
+    const rows = o.staff_ids.map(sid => {
+      const s = D.staff.find(x => x.id === sid);
+      const offs = htStaffOffs(s).filter(x => D.editOffs.includes(x) && htApplies(t, D.allOff.find(y => y.id === x)));
+      const row = { taken_at: o.day + 'T12:00:00+09:00', fy, training_id: t.id, training_name: t.name, staff_id: s.id, staff_name: s.name, email: s.email,
+        offices: offs, score: null, max_score: null, rate: null, passed: '参加', impression: o.impression, plan: o.plan,
+        source: '手入力', evidence: '集合研修一括登録（管理者確認）' };
+      if (D.isAll) { row.confirmed_at = nowIso; row.confirmed_by = who; }
+      return row;
+    });
+    await sb('ht_records', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(rows) });
+    alert(`${rows.length}名分の参加記録を一括登録しました。`);
+  }, 'まとめて登録');
 }
 // ポータルで受講。閲覧のみはサーバが本人の行だけ採点して入れる。編集者の代理入力は従来どおり。
 function htQuiz(tid) {
