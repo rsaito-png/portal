@@ -127,6 +127,15 @@
         if (!text) { box.hidden = true; return; }
         var wrap = mk('div', 'sk-chair-msg');
         paras(wrap, text, 'sk-chair-p');
+        if (cm.image && typeof cm.image === 'string') {
+          var fig = mk('figure', 'sk-chair-fig'); fig.style.margin = '8px 0 0';
+          var a = document.createElement('a'); a.href = cm.image; a.target = '_blank'; a.rel = 'noopener';
+          var img = document.createElement('img'); img.src = cm.image; img.alt = cm.imageCaption || '記事の写真'; img.loading = 'lazy';
+          img.style.cssText = 'display:block;max-width:100%;max-height:480px;border-radius:8px;border:1px solid #efdcb0';
+          a.appendChild(img); fig.appendChild(a);
+          if (cm.imageCaption) { var fc = document.createElement('figcaption'); fc.textContent = cm.imageCaption; fc.style.cssText = 'font-size:.85em;color:#8a5a1f;margin-top:4px'; fig.appendChild(fc); }
+          wrap.appendChild(fig);
+        }
         box.appendChild(wrap);
         box.hidden = false;
         var hint = document.getElementById('tf_chair_date');
