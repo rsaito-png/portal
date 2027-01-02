@@ -6,6 +6,9 @@
 // 日誌・予定の担当は leo_events.staff（日誌の名前。例「山田　太郎」）。空白と「先生」「さん」は無視して照合する。
 // 色を見るのは担当欄だけ。児童名（加藤 湊など）では職員色にしない。
 // 一覧に無い担当は Tomato（11）。利用（児童の出席そのもの）は山吹色。
+// 「中村　友香（下村）」は表示「中村 友香（下村）」のまま、はっきりしたピンク #f06292。文字は濃い色。
+// 「齊藤　連（下村）」は連先生の紺 #1a237e のまま。表示名も「連先生」。
+// 「中村　友香」は黄緑、「中村　文」は紫のまま。下村さん単独（下村　恵子など）はピンク。
 const GCAL_EVENT_COLORS = {
   1: ['Lavender', '#7986cb'],
   2: ['Sage', '#33b679'],
@@ -94,6 +97,7 @@ function sgNormStaff(s) {
 }
 function sgHexName(hex) {
   if (hex === '#d81b60') return 'Cherry blossom';
+  if (hex === '#f06292') return 'Pink';
   if (hex === '#4fc3f7') return 'Light blue';
   return hex;
 }
@@ -135,8 +139,24 @@ function sgStaffLabel(name, opt) {
   const extra = labels.find(k => sgSame(k, name)) || Object.keys(SG_STAFF_COLOR).find(k => sgNormStaff(k) === n);
   return extra || '';
 }
+const SG_PINK = '#f06292';
+// 下村さん単独、または友香に下村が付く担当。連の下村は紺のまま。文は対象にしない。
+function sgShimomuraPink(name) {
+  const n = sgNormStaff(name);
+  if (!n) return false;
+  const bare = n.replace(/[()]/g, '');
+  if (bare === '下村' || bare.startsWith('下村')) return true;
+  if (!bare.includes('下村')) return false;
+  if (bare.includes('文') || bare.includes('連') || bare.includes('れん')) return false;
+  return bare.includes('友香') || bare.includes('ゆか');
+}
 function sgStaffPaint(name, opt) {
   const demo = !!(opt && opt.demo) || (typeof DEMO !== 'undefined' && DEMO);
+  if (sgShimomuraPink(name)) {
+    const p = sgPaintFrom(SG_PINK, true);
+    p.ink = '#222';   // #f06292 は白文字だと読みにくいので、この色だけ濃い文字
+    return p;
+  }
   const label = sgStaffLabel(name, opt);
   if (!label) return sgPaintFrom(11, false);
   if (Object.prototype.hasOwnProperty.call(SG_STAFF_COLOR, label)) return sgPaintFrom(SG_STAFF_COLOR[label], true);
@@ -468,8 +488,10 @@ function sgDayHtml(day, evs, care, opt) {
   for (const e of es) {
     if (!e.staff || e.kind === 'その他' || e._shift) continue;   // シフトの勤務・休みは送迎の担当色の凡例に入れない   // その他は常に赤なので、担当色の凡例には入れない
     const show = sgStaffShow(e.staff, { demo });
-    if (!show || seen.has(sgNk(show))) continue;
-    seen.add(sgNk(show));
+    const paint = sgStaffPaint(e.staff, { demo });
+    const key = sgNk(show) + '|' + paint.hex;
+    if (!show || seen.has(key)) continue;
+    seen.add(key);
     staff.push({ raw: e.staff, show });
   }
   const legend = staff.map(s => {
