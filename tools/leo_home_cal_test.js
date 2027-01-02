@@ -428,7 +428,7 @@ assert.strictEqual(leo.mine['児発管'].join('|'), '');
 assert.strictEqual(leo.mine['事務'].join('|'), '利用者情報（児童ごと）');
 assert.strictEqual(leo.who[0][0], '中村友香担当');
 assert.strictEqual(leo.who[1][0], '事務担当');
-assert.strictEqual(leo.who[0][1].join('|'), '来月の利用予定（保護者に聞く）|送迎 型表|緊急連絡|個別支援計画（管理）|モニタリングシート|受給者証の入力（保護者から）|月末チェック|サービス提供実績記録|利用料実費請求');
+assert.strictEqual(leo.who[0][1].join('|'), '来月の利用予定（保護者に聞く）|送迎 型表|緊急連絡|個別支援計画（管理）|モニタリングシート|受給者証の入力（保護者から）|月末チェック|サービス提供実績記録|利用料実費請求|送迎用職員の顔写真');
 assert.ok(leo.who[0][1].indexOf('個別支援計画（管理）') + 1 === leo.who[0][1].indexOf('モニタリングシート'), '中村の欄は計画のすぐ隣にモニタリングシート');
 assert.ok(!leo.who[0][1].includes('日誌（見る・直す）'), '中村友香担当の欄から日誌を外す');
 assert.strictEqual(leo.who[1][1].join('|'), '利用料実費請求|国保連請求|保護者の実績確認|サービス提供実績記録表|上限管理');
@@ -568,7 +568,7 @@ assert.ok(mgr.includes('leo-folder') && !mgr.includes('事務担当'), '管理�
 
   assert.ok(sec.includes('href="#leo/jukyusha"') && sec.includes('受給者証の入力（保護者から）'), '中村の欄に受給者証');
   assert.ok(sec.includes('href="#leo/jidobetsu"') && sec.includes('サービス提供<br>実績記録'), '中村の欄にサービス提供実績記録（実績記録は二行目）');
-  const yukaHrefs = ['#leo/yotei', '#leo/master', '#leo/kinkyu', '#leo/plan', '#leo/monitoring', '#leo/jukyusha', '#leo/check', '#leo/jidobetsu', '#leo/jippi'];
+  const yukaHrefs = ['#leo/yotei', '#leo/master', '#leo/kinkyu', '#leo/plan', '#leo/monitoring', '#leo/jukyusha', '#leo/check', '#leo/jidobetsu', '#leo/jippi', '#leo/sougei_staff'];
   yukaHrefs.forEach((h, i) => {
     assert.ok(sec.includes('href="' + h + '"'), '中村の欄に ' + h);
     if (i) assert.ok(sec.indexOf('href="' + yukaHrefs[i - 1] + '"') < sec.indexOf('href="' + h + '"'), yukaHrefs[i - 1] + ' の次に ' + h);
@@ -577,7 +577,7 @@ assert.ok(mgr.includes('leo-folder') && !mgr.includes('事務担当'), '管理�
   const rows = [...sec.matchAll(/<div class="grid leo3 leo6">([\s\S]*?)<\/div>/g)].map(m => m[1]);
   assert.strictEqual(rows.length, 2, '中村友香担当は2行');
   assert.strictEqual((rows[0].match(/href="#leo\/[^"]+"/g) || []).join('|'), 'href="#leo/yotei"|href="#leo/master"|href="#leo/kinkyu"|href="#leo/plan"|href="#leo/monitoring"|href="#leo/jukyusha"', '1行目は利用予定・型表・緊急連絡・計画・モニタリング・受給者証');
-  assert.strictEqual((rows[1].match(/href="#leo\/[^"]+"/g) || []).join('|'), 'href="#leo/check"|href="#leo/jidobetsu"|href="#leo/jippi"', '2行目は月末チェック・実績記録・実費');
+  assert.strictEqual((rows[1].match(/href="#leo\/[^"]+"/g) || []).join('|'), 'href="#leo/check"|href="#leo/jidobetsu"|href="#leo/jippi"|href="#leo/sougei_staff"', '2行目は月末チェック・実績記録・実費・送迎用職員の顔写真');
   const monBtn = (sec.match(/<a class="tile big" href="#leo\/monitoring"[^>]*>[\s\S]*?<\/a>/) || [])[0] || '';
   assert.ok(monBtn, '中村友香担当にモニタリングシートのボタン');
   assert.ok(monBtn.includes('</span>モニタリング<br>シート</a>'), '担当のボタン題名はモニタリングシート（シートは二行目）');
@@ -740,6 +740,6 @@ delete sandbox.JP_HOLIDAYS;
   assert.strictEqual(r.ok, false, '氏名なしは対象外');
   assert.ok(html.includes("const LEO_DIRECT_STAFF = ['中村友香']"), '対象は1か所の定数');
   assert.ok(html.includes('onclick="location.hash=portalTopHash()"'), '事業所えらびへは portalTopHash');
-  assert.ok(html.includes("var BUILD = '20270102pink2'"), 'BUILD を上げる');
+  assert.ok(html.includes("var BUILD = '20270102ssp4'"), 'BUILD を上げる');
 }
 console.log('leo_home_cal_test ok');
