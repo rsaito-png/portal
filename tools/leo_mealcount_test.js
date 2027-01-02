@@ -114,8 +114,11 @@ const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const cfg = fs.readFileSync(path.join(root, 'config.js'), 'utf8');
 assert.ok(idx.includes('leo_mealcount.js'), '食事人数の脚本を読む');
 assert.ok(!/who:\s*\[\['中村友香担当',[^\]]*食事人数/.test(cfg), '中村友香担当に食事人数ボタンを確定で置かない');
-assert.ok(!idx.includes('食事人数'), 'レオホームに食事人数ボタンを確定で置かない');
+assert.ok(!idx.includes('食事人数'), 'レオホームに食事人数ボタンを置かない');
+assert.ok(idx.includes('id="leo_home_mealcount"'), 'ゆか先生ホームのカレンダー下に枠を置く');
+assert.ok(idx.indexOf('id="leo_home_cal"') < idx.indexOf('id="leo_home_mealcount"'), '食事人数は月間カレンダーのすぐ下');
 assert.ok(!cfg.includes('#leo/mealcount'), 'タイルに食事人数を足さない');
+assert.ok(fs.readFileSync(path.join(root, 'leo_mealcount.js'), 'utf8').includes('.mc-k,.mc-a{color:#333}'), '子どもの数字はおとなと同じ黒');
 const kin = fs.readFileSync(path.join(root, 'kin.js'), 'utf8');
 assert.ok(!kin.includes('mealcount') && !kin.includes('食事人数'), '金斗雲の見た目は変えない');
 
