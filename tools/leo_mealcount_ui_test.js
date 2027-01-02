@@ -66,42 +66,62 @@ const EXPECT = {
     await sleep(900);
     const h = await home.evaluate(() => {
       const cal = document.getElementById('leo_home_cal');
-      const box = document.getElementById('leo_home_mealcount');
-      const table = box && box.querySelector('table.mc-t');
-      const kid = box && box.querySelector('.mc-k');
-      const adult = box && box.querySelector('.mc-a');
-      const d8 = box && [...box.querySelectorAll('td')].find(td => (td.querySelector('b') || {}).textContent === '8');
+      const who = [...document.querySelectorAll('h3.nx')].find(x => x.textContent === '中村友香担当');
+      const rows = who ? [...who.parentElement.querySelectorAll('.who-rows .grid')].map(g => [...g.querySelectorAll('a.tile')].map(a => a.getAttribute('href'))) : [];
       return {
-        meal: !!(box && box.innerText.includes('食事人数')),
-        href: !!document.querySelector('a[href="#leo/mealcount"]'),
-        afterCal: !!(cal && box && cal.nextElementSibling === box),
-        table: !!table,
-        kidColor: kid ? getComputedStyle(kid).color : '',
-        adultColor: adult ? getComputedStyle(adult).color : '',
-        d8: d8 ? d8.innerText.replace(/\s+/g, ' ').trim() : '',
-        note: document.body.innerText.includes('見本です。ホームのボタンはまだ置いていません') || document.body.innerText.includes('子どもは11:00〜13:00にいる利用の子です'),
+        tableUnderCal: !!(cal && cal.nextElementSibling && cal.nextElementSibling.querySelector && cal.nextElementSibling.querySelector('table.mc-t')),
+        mealBtn: !!document.querySelector('a[href="#leo/mealcount"]'),
+        ayaBtn: !!document.querySelector('a[href="#leo/aya"]'),
+        rows,
+        scroll: document.documentElement.scrollWidth,
+        client: document.documentElement.clientWidth,
       };
     });
-    ok(h.meal && h.table && h.afterCal, 'ゆか先生のレオホームでカレンダーのすぐ下に食事人数の表');
-    ok(!h.href, '食事人数の新しいボタンは置かない');
-    ok(h.kidColor === h.adultColor && /rgb\(51,\s*51,\s*51\)/.test(h.kidColor), '子どもの数字はおとなと同じ黒 ' + h.kidColor);
-    ok(h.d8 === '8 子ども 3 おとな 3', 'ホームの1/8 ' + h.d8);
-    ok(!h.note, '説明文は出さない');
+    ok(!h.tableUnderCal, 'カレンダーの下に食事人数の表を置かない');
+    ok(h.mealBtn && h.ayaBtn, 'ゆか先生の担当欄に食事人数とあや先生');
+    ok(h.scroll <= h.client + 1, 'ホーム横スクロールなし');
+    ok((h.rows[0] || []).join('|') === '#leo/yotei|#leo/mealcount|#leo/aya|#leo/master|#leo/sougei_staff|#leo/jukyusha', '1行目の並び ' + (h.rows[0] || []).join('|'));
+    ok((h.rows[1] || []).join('|') === '#leo/check|#leo/jidobetsu|#leo/jippi|#leo/plan|#leo/monitoring|#leo/kinkyu', '2行目の並び ' + (h.rows[1] || []).join('|'));
+    await home.click('a[href="#leo/mealcount"]');
+    await sleep(700);
+    const opened = await home.evaluate(() => {
+      const kid = document.querySelector('.mc-k');
+      const adult = document.querySelector('.mc-a');
+      const d8 = [...document.querySelectorAll('table.mc-t td')].find(td => (td.querySelector('b') || {}).textContent === '8');
+      return {
+        title: (document.querySelector('.mc-h') || {}).textContent || '',
+        kid: kid ? getComputedStyle(kid).color : '',
+        adult: adult ? getComputedStyle(adult).color : '',
+        d8: d8 ? d8.innerText.replace(/\s+/g, ' ').trim() : '',
+      };
+    });
+    ok(opened.title.includes('2027年1月'), 'ボタンから食事人数の表を開く');
+    ok(opened.kid === opened.adult && /rgb\(51,\s*51,\s*51\)/.test(opened.kid), '子どもの数字は黒 ' + opened.kid);
+    ok(opened.d8 === '8 子ども 3 おとな 3', '1/8 ' + opened.d8);
     await home.close();
     const other = await (await br.createBrowserContext()).newPage();
     await other.setViewport({ width: 640, height: 980 });
     await other.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村文')}#leo`, { waitUntil: 'networkidle2' });
     await sleep(700);
-    const oth = await other.evaluate(() => ({ meal: document.body.innerText.includes('食事人数'), box: !!document.getElementById('leo_home_mealcount'), table: !!document.querySelector('table.mc-t') }));
-    ok(!oth.meal && !oth.box && !oth.table, 'ほかのレオ職員のホームに食事人数を出さない');
+    const oth = await other.evaluate(() => ({ meal: !!document.querySelector('a[href="#leo/mealcount"]'), aya: !!document.querySelector('a[href="#leo/aya"]'), text: document.body.innerText.includes('食事人数') || document.body.innerText.includes('あや先生') }));
+    ok(!oth.meal && !oth.aya && !oth.text, 'ほかのレオ職員のホームに食事人数とあや先生を出さない');
+    await other.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村文')}#leo/mealcount`, { waitUntil: 'networkidle2' });
+    await sleep(500);
+    ok(await other.evaluate(() => document.body.innerText.includes('中村友香だけ') && !document.querySelector('table.mc-t')), 'ほかの職員は食事人数の画面を開けない');
+    await other.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村文')}#leo/aya`, { waitUntil: 'networkidle2' });
+    await sleep(400);
+    ok(await other.evaluate(() => document.body.innerText.includes('中村友香だけ')), 'ほかの職員はあや先生の画面を開けない');
+    await other.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村文')}#leo/sougei_staff`, { waitUntil: 'networkidle2' });
+    await sleep(500);
+    ok(await other.evaluate(() => document.body.innerText.includes('権限がありません') && !document.querySelector('.ssp-tbl')), 'ほかの職員は顔写真の画面を開けない');
     await other.close();
     for (const office of ['kintoun', 'chamu']) {
       const p = await (await br.createBrowserContext()).newPage();
       await p.setViewport({ width: 640, height: 900 });
       await p.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村友香')}#${office}`, { waitUntil: 'networkidle2' });
       await sleep(600);
-      const shown = await p.evaluate(() => document.body.innerText.includes('食事人数') || !!document.querySelector('table.mc-t') || !!document.getElementById('leo_home_mealcount'));
-      ok(!shown, office + ' に食事人数を出さない');
+      const shown = await p.evaluate(() => !!document.querySelector('a[href="#leo/mealcount"], a[href="#leo/aya"]') || document.body.innerText.includes('食事人数') || document.body.innerText.includes('あや先生'));
+      ok(!shown, office + ' に食事人数とあや先生を出さない');
       await p.close();
     }
   } finally {

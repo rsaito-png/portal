@@ -1,5 +1,5 @@
 // レオの食事人数（月カレンダー）。カレンダーの「利用」と職員シフトから自動で数える。
-// 中村友香のレオホームだけ、月間カレンダーのすぐ下に出す。新しいボタンは作らない。
+// 中村友香担当の「食事人数」から開く。月間カレンダーの下には出さない。
 // データベースは変えない。読むのは leo_events と staff_shift_get。
 //
 // 子ども: その日の画面に出る「利用」のうち、昼食 11:00〜13:00 にいる子。
@@ -359,40 +359,13 @@ table.mc-t td.mc-closed{background:#fafafa;color:#888}
     const me = String(typeof MY_FULL_NAME !== 'undefined' ? MY_FULL_NAME : '').replace(/[\s　]/g, '');
     return me === '中村友香';
   }
-  function leoMealCountOnHome() {
-    return !!(document.getElementById('leo_home_mealcount') && /^#leo\/?$/.test(String(location.hash || '#leo')));
-  }
-  async function leoHomeMealCount() {
-    const el = document.getElementById('leo_home_mealcount');
-    if (!el) return;
-    if (!leoMealCountIsYuka()) { el.innerHTML = ''; return; }
-    if (!MC_MONTH) MC_MONTH = wantedMonth();
-    try {
-      const pack = await loadPack(MC_MONTH);
-      el.innerHTML = monthHtml(MC_MONTH, pack, { missing: !!pack.missing });
-    } catch (e) {
-      el.innerHTML = '<p class="mc-miss">食事人数を読めませんでした。</p>';
-    }
-  }
   g.leoMealCountIsYuka = leoMealCountIsYuka;
-  g.leoHomeMealCount = leoHomeMealCount;
-  if (typeof leoViewsLive === 'function') {
-    const prevLive = leoViewsLive;
-    leoViewsLive = function () {
-      prevLive();
-      let hash = '';
-      try { hash = decodeURIComponent(location.hash || ''); } catch (e) { hash = location.hash || ''; }
-      if (hash === '#leo' || hash === '#leo/') leoHomeMealCount();
-    };
-  }
   g.leoMealCountShift = delta => {
     MC_MONTH = shiftMonth(MC_MONTH || wantedMonth(), delta);
-    if (leoMealCountOnHome()) return leoHomeMealCount();
     if (typeof renderLeoView === 'function') renderLeoView('mealcount');
   };
   g.leoMealCountThis = () => {
     MC_MONTH = thisMonth();
-    if (leoMealCountOnHome()) return leoHomeMealCount();
     if (typeof renderLeoView === 'function') renderLeoView('mealcount');
   };
   LEO_VIEWS.mealcount = async function () {
@@ -400,5 +373,9 @@ table.mc-t td.mc-closed{background:#fafafa;color:#888}
     if (!MC_MONTH) MC_MONTH = wantedMonth();
     const pack = await loadPack(MC_MONTH);
     return monthHtml(MC_MONTH, pack, { missing: !!pack.missing });
+  };
+  LEO_VIEWS.aya = async function () {
+    if (!leoMealCountIsYuka()) return '<p>この画面は中村友香だけが見られます。</p>';
+    return '<h3>あや先生</h3>';
   };
 })(typeof window !== 'undefined' ? window : globalThis);

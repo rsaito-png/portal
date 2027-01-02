@@ -388,7 +388,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <div id="home" hidden><p id="hi"></p><div id="view"></div>
 <p id="help"></p></div>
 </main>
-<script src="config.js?v=20270102ssp1"></script>
+<script src="config.js?v=20270102who1"></script>
 <script src="gl.js?v=202610201000"></script>
 <script src="leo_name.js?v=20261028"></script>
 <script src="leo_left.js?v=202610211700"></script>
@@ -429,7 +429,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_home_cal.js?v=20270102pink2"></script>
 <script src="leo_sougei_hub.js?v=20261216sougei2"></script>
 <script src="leo_shift.js?v=20261230order"></script>
-<script src="leo_mealcount.js?v=20270102mc4"></script>
+<script src="leo_mealcount.js?v=20270102mc5"></script>
 <script src="jippi_burden_lib.js?v=20261211a"></script>
 <script src="leo_jippi.js?v=20261229jg1"></script>
 <script src="leo_jogan.js?v=20261204steps1"></script>
@@ -462,7 +462,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="jukyusha_lib.js?v=202610281700"></script>
 <script src="leo_jukyusha.js?v=20261106edit"></script>
 <script src="leo_kinkyu.js?v=20261216sougei2"></script>
-<script src="leo_sougei_staff.js?v=20270102ssp4"></script>
+<script src="leo_sougei_staff.js?v=20270102ssp5"></script>
 <script src="leo_assess.js?v=20261106link"></script>
 <script src="leo_contract.js?v=20261202shokai2"></script>
 <script src="leo_shokai.js?v=20261202shokai2"></script>
@@ -793,8 +793,10 @@ function leoHomeBodyLegacy(o) {
     const tiles = (names || []).flatMap(n => vis.filter(t => t[1] === n));
     if (!tiles.length) return '';
     if (title === '中村友香担当' && (names || []).length > 6) {
+      const meWho = String(typeof MY_FULL_NAME !== 'undefined' ? MY_FULL_NAME : '').replace(/[\s　]/g, '');
+      const shownNames = (names || []).filter(n => meWho === '中村友香' || (n !== '食事人数' && n !== 'あや先生' && n !== '送迎用職員の顔写真'));
       const rowOf = ns => (ns || []).flatMap(n => vis.filter(t => t[1] === n));
-      const r1 = rowOf(names.slice(0, 6)), r2 = rowOf(names.slice(6));
+      const r1 = rowOf(shownNames.slice(0, 6)), r2 = rowOf(shownNames.slice(6));
       const grid = row => row.length ? `<div class="${leoGrid}">${row.map(tileBig).join('')}</div>` : '';
       return `<h3 class="nx">${title}</h3><div class="who-rows">${grid(r1)}${grid(r2)}</div>`;
     }
@@ -812,7 +814,7 @@ function leoHomeBodyLegacy(o) {
   const todoT = o.todoTop ? vis.filter(t => t[1] === o.todoTop) : [];
   const todoRow = todoT.length ? `<div class="${leoGrid}">${todoT.map(t => `<a class="tile big main" href="${t[2]}" style="border-top:4px solid ${col}"><span>${t[0]}</span>${shortName(o, t[1])}<small>${t[3]}</small></a>`).join('')}</div>` : '';
   // 対象職員のお知らせは見出し横の小さいボタン（officeHeadHtml）。本文のカレンダー下には置かない。
-  return `${todoRow}<div id="leo_home_cal"></div><div id="leo_home_mealcount"></div><h3 class="nx">毎日やる</h3><div class="${leoGrid}">
+  return `${todoRow}<div id="leo_home_cal"></div><h3 class="nx">毎日やる</h3><div class="${leoGrid}">
     ${big('#leo/kids', '🧒', '今日の利用児童', 'hs_kids', "PERIOD='today'")}
     ${sougeiTiles}
     ${big('#leo/hiyari', '⚠️', 'ヒヤリハット', '', '')}
@@ -885,7 +887,7 @@ function ptFolderHomeBody(o, menu, opts) {
   return `<div class="leo-menu kin-menu" style="--fc:${o.color}">${folders}</div>${quick}`;
 }
 function officeBody(o) {
-  if (o.home && o.groups) { setTimeout(leoHomeStatus, 0); if (typeof myTodoBox === 'function') setTimeout(myTodoBox, 0); if (typeof leoHomeCal === 'function') setTimeout(leoHomeCal, 0); if (typeof leoHomeMealCount === 'function') setTimeout(leoHomeMealCount, 0); if (typeof homeTodo === 'function') setTimeout(homeTodo, 0); return leoHomeBody(o); }
+  if (o.home && o.groups) { setTimeout(leoHomeStatus, 0); if (typeof myTodoBox === 'function') setTimeout(myTodoBox, 0); if (typeof leoHomeCal === 'function') setTimeout(leoHomeCal, 0); if (typeof homeTodo === 'function') setTimeout(homeTodo, 0); return leoHomeBody(o); }
   if (o.id === 'kintoun') return ptFolderHomeBody(o, KIN_MENU);
   if (o.id === 'chamu') return ptFolderHomeBody(o, CHAMU_MENU);
   if (o.id === 'nicchu') return ptFolderHomeBody(o, NICCHU_MENU, { banto: false, sub: true });
