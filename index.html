@@ -126,6 +126,10 @@ h4{margin:14px 0 6px;font-size:25px}.kk.over{border-left:6px solid #d33}.kk.soon
 .leo-top4-punch .pl-clock{font-size:11px;line-height:1;font-weight:700}
 .leo-top4-go{display:block;width:100%;box-sizing:border-box;margin-top:1px;padding:3px 1px;border-radius:8px;background:#2e6b4f;color:#fff;font-size:9px;line-height:1.15;font-weight:700;white-space:normal}
 .leo-top4-empty{margin:8px 0 0}
+.leo-top4-new{position:absolute;top:2px;left:2px;z-index:1;display:inline-flex;align-items:center;justify-content:center;padding:0 4px;border-radius:999px;background:#c0392b;color:#fff;font-size:9px;font-weight:800;line-height:1.35;letter-spacing:.02em;pointer-events:none;white-space:nowrap}
+.leo-top4-new[hidden]{display:none!important}
+html.th-planet body.ui-app .leo-top4 .leo-top4-new{background:#c0392b!important;color:#fff!important}
+@media (min-width:900px){.leo-top4-new{top:4px;left:4px;font-size:11px;padding:1px 6px}}
 @media (min-width:641px){.leo-head-top4 .leo-head-left>h3{font-size:20px}.leo-top4{gap:6px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:80px;font-size:11px;padding:5px 3px}.leo-top4-ico{font-size:15px}.leo-top4-punch .pl-clock{font-size:12px}.leo-top4-go{font-size:9px;padding:3px 2px}}
 @media (min-width:900px){.leo-head-top4 .leo-head-left>h3{font-size:25px}.leo-head-top4 .leo-head-left>.back{padding:8px 14px;font-size:inherit}.leo-top4{gap:8px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:96px;font-size:15px;padding:8px 6px;border-radius:18px}.leo-top4-ico{font-size:20px}.leo-top4-punch .pl-clock{font-size:16px}.leo-top4-go{font-size:12px;padding:6px 4px;border-radius:12px}}
 @media (max-width:479px){.leo-head-row.leo-head-top4{flex-wrap:wrap}.leo-head-top4 .leo-head-left,.leo-head-top4 .leo-head-tools{flex-basis:100%;max-width:100%}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:64px;font-size:12px}}
@@ -499,7 +503,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20270102top4d';
+  var BUILD = '20270102top4new';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -633,8 +637,8 @@ function leoHomeNoticeBtnHtml() {
 }
 function leoHomeTop4Html() {
   return `<nav class="leo-top4" aria-label="レオの上部メニュー">
-    <a class="leo-top4-btn" href="#sknews" data-top4="星心会ニュース"><span class="leo-top4-ico" aria-hidden="true">📰</span>星心会<br>ニュース</a>
-    <a class="leo-top4-btn" href="#hitokoto" data-top4="会長からひとこと"><span class="leo-top4-ico" aria-hidden="true">👑</span>会長から<br>ひとこと</a>
+    <a class="leo-top4-btn" href="#sknews" data-top4="星心会ニュース"><span class="leo-top4-new" hidden>New</span><span class="leo-top4-ico" aria-hidden="true">📰</span>星心会<br>ニュース</a>
+    <a class="leo-top4-btn" href="#hitokoto" data-top4="会長からひとこと"><span class="leo-top4-new" hidden>New</span><span class="leo-top4-ico" aria-hidden="true">👑</span>会長から<br>ひとこと</a>
     <a class="leo-top4-btn leo-top4-punch" href="#dakoku" data-top4="出退勤"><span class="leo-top4-ico" aria-hidden="true">⏰</span><span>出退勤</span><b class="pl-clock" id="pl_clock"></b><span class="leo-top4-go">出勤・退勤する</span></a>
     ${leoHomeNoticeBtnHtml()}
   </nav>`;
@@ -661,10 +665,75 @@ function leoNewsBackHtml() {
 function renderSkNewsPage() {
   $('view').innerHTML = leoNewsBackHtml() + '<h3>星心会ニュース</h3><section id="seishinkai_news" class="sk-news" hidden aria-label="星心会ニュース"></section><p id="sk_news_empty" class="note leo-top4-empty" hidden>いま表示できるニュースはありません。</p>';
   leoNewsEmptyCheck('seishinkai_news', 'sk_news_empty');
+  leoTop4MarkSeen('news');
 }
 function renderHitokotoPage() {
   $('view').innerHTML = leoNewsBackHtml() + '<h3>会長からひとこと</h3><div id="chair_message" class="sk-chair-msg" hidden></div><p id="sk_chair_empty" class="note leo-top4-empty" hidden>いま表示できるひとことはありません。</p>';
   leoNewsEmptyCheck('chair_message', 'sk_chair_empty');
+  leoTop4MarkSeen('chair');
+}
+// ゆか先生のレオホーム4ボタンだけ。「New」は、そのボタンのページでまだ開いていない最新の日付つき内容。
+// ニュースは items[0] の date|title、ひとことは chairMessage の date|text。開いた内容は端末の localStorage に残す。
+function leoTop4SeenKey() {
+  const me = String(typeof MY_FULL_NAME !== 'undefined' ? MY_FULL_NAME : '').replace(/[\s　]/g, '') || 'demo';
+  return 'leoTop4Seen:' + me;
+}
+function leoTop4ReadSeen() {
+  try { const j = JSON.parse(localStorage.getItem(leoTop4SeenKey()) || '{}'); return j && typeof j === 'object' ? j : {}; } catch (e) { return {}; }
+}
+function leoTop4WriteSeen(seen) {
+  try { localStorage.setItem(leoTop4SeenKey(), JSON.stringify(seen || {})); } catch (e) {}
+}
+function leoTop4NewsId(data) {
+  const items = data && Array.isArray(data.items) ? data.items.filter(x => x && typeof x === 'object') : [];
+  const it = items[0];
+  if (!it) return '';
+  const date = String(it.date || '').trim();
+  const title = String(it.title || '').trim();
+  if (!date && !title) return '';
+  return date + '|' + title;
+}
+function leoTop4ChairId(data) {
+  const cm = data && data.chairMessage && typeof data.chairMessage === 'object' ? data.chairMessage : null;
+  const text = cm && typeof cm.text === 'string' ? cm.text.trim() : '';
+  if (!text) return '';
+  return String(cm.date || '').trim() + '|' + text;
+}
+let leoTop4LastData = null;
+function leoTop4LoadNews() {
+  return fetch('./seishinkai_news.json?v=' + Date.now(), { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { if (j) leoTop4LastData = j; return j; })
+    .catch(() => leoTop4LastData);
+}
+function leoTop4ApplySeen(kind, data) {
+  const id = kind === 'chair' ? leoTop4ChairId(data) : leoTop4NewsId(data);
+  if (!id) return;
+  const seen = leoTop4ReadSeen();
+  seen[kind] = id;
+  leoTop4WriteSeen(seen);
+}
+function leoTop4MarkSeen(kind) {
+  if (typeof isLeoDirectStaff !== 'function' || !isLeoDirectStaff()) return;
+  if (leoTop4LastData) leoTop4ApplySeen(kind, leoTop4LastData);
+  leoTop4LoadNews().then(data => leoTop4ApplySeen(kind, data));
+}
+function leoTop4PaintNew() {
+  if (typeof isLeoDirectStaff !== 'function' || !isLeoDirectStaff()) return;
+  const nav = document.querySelector('.leo-top4');
+  if (!nav) return;
+  leoTop4LoadNews().then(data => {
+    const seen = leoTop4ReadSeen();
+    const newsId = leoTop4NewsId(data);
+    const chairId = leoTop4ChairId(data);
+    const set = (href, on) => {
+      const badge = nav.querySelector('a[href="' + href + '"] .leo-top4-new');
+      if (badge) badge.hidden = !on;
+    };
+    // 初回（保存なし）は、いま載っている日付つきの最新をまだ見ていないので New を出す
+    set('#sknews', !!(newsId && newsId !== seen.news));
+    set('#hitokoto', !!(chairId && chairId !== seen.chair));
+  });
 }
 function leoHomeNoticePanelHtml() {
   return '<section id="home_todo" class="ui-card home-todo leo-head-todo-panel" hidden><div id="home_todo_body"><p class="ht-sub">読み込み中…</p></div></section>';
@@ -923,6 +992,7 @@ async function render() {
     if (typeof plClock === 'function') plClock();
     if (typeof bnQuickBind === 'function') bnQuickBind();
     if (typeof bnStaffBadge === 'function') bnStaffBadge();
+    if (o.id === 'leo' && typeof leoTop4PaintNew === 'function') leoTop4PaintNew();
     return;
   }
   // 評定所タイルは HYOJOSHO_HOLD（leaderboard.js）が true のあいだ出さない。戻すときはそのフラグを false に。
