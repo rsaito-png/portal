@@ -101,14 +101,17 @@ assert.strictEqual(sgStaffPaint('加藤 湊').mapped, false, '児童の加藤湊
 assert.strictEqual(sgStaffPaint('加藤湊').hex, '#d50000');
 assert.strictEqual(sgStaffPaint('加藤みなと').mapped, false);
 assert.strictEqual(sgStaffShow('中村\u3000友香（下村）'), '中村 友香（下村）', '下村の友香は表示名を変えない');
-assert.strictEqual(sgStaffPaint('中村\u3000友香（下村）').hex, '#d81b60', '中村 友香（下村）はピンク');
-assert.strictEqual(sgStaffPaint('中村 友香(下村)').hex, '#d81b60', '半角括弧でもピンク');
+assert.strictEqual(sgStaffPaint('中村\u3000友香（下村）').hex, '#f06292', '中村 友香（下村）はピンク');
+assert.strictEqual(sgStaffPaint('中村\u3000友香（下村）').ink, '#222', '新しいピンクは濃い文字');
+assert.strictEqual(sgStaffPaint('中村 友香(下村)').hex, '#f06292', '半角括弧でもピンク');
+assert.notStrictEqual(sgStaffPaint('中村\u3000友香（下村）').hex, sgStaffPaint('祥先生').hex, '下村のピンクは祥先生の Flamingo と別色');
 assert.strictEqual(sgStaffShow('齊藤\u3000連（下村）'), '連先生', '下村の連は連先生のまま');
 assert.strictEqual(sgStaffPaint('齊藤\u3000連（下村）').hex, '#1a237e', '齊藤 連（下村）は連先生の紺のまま');
 assert.strictEqual(sgStaffPaint('斉藤 連（下村）').hex, '#1a237e');
 assert.strictEqual(sgStaffShow('下村\u3000恵子'), '下村 恵子');
-assert.strictEqual(sgStaffPaint('下村\u3000恵子').hex, '#d81b60', '下村さん単独はピンク');
-assert.strictEqual(sgStaffPaint('下村さん').hex, '#d81b60');
+assert.strictEqual(sgStaffPaint('下村\u3000恵子').hex, '#f06292', '下村さん単独はピンク');
+assert.strictEqual(sgStaffPaint('下村さん').hex, '#f06292');
+assert.strictEqual(sgStaffPaint('下村\u3000恵子').ink, '#222');
 assert.strictEqual(sgStaffPaint('中村\u3000友香').hex, '#33b679', '下村なしの友香は黄緑のまま');
 assert.strictEqual(sgStaffShow('中村\u3000友香'), '友香先生');
 assert.strictEqual(sgStaffPaint('齊藤\u3000連').hex, '#1a237e', '下村なしの連は紺のまま');
@@ -265,13 +268,14 @@ const shimoDay = sgDayHtml('2027-01-15', [
   { day: '2027-01-15', kind: 'その他', staff: '中村\u3000友香（下村）', title: '研修', start_time: '11:00', end_time: '12:00' },
 ], {}, { demo: false, today: '2027-01-16' });
 const shimoLeg = shimoDay.slice(shimoDay.indexOf('class="sg-leg"'), shimoDay.indexOf('class="sg-cal"'));
-assert.ok(shimoLeg.includes('中村 友香（下村）') && shimoLeg.includes('background:#d81b60'), '凡例に中村 友香（下村）のピンク');
+assert.ok(shimoLeg.includes('中村 友香（下村）') && shimoLeg.includes('background:#f06292'), '凡例に中村 友香（下村）のピンク');
 assert.ok(shimoLeg.includes('連先生') && shimoLeg.includes('background:#1a237e'), '凡例の連先生は紺');
 assert.ok((shimoLeg.match(/連先生/g) || []).length === 1, '下村の連も連先生なので凡例は1つ');
 assert.ok(shimoLeg.includes('友香先生') && shimoLeg.includes('文先生') && shimoLeg.includes('下村 恵子'));
 assert.ok(!shimoLeg.includes('中村 友香（下村） <span class="other">その他</span>'), 'ピンクにした担当は凡例のその他にしない');
 const yukaShimo = shimoDay.match(/<div class="sg-ev[^"]*" style="[^"]*background:(#[0-9a-f]{6})[^"]*" title="☆ 迎え [^"]*中村 友香（下村）"/);
-assert.ok(yukaShimo && yukaShimo[1] === '#d81b60', '中村 友香（下村）の送迎はピンク');
+assert.ok(yukaShimo && yukaShimo[1] === '#f06292', '中村 友香（下村）の送迎はピンク');
+assert.ok(shimoDay.includes('background:#f06292;color:#222'), '新しいピンクの予定は濃い文字');
 const renShimo = shimoDay.match(/<div class="sg-ev[^"]*" style="[^"]*background:(#[0-9a-f]{6})[^"]*" title="★ 送り [^"]*連先生"/);
 assert.ok(renShimo && renShimo[1] === '#1a237e', '齊藤 連（下村）の送迎は紺のまま、表示は連先生');
 const renOnly = shimoDay.match(/<div class="sg-ev[^"]*" style="[^"]*background:(#[0-9a-f]{6})[^"]*" title="☆ 迎え [^"]*連先生"/);
@@ -281,7 +285,7 @@ assert.ok(yukaOnly && yukaOnly[1] === '#33b679', '下村なしの友香先生は
 const bunOnly = shimoDay.match(/<div class="sg-ev[^"]*" style="[^"]*background:(#[0-9a-f]{6})[^"]*" title="☆ 迎え [^"]*文先生"/);
 assert.ok(bunOnly && bunOnly[1] === '#8e24aa', '文先生は紫のまま');
 const shimoOnly = shimoDay.match(/<div class="sg-ev[^"]*" style="[^"]*background:(#[0-9a-f]{6})[^"]*" title="★ 送り [^"]*下村 恵子"/);
-assert.ok(shimoOnly && shimoOnly[1] === '#d81b60', '下村 恵子の送迎はピンク');
+assert.ok(shimoOnly && shimoOnly[1] === '#f06292', '下村 恵子の送迎はピンク');
 assert.ok(/background:#d50000;color:#fff[^"]*"[^>]*title="その他 [^"]*研修/.test(shimoDay), 'その他は担当が下村でも赤のまま');
 
 const parentUse = sgDayHtml('2026-10-26', [
@@ -736,6 +740,6 @@ delete sandbox.JP_HOLIDAYS;
   assert.strictEqual(r.ok, false, '氏名なしは対象外');
   assert.ok(html.includes("const LEO_DIRECT_STAFF = ['中村友香']"), '対象は1か所の定数');
   assert.ok(html.includes('onclick="location.hash=portalTopHash()"'), '事業所えらびへは portalTopHash');
-  assert.ok(html.includes("var BUILD = '20270102shimo'"), 'BUILD を上げる');
+  assert.ok(html.includes("var BUILD = '20270102pink2'"), 'BUILD を上げる');
 }
 console.log('leo_home_cal_test ok');
