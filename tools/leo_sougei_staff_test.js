@@ -21,15 +21,16 @@ const tile = office.tiles.find(t => t[1] === '送迎用職員の顔写真');
 assert.ok(tile, 'タイルがある');
 assert.strictEqual(tile[2], '#leo/sougei_staff');
 assert.ok(office.who[0][1].includes('送迎用職員の顔写真'), '中村友香担当に置く');
-assert.strictEqual(office.who[0][1][office.who[0][1].length - 1], '送迎用職員の顔写真', '担当欄の末尾');
+assert.ok(office.who[0][1].includes('送迎用職員の顔写真'), '担当欄に残す');
 assert.ok(!office.who[1][1].includes('送迎用職員の顔写真'), '事務担当には置かない');
 assert.ok(!office.groups.some(g => g[2].includes('送迎用職員の顔写真')), '現場・事務計画には重ねない');
 assert.ok(!/leo-sougei-staff|sougei_staff/.test(kin) && !/leo-sougei-staff|sougei_staff/.test(chamu), '金斗雲・茶夢は変えない');
 
-assert.ok(html.includes('leo_sougei_staff.js?v=20270102ssp4'), '画面のJSを読む');
+assert.ok(html.includes('leo_sougei_staff.js?v=20270102ssp5'), '画面のJSを読む');
+assert.ok(js.includes("return me === '中村友香'"), '顔写真の画面は中村友香だけ');
 assert.ok(js.includes('ssp-tbl') && !js.includes('ssp-empty'), '表は2列で、下の空行は置かない');
 assert.ok(html.includes("送迎用職員の顔写真': '送迎用<br>職員の顔写真'"), 'ボタン名の改行');
-assert.ok(html.includes('config.js?v=20270102ssp1'), '設定のキャッシュ更新');
+assert.ok(html.includes('config.js?v=20270102who1'), '設定のキャッシュ更新');
 assert.ok(leo.includes("name === 'sougei_staff'"), '表示のあと写真を読む');
 
 assert.ok(js.includes("LEO_VIEWS.sougei_staff"), 'ルートがある');

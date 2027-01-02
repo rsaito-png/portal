@@ -17,11 +17,8 @@ const SSP_SEED = [
 const SSP = { rows: [], sub: SSP_SUB, edit: false, adding: false, msg: '', err: false, sqlMissing: false, blobs: [] };
 const sspKey = s => String(s || '').replace(/[\s\u3000]/g, '');
 const sspCanOpen = () => {
-  if (typeof DEMO !== 'undefined' && DEMO) return true;
   const me = String(typeof MY_FULL_NAME !== 'undefined' ? MY_FULL_NAME : '').replace(/[\s　]/g, '');
-  const chair = typeof IS_CHAIR !== 'undefined' && IS_CHAIR;
-  const mgr = typeof canManage === 'function' && canManage();
-  return !!(chair || mgr || me === '中村友香');
+  return me === '中村友香';
 };
 const sspCanEdit = () => sspCanOpen();
 function sspTok() { return (JSON.parse(localStorage.getItem('sess') || '{}').token) || ''; }
