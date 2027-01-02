@@ -429,7 +429,8 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="leo_home_cal.js?v=20270102pink2"></script>
 <script src="leo_sougei_hub.js?v=20261216sougei2"></script>
 <script src="leo_shift.js?v=20261230order"></script>
-<script src="leo_mealcount.js?v=20270102mc5"></script>
+<script src="leo_mealcount.js?v=20270102mc6"></script>
+<script src="leo_aya.js?v=20270102aya2"></script>
 <script src="jippi_burden_lib.js?v=20261211a"></script>
 <script src="leo_jippi.js?v=20261229jg1"></script>
 <script src="leo_jogan.js?v=20261204steps1"></script>
@@ -834,7 +835,9 @@ function leoHomeBody(o) {
   // あなたへのお知らせは総合トップページだけに出し、事業所ページには出さない（2026-12-29）。
   // 番頭さんは一番下に置く（2026-12-29）。
   const quick = (typeof bnQuickHtml === 'function' && !hideBantoQuick()) ? bnQuickHtml() : '';
-  return `${todoRow}<div id="leo_home_cal"></div><div class="leo-menu">${menu}</div>${quick}`;
+  const meHome = String(typeof MY_FULL_NAME !== 'undefined' ? MY_FULL_NAME : '').replace(/[\s　]/g, '');
+  const ayaBtn = meHome === '中村文' ? `<div class="grid leo3" style="margin:10px 0"><a class="tile big" href="#leo/aya" style="border-top:4px solid ${o.color}"><span>👩</span>あや先生</a></div>` : '';
+  return `${todoRow}${ayaBtn}<div id="leo_home_cal"></div><div class="leo-menu">${menu}</div>${quick}`;
 }
 async function leoHomeStatus() {
   try { if (DEMO || typeof sb !== 'function') return;

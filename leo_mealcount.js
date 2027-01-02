@@ -229,9 +229,17 @@ table.mc-t td.mc-closed{background:#fafafa;color:#888}
   .mc-k,.mc-a{font-size:9px;letter-spacing:-0.03em}
 }
 @media print{
-  .noprint,.back,header{display:none!important}
-  .mc-h{color:#000}
-  table.mc-t{font-size:12px}
+  @page{size:A4 portrait;margin:12mm}
+  html,body{background:#fff!important}
+  header,.noprint,.back,#hi,#hi_top,.role,p:has(input[name=role]){display:none!important}
+  main{max-width:none!important;margin:0!important;padding:0!important}
+  .mc{width:180mm;margin:0 auto}
+  .mc-h{color:#000;font-size:20px;margin:0 0 8px}
+  table.mc-t{font-size:14px}
+  table.mc-t th,table.mc-t td{border:1px solid #333;padding:6px 4px;height:22mm}
+  table.mc-t th{font-size:14px;background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  table.mc-t td b{font-size:14px}
+  .mc-k,.mc-a{font-size:13px;line-height:1.35;color:#000;white-space:nowrap}
 }
 </style>`;
   }
