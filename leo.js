@@ -95,7 +95,7 @@ const noTab = () => '<p>この期間の日誌タブがまだありません（�
 const sheetRows = async kind => { if (DEMO) return (MASTER_DEMO[kind] || DEMO_DATA[kind]);
   const m = await sb(`leo_master?kind=eq.${kind}&order=row_no`); return m.length ? m.map(r => r.data) : (await sb(`leo_sheet?kind=eq.${kind}&order=row_no`)).map(r => r.data); };
 // 見本：児童Bは10月末の退所予定、児童Dは退所済み。本番の退所日は leo_child_info.left_on（型表は触らない）
-const DEMO_LEFT_INFOS = [{ name: '児童B', left_on: '2026-10-31', transport_mode: '送迎あり', soudan_office: '見本相談支援センター', soudan_person: '見本 相談員' }, { name: '児童D', left_on: '2026-09-30' }];
+const DEMO_LEFT_INFOS = [{ name: '児童A', transport_mode: '送迎あり', transport_note: '（見本）チャイルドシートのロックを確認する。', transport_note_image: 'demo' }, { name: '児童B', left_on: '2026-10-31', transport_mode: '送迎あり', soudan_office: '見本相談支援センター', soudan_person: '見本 相談員' }, { name: '児童D', left_on: '2026-09-30' }];
 async function loadLeftIndex() {
   if (DEMO) return leftIndex(DEMO_LEFT_INFOS);
   try { const rows = await sb('leo_child_info?select=name,left_on&left_on=not.is.null'); return leftIndex(rows || []); }
@@ -2039,6 +2039,7 @@ async function renderLeoView(name) {
     const planEdit = name === 'plan' ? leoPlanEditFromHash() : '';
     $('view').innerHTML = `<button class="back" onclick="location.hash='leo'">← レオへ</button>` + await LEO_VIEWS[name]();
     if (name === 'shirushi') leoFocusShirushi();
+    if (name === 'userinfo') await uiTnImgShow();
     if (name === 'master' || name === 'kata') { fitMasterSheet(); if (document.fonts) { document.fonts.ready.then(fitMasterSheet); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', fitMasterSheet); } setTimeout(fitMasterSheet, 800); }
     if (planEdit && typeof trackEdit === 'function' && canManage()) {
       const det = document.querySelector('#plan_editor') && document.querySelector('details summary');
@@ -2649,6 +2650,119 @@ window.jcDel = async (id) => {
     await renderLeoView('userinfo');
   } catch (e) { alert('消せませんでした：' + e.message); }
 };
+// 送迎のメモの画像。本体は非公開バケット。表にはパスだけ。公開URLは使わない。レオの利用者情報だけ。
+const TN_IMG_BUCKET = 'leo-transport-notes';
+const TN_IMG_MAX = 2 * 1024 * 1024;
+const TN_IMG_MIME = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+const TN_IMG_PATH = /^img\/[0-9a-f]{16,64}\.(png|jpg|jpeg|webp)$/;
+let TN_IMG_BLOB = '';
+const DEMO_TN_IMG = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220"><rect width="320" height="220" rx="12" fill="#fff" stroke="#ccd"/><rect x="110" y="28" width="100" height="100" fill="#222"/><rect x="122" y="40" width="28" height="28" fill="#fff"/><rect x="170" y="40" width="28" height="28" fill="#fff"/><rect x="122" y="88" width="28" height="28" fill="#fff"/><text x="160" y="160" text-anchor="middle" font-size="18" fill="#333">見本のQR</text><text x="160" y="188" text-anchor="middle" font-size="14" fill="#666">児童A</text></svg>');
+function tnTok() { return (JSON.parse(localStorage.getItem('sess') || '{}').token) || ''; }
+function tnPathUrl(p) { return String(p || '').split('/').map(encodeURIComponent).join('/'); }
+function tnImgReady(infos) { return DEMO || !(infos || []).length || (infos || []).some(r => r && Object.prototype.hasOwnProperty.call(r, 'transport_note_image')); }
+function uiTnImgHtml(i, mg, nm, ready) {
+  if (!nm) return '';
+  if (!ready) return `<div class="wide ui-tn-box"><p class="note" style="padding:0">送迎のメモの画像欄は、管理者が supabase/leo_transport_note_image.sql を実行すると出ます。</p></div>`;
+  const path = i && i.transport_note_image ? String(i.transport_note_image) : '';
+  return `<div class="wide ui-tn-box" id="ui_tn_box" data-path="${esc(path)}">
+    <span class="ui-tn-lab">送迎のメモの画像</span>
+    <div id="ui_tn_view">${path ? '<p class="note" style="padding:0">画像を読み込んでいます…</p>' : '<p class="note" style="padding:0">画像はまだありません。</p>'}</div>
+    ${mg ? `<div class="ui-tn-act"><p class="note" style="padding:4px 0 0">画像を置く（PNG・JPEG・WebP、2MBまで）</p>
+      <input type="file" id="ui_tn_file" accept="image/png,image/jpeg,image/webp" hidden>
+      <button type="button" class="back" onclick="$('ui_tn_file').click()">画像を選ぶ</button>
+      ${path ? ' <button type="button" class="back" onclick="uiTnImgDel()">画像を外す</button>' : ''}
+      <span id="ui_tn_msg" class="note"></span></div>` : ''}
+    <p class="note ui-tn-priv">レオの職員だけが見られます。公開のリンクにはしません。</p></div>`;
+}
+async function tnImgBlobUrl(path) {
+  if (DEMO) return DEMO_TN_IMG;
+  if (!TN_IMG_PATH.test(path)) throw new Error('画像の置き場所が正しくありません。');
+  const s = JSON.parse(localStorage.getItem('sess') || '{}');
+  if (!DEMO && s.exp && s.exp < Date.now() + 30000) await refreshSess();
+  const r = await fetch(C.supabaseUrl + '/storage/v1/object/authenticated/' + TN_IMG_BUCKET + '/' + tnPathUrl(path), {
+    headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + tnTok() }
+  });
+  if (r.status === 401 && await refreshSess()) return tnImgBlobUrl(path);
+  if (!r.ok) throw new Error('画像を読めませんでした（' + r.status + '）');
+  return URL.createObjectURL(await r.blob());
+}
+async function uiTnImgShow() {
+  const box = $('ui_tn_box'), view = $('ui_tn_view');
+  if (!box || !view) return;
+  const path = box.dataset.path || '';
+  if (TN_IMG_BLOB) { try { URL.revokeObjectURL(TN_IMG_BLOB); } catch (e) {} TN_IMG_BLOB = ''; }
+  const file = $('ui_tn_file');
+  if (file) file.onchange = () => { if (file.files && file.files[0]) uiTnImgPut(file.files[0]); };
+  if (!path) { view.innerHTML = '<p class="note" style="padding:0">画像はまだありません。</p>'; return; }
+  try {
+    const url = await tnImgBlobUrl(path);
+    if (url.startsWith('blob:')) TN_IMG_BLOB = url;
+    view.innerHTML = `<img class="ui-tn-img" alt="送迎のメモの画像" src="${url}">`;
+  } catch (e) { view.innerHTML = `<p class="note" style="padding:0;color:#c00">${esc(e.message)}</p>`; }
+}
+function tnNewPath(ext) {
+  const a = new Uint8Array(16); crypto.getRandomValues(a);
+  return 'img/' + [...a].map(b => b.toString(16).padStart(2, '0')).join('') + '.' + ext;
+}
+async function tnImgUpload(path, file) {
+  const r = await fetch(C.supabaseUrl + '/storage/v1/object/' + TN_IMG_BUCKET + '/' + tnPathUrl(path), {
+    method: 'POST',
+    headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + tnTok(), 'Content-Type': file.type, 'x-upsert': 'false' },
+    body: file
+  });
+  if (r.status === 401 && await refreshSess()) return tnImgUpload(path, file);
+  if (!r.ok) throw new Error('画像を保存できませんでした（' + r.status + '）。管理者が supabase/leo_transport_note_image.sql を実行したか確認してください。');
+}
+async function tnImgRemoveFile(path) {
+  if (!path || !TN_IMG_PATH.test(path) || DEMO) return;
+  await fetch(C.supabaseUrl + '/storage/v1/object/' + TN_IMG_BUCKET, {
+    method: 'DELETE',
+    headers: { apikey: C.supabaseKey, Authorization: 'Bearer ' + tnTok(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prefixes: [path] })
+  }).catch(() => {});
+}
+async function tnImgSavePath(name, path) {
+  const rows = await sb(`leo_child_info?name=eq.${encodeURIComponent(name)}&select=name`);
+  if (rows && rows.length) {
+    await sb(`leo_child_info?name=eq.${encodeURIComponent(name)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ transport_note_image: path, updated_at: new Date().toISOString() }) });
+  } else {
+    await sb('leo_child_info?on_conflict=name', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([{ name, transport_note_image: path }]) });
+  }
+}
+window.uiTnImgPut = async file => {
+  const w = $('uiw'), name = w && uiCanon(w.dataset.name), m = $('ui_tn_msg'), box = $('ui_tn_box');
+  if (!name || !file) return;
+  const ext = TN_IMG_MIME[file.type];
+  if (!ext) { if (m) m.textContent = 'PNG・JPEG・WebP の画像を選んでください。'; return; }
+  if (file.size > TN_IMG_MAX) { if (m) m.textContent = '画像は2MBまでです。'; return; }
+  if (DEMO) { if (m) m.textContent = '見本モードなので保存しません。'; return; }
+  if (m) m.textContent = '保存しています…';
+  const old = (box && box.dataset.path) || '';
+  const path = tnNewPath(ext);
+  try {
+    await tnImgUpload(path, file);
+    await tnImgSavePath(name, path);
+    if (old && old !== path) await tnImgRemoveFile(old);
+    await renderLeoView('userinfo');
+    const mm = $('ui_tn_msg'); if (mm) mm.textContent = '画像を置きました。メモの文章はそのままです。';
+  } catch (e) {
+    await tnImgRemoveFile(path);
+    if (m) m.textContent = e.message;
+  }
+};
+window.uiTnImgDel = async () => {
+  const w = $('uiw'), name = w && uiCanon(w.dataset.name), box = $('ui_tn_box'), m = $('ui_tn_msg');
+  const path = (box && box.dataset.path) || '';
+  if (!name || !path) return;
+  if (!confirm('送迎のメモの画像を外します。メモの文章は残します。よろしいですか？')) return;
+  if (DEMO) { if (m) m.textContent = '見本モードなので消しません。'; return; }
+  try {
+    await tnImgSavePath(name, null);
+    await tnImgRemoveFile(path);
+    await renderLeoView('userinfo');
+    const mm = $('ui_tn_msg'); if (mm) mm.textContent = '画像を外しました。メモの文章はそのままです。';
+  } catch (e) { if (m) m.textContent = e.message; }
+};
 LEO_VIEWS.userinfo = async function () {
   leoUserinfoFromHash();
   const mg = canManage();
@@ -2664,7 +2778,7 @@ LEO_VIEWS.userinfo = async function () {
   // 一覧の並び：leo_child_info.sort_order（小さい順）。無い児童は後ろに、あいうえお順のまま（supabase/leo_child_order.sql）
   const clustersOrdered = typeof sortChildClusters === 'function' ? sortChildClusters(clusters, c => (I[c.label] || {}).sort_order) : clusters;
   const C = Object.fromEntries(Object.entries(uiMergeByCluster(cares.map(x => ({ ...x, name: x.child })), 'name', clusters)).map(([k, v]) => [k, v.note]));
-  const css = `<style>.ui-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.ui-list a{display:block;border:1px solid #ccd;border-radius:8px;padding:10px;background:#fff;text-decoration:none;color:#222}.ui-list a small{display:block;color:#666}.uic{border:1px solid #ccd;border-radius:8px;margin:8px 0;background:#fff}.uic h4{margin:0;padding:8px 10px;background:#eef;border-radius:8px 8px 0 0}.uig{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px;padding:8px 10px}.uig label span{display:block;font-size:.8em;color:#555}.uig input:not([type=checkbox]),.uig select,.uig textarea{width:100%;box-sizing:border-box;margin:2px 0;padding:8px}.uig .wide{grid-column:1/-1}.uil a{margin-right:10px}</style>`;
+  const css = `<style>.ui-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:8px 0}.ui-list a{display:block;border:1px solid #ccd;border-radius:8px;padding:10px;background:#fff;text-decoration:none;color:#222}.ui-list a small{display:block;color:#666}.uic{border:1px solid #ccd;border-radius:8px;margin:8px 0;background:#fff}.uic h4{margin:0;padding:8px 10px;background:#eef;border-radius:8px 8px 0 0}.uig{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px;padding:8px 10px}.uig label span{display:block;font-size:.8em;color:#555}.uig input:not([type=checkbox]),.uig select,.uig textarea{width:100%;box-sizing:border-box;margin:2px 0;padding:8px}.uig .wide{grid-column:1/-1}.uil a{margin-right:10px}.ui-tn-box{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}.ui-tn-lab{display:block;font-size:.8em;color:#555}.ui-tn-img{display:block;max-width:100%;width:auto;height:auto;margin:6px 0;border:1px solid #ccd;border-radius:8px;background:#fff}.ui-tn-act{margin-top:6px}.ui-tn-act .back{width:auto;display:inline-block;margin:4px 6px 4px 0}.ui-tn-priv{padding:4px 0 0;margin:0}</style>`;
   const nm = UI.sel;
   const cur = clusters.find(c => c.label === nm) || (nm ? { label: nm, raws: [nm] } : null);
   const mark = cur ? uiClusterMark(LEFT, cur, tday) : '';
@@ -2684,6 +2798,7 @@ LEO_VIEWS.userinfo = async function () {
   const onJk = !!nm && !UI.adding && UI.tab === 'jukyusha';
   const JC = onJk ? await jcLoad(cur.raws) : undefined, jcMe = onJk && mg && !DEMO ? await myName().catch(() => '') : onJk && DEMO ? DEMO_DATA.me : '';   // 原本確認の履歴と、記入欄の初期値（ログイン中の職員名）
   const SC = DEMO || infos.some(r => r && 'soudan_office' in r);   // 相談支援の列がある（supabase/leo_jukyusha_form.sql を実行ずみ）ときだけ欄を出す・保存する
+  const TN_IMG_READY = tnImgReady(infos);   // 送迎のメモの画像列がある（supabase/leo_transport_note_image.sql を実行ずみ）ときだけ画像欄を出す
   const tabBar = on => `<p>${[['basic', '基本'], ['jukyusha', '受給者証'], ['assess', 'アセスメント' + (A[nm] ? '' : '（未入力）')], ['plan', '個別支援計画' + (PLN[nm] ? '' : '（未入力）')]].map(([t, l]) => t === on ? `<b style="padding:6px 10px;border-bottom:3px solid #36c">${l}</b>` : `<button class="back" onclick="uiTab('${t}')">${l}</button>`).join(' ')}</p>`;
   if (UI.tab === 'plan' && nm) {
     const p = PLN[nm] || {};
@@ -2738,7 +2853,8 @@ LEO_VIEWS.userinfo = async function () {
       <label class="wide"><span>送迎の曜日</span>${WD.map(w => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" class="ui_wd" value="${w}" ${(i.transport_days || []).includes(w) ? 'checked' : ''} ${ro}> ${w}</label>`).join('')}</label>
       ${kin('pickup_place', '乗る場所（迎え）', i.pickup_place)}${kin('dropoff_place', '降りる場所（送り）', i.dropoff_place)}
       <label class="wide"><span>送迎の配慮（座席・チャイルドシート・引き渡し相手・アレルギー等）※送迎画面にも出ます（1000文字まで）</span><textarea data-t="care" data-f="note" rows="3" ${ro}>${esc(C[nm] || '')}</textarea></label>
-      <label class="wide"><span>送迎のメモ（500文字まで）</span><textarea data-t="info" data-f="transport_note" rows="2" ${ro}>${esc(i.transport_note || '')}</textarea></label></div></div>
+      <label class="wide"><span>送迎のメモ（500文字まで）</span><textarea data-t="info" data-f="transport_note" rows="8" ${ro}>${esc(i.transport_note || '')}</textarea></label>
+      ${uiTnImgHtml(i, mg, nm, TN_IMG_READY)}</div></div>
     <div class="uic"><h4>② 保護者・連絡先</h4><div class="uig">${INFO_F.map(([f, l]) => kin(f, l, i[f])).join('')}</div></div>
     <div class="uic"><h4>③ Googleフォト・メモ</h4><div class="uig">${kin('album_url', '共有アルバムのリンク（https://…）', i.album_url, 'type="url"')}<label class="wide"><span>メモ</span><textarea data-t="info" data-f="note" rows="3" ${ro}>${esc(i.note || '')}</textarea></label></div></div>
     ${leaveBox}
@@ -2776,6 +2892,10 @@ window.uiDelete = async () => {
   if (DEMO) { alert('見本モードなので削除しません。'); return; }
   try {
     const names = [...new Set([name, ...uiReadAliases(w)])];
+    try {
+      const infos = await sb(`leo_child_info?name=in.(${names.map(n => encodeURIComponent('"' + String(n).replace(/(["\\])/g, '\\$1') + '"')).join(',')})&select=transport_note_image`).catch(() => []);
+      for (const r of infos || []) if (r && r.transport_note_image) await tnImgRemoveFile(r.transport_note_image);
+    } catch (e) {}
     for (const n of names) for (const [t, c] of UI_NAME_TABLES)
       await sb(`${t}?${c}=eq.${encodeURIComponent(n)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
     UI.sel = null; UI.adding = false; await renderLeoView('userinfo'); const mm = $('ui_msg'); if (mm) mm.textContent = '削除しました。';
