@@ -110,24 +110,24 @@ h4{margin:14px 0 6px;font-size:25px}.kk.over{border-left:6px solid #d33}.kk.soon
 @media (max-width:479px){.leo-head-row{flex-wrap:wrap}.leo-head-left,.leo-head-tools{flex-basis:100%}.leo-head-tools{max-width:100%;flex-direction:column;align-items:stretch}.leo-head-tools .pl-hero-leo,.leo-head-row.has-todo .leo-head-tools .pl-hero-leo{max-width:100%}.leo-todo-slot{width:100%}.leo-todo-btn{max-width:none;width:100%;font-size:13px;padding:7px 8px}.leo-head-row.has-todo .leo-head-left>h3{font-size:25px}}
 /* 中村友香のレオホーム：見出しの右（今の打刻・お知らせの位置）に4ボタンを横一列。520〜640pxは右枠を広げ、ボタンと字を小さくする */
 .leo-head-row.leo-head-top4{flex-wrap:nowrap;align-items:stretch}
-.leo-head-top4 .leo-head-left{flex:0 1 8.6em;max-width:34%;min-width:0}
-.leo-head-top4 .leo-head-left>h3{font-size:16px;line-height:1.25}
-.leo-head-top4 .leo-head-left>.back{padding:6px 8px;font-size:12px}
-.leo-head-top4 .leo-head-tools{flex:1 1 0;max-width:none;min-width:0;display:flex;align-items:stretch}
+.leo-head-top4 .leo-head-left{flex:0 0 auto;max-width:none;min-width:max-content}
+.leo-head-top4 .leo-head-left>h3{font-size:18px;line-height:1.25}
+.leo-head-top4 .leo-head-left>.back{padding:6px 10px;font-size:12px;white-space:nowrap;width:auto;max-width:none}
+.leo-head-top4 .leo-head-tools{flex:1 1 auto;max-width:none;min-width:0;display:flex;align-items:stretch}
 .leo-top4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:4px;width:100%;height:100%;max-width:100%;min-width:0;box-sizing:border-box;align-items:stretch}
 .leo-top4 .leo-todo-slot,.leo-top4 .leo-todo-slot[hidden]{display:flex!important;width:auto;min-width:0;flex:none;height:100%}
 .leo-top4 .leo-todo-btn.leo-top4-btn{height:100%}
-.leo-top4-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-width:0;min-height:76px;height:100%;margin:0;padding:4px 2px;box-sizing:border-box;border-radius:12px;border:2px solid #2e6b4f;background:#fff;color:#21302a;font-size:10px;font-weight:700;line-height:1.2;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;position:relative}
-.leo-top4-ico{display:block;font-size:14px;line-height:1}
+.leo-top4-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-width:0;min-height:76px;height:100%;margin:0;padding:4px 2px;box-sizing:border-box;border-radius:12px;border:2px solid #2e6b4f;background:#fff;color:#21302a;font-size:11px;font-weight:700;line-height:1.2;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;position:relative}
+.leo-top4-ico{display:block;font-size:15px;line-height:1}
 .leo-top4-btn:visited{color:#21302a}
-.leo-top4 .leo-todo-btn.leo-top4-btn{max-width:none;padding:4px 2px;font-size:10px;border-radius:12px;border:2px solid #2e6b4f;background:#fff;color:#21302a;box-shadow:none}
+.leo-top4 .leo-todo-btn.leo-top4-btn{max-width:none;padding:4px 2px;font-size:11px;border-radius:12px;border:2px solid #2e6b4f;background:#fff;color:#21302a;box-shadow:none}
 .leo-top4 .leo-todo-n{top:2px;right:2px}
 .leo-todo-n[hidden]{display:none!important}
 .leo-top4-punch .pl-clock{font-size:11px;line-height:1;font-weight:700}
-.leo-top4-go{display:block;width:100%;box-sizing:border-box;margin-top:1px;padding:3px 1px;border-radius:8px;background:#2e6b4f;color:#fff;font-size:8px;line-height:1.15;font-weight:700;white-space:normal}
+.leo-top4-go{display:block;width:100%;box-sizing:border-box;margin-top:1px;padding:3px 1px;border-radius:8px;background:#2e6b4f;color:#fff;font-size:9px;line-height:1.15;font-weight:700;white-space:normal}
 .leo-top4-empty{margin:8px 0 0}
-@media (min-width:641px){.leo-head-top4 .leo-head-left{flex-basis:10em;max-width:36%}.leo-head-top4 .leo-head-left>h3{font-size:18px}.leo-top4{gap:6px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:80px;font-size:11px;padding:5px 3px}.leo-top4-ico{font-size:15px}.leo-top4-punch .pl-clock{font-size:12px}.leo-top4-go{font-size:9px;padding:3px 2px}}
-@media (min-width:900px){.leo-head-top4 .leo-head-left{flex-basis:14em;max-width:32%}.leo-head-top4 .leo-head-left>h3{font-size:25px}.leo-head-top4 .leo-head-left>.back{padding:8px 14px;font-size:inherit}.leo-top4{gap:8px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:96px;font-size:15px;padding:8px 6px;border-radius:18px}.leo-top4-ico{font-size:20px}.leo-top4-punch .pl-clock{font-size:16px}.leo-top4-go{font-size:12px;padding:6px 4px;border-radius:12px}}
+@media (min-width:641px){.leo-head-top4 .leo-head-left>h3{font-size:20px}.leo-top4{gap:6px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:80px;font-size:11px;padding:5px 3px}.leo-top4-ico{font-size:15px}.leo-top4-punch .pl-clock{font-size:12px}.leo-top4-go{font-size:9px;padding:3px 2px}}
+@media (min-width:900px){.leo-head-top4 .leo-head-left>h3{font-size:25px}.leo-head-top4 .leo-head-left>.back{padding:8px 14px;font-size:inherit}.leo-top4{gap:8px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:96px;font-size:15px;padding:8px 6px;border-radius:18px}.leo-top4-ico{font-size:20px}.leo-top4-punch .pl-clock{font-size:16px}.leo-top4-go{font-size:12px;padding:6px 4px;border-radius:12px}}
 @media (max-width:479px){.leo-head-row.leo-head-top4{flex-wrap:wrap}.leo-head-top4 .leo-head-left,.leo-head-top4 .leo-head-tools{flex-basis:100%;max-width:100%}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:64px;font-size:12px}}
 h3{font-size:25px;color:#555;margin:20px 0 8px}
 .tile span{display:block;font-size:44px}.tile small{display:block;color:#888;font-size:22px;margin-top:4px}
@@ -499,7 +499,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20270102top4c';
+  var BUILD = '20270102top4d';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -680,8 +680,9 @@ function leoTodoToggle(ev) {
 }
 function officeHeadHtml(o) {
   const back = '<button class="back" onclick="location.hash=portalTopHash()">← 事業所えらびへ</button>';
-  const title = `<h3 style="color:${o.color}">${o.name}${o.kind ? '（' + o.kind + '）' : ''}</h3>`;
   const punch = (o && o.id === 'leo') ? leoHomePunchHtml() : '';
+  // 中村友香のレオホームだけ、見出しは「レオ」。横の「（児発・放デイ）」は出さない。ほかの職員・他事業所は今までどおり。
+  const title = `<h3 style="color:${o.color}">${o.name}${(!punch && o.kind) ? '（' + o.kind + '）' : ''}</h3>`;
   if (!punch) return back + title;
   // 中村友香だけ、見出しの右（今の打刻・お知らせの位置）に同じ大きさの4ボタン
   return `<div class="leo-head-row leo-head-top4"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${leoHomeTop4Html()}</div>${leoHomeNoticePanelHtml()}</div>`;

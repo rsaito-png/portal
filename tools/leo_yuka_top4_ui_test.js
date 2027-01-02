@@ -34,6 +34,7 @@ const server = http.createServer((req, res) => {
         const left = document.querySelector('.leo-head-left');
         const tools = document.querySelector('.leo-head-tools');
         const title = document.querySelector('.leo-head-left h3');
+        const titleText = title ? title.textContent.trim() : '';
         const cal = document.getElementById('leo_home_cal');
         const lr = left && left.getBoundingClientRect();
         const tr = tools && tools.getBoundingClientRect();
@@ -49,6 +50,7 @@ const server = http.createServer((req, res) => {
         };
         return {
           hash: location.hash,
+          titleText,
           names,
           icons,
           same,
@@ -63,6 +65,7 @@ const server = http.createServer((req, res) => {
         };
       }, w);
       ok(top.hash === '#leo' && top.n === 4, w + ' ゆか先生のレオホームに4ボタン ' + JSON.stringify(top.names));
+      ok(top.titleText === 'レオ', w + ' 見出しはレオだけ ' + JSON.stringify(top.titleText));
       ok(top.names.join('|') === '星心会ニュース|会長からひとこと|出退勤|私への依頼', w + ' 左からの並び');
       ok(top.icons.join('|') === '📰|👑|⏰|📣', w + ' 元のアイコン ' + JSON.stringify(top.icons));
       ok(top.same, w + ' 4つ同じ大きさ ' + JSON.stringify(top.boxes));
@@ -108,8 +111,9 @@ const server = http.createServer((req, res) => {
     await other.setViewport({ width: 640, height: 900 });
     await other.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村文')}#leo`, { waitUntil: 'networkidle2' });
     await sleep(1400);
-    const o = await other.evaluate(() => ({ top4: !!document.querySelector('.leo-top4'), punch: !!document.querySelector('.pl-punch'), folders: !!document.querySelector('.leo-folder') }));
+    const o = await other.evaluate(() => ({ top4: !!document.querySelector('.leo-top4'), punch: !!document.querySelector('.pl-punch'), folders: !!document.querySelector('.leo-folder'), title: ((document.querySelector('#view h3') || {}).textContent || '') }));
     ok(!o.top4 && !o.punch && o.folders, 'ほかのレオ職員のホームは4ボタンなし');
+    ok(o.title.includes('レオ（児発・放デイ）'), 'ほかのレオ職員の見出しは（児発・放デイ）を残す');
     await other.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村友香')}#chamu`, { waitUntil: 'networkidle2' });
     await sleep(1400);
     const c = await other.evaluate(() => ({ top4: !!document.querySelector('.leo-top4'), punch: !!document.querySelector('.pl-punch'), title: (document.querySelector('#view h3') || {}).textContent || '' }));

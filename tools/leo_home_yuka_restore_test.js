@@ -33,6 +33,7 @@ assert.ok(html.includes('日次（毎日）') && html.includes('leo-folder'), '4
 const yuka = render('職員', '児発管', '中村友香');
 assert.strictEqual(yuka.direct, true);
 assert.ok(yuka.head.includes('class="leo-head-row leo-head-top4"') && yuka.head.includes('class="leo-head-tools"') && yuka.head.includes('class="leo-top4"'), '中村友香は見出しの右に4ボタン');
+assert.ok(yuka.head.includes('>レオ<') && !yuka.head.includes('児発・放デイ'), '中村友香の見出しはレオだけ。（児発・放デイ）は出さない');
 assert.ok(yuka.head.indexOf('leo-head-left') < yuka.head.indexOf('leo-head-tools') && yuka.head.indexOf('leo-head-tools') < yuka.head.indexOf('leo-top4'), '4ボタンは見出しの右の道具枠');
 assert.ok(yuka.head.includes('href="#sknews"') && yuka.head.includes('星心会<br>ニュース') && yuka.head.includes('📰'), '星心会ニュースと新聞アイコン');
 assert.ok(yuka.head.includes('href="#hitokoto"') && yuka.head.includes('会長から<br>ひとこと') && yuka.head.includes('👑'), '会長からひとことと王冠アイコン');
@@ -76,6 +77,7 @@ assert.ok(yukaSpace.body.includes('毎日やる') && yukaSpace.body.includes('le
 const otherField = render('職員', '現場支援員', '中村文');
 assert.strictEqual(otherField.direct, false);
 assert.ok(!otherField.head.includes('pl-punch') && !otherField.head.includes('leo_todo_btn') && !otherField.head.includes('leo-top4'), 'ほかの職員の見出しに4ボタンを置かない');
+assert.ok(otherField.head.includes('レオ（児発・放デイ）'), 'ほかの職員の見出しはレオ（児発・放デイ）のまま');
 assert.ok(otherField.body.includes('leo-folder') && otherField.body.includes('日次（毎日）') && otherField.body.includes('月次（毎月）'), 'ほかの職員は4フォルダ');
 assert.ok(otherField.body.includes('計画（半年ごと）') && otherField.body.includes('新規・変更時'), '4フォルダの見出し');
 assert.ok(!otherField.body.includes('毎日やる') && !otherField.body.includes('中村友香担当') && !otherField.body.includes('leo6'), 'ほかの職員に以前のタイル画面を出さない');
