@@ -75,30 +75,12 @@
   function save(data) {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { }
   }
-  function savedMins(data) {
-    return (data.rows || []).reduce((s, r) => s + minsOf(r.time), 0);
-  }
-  // 表に時間まで書いてある消化だけ足す。書いていない消化日は足さない。見本の数字は変えない。
-  function usedMins(data) {
-    let n = 0;
-    const seen = new Set();
-    (data.rows || []).forEach(r => {
-      const t = String(r.digest || '');
-      if (!t || seen.has(t)) return;
-      seen.add(t);
-      if (/時間|分/.test(t) && /合計|2時間/.test(t)) n += minsOf(t);
-    });
-    n += minsOf(data.obon || '');
-    (data.side || []).forEach(r => { n += minsOf(r.time); });
-    return n;
-  }
   function css() {
     return `<style>
 .aya{max-width:100%;overflow-x:hidden}
 .aya-top{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:flex-start;margin:6px 0 8px}
 .aya-h{font-size:15px;font-weight:700;margin:0}
 .aya-base{font-size:13px;margin:0}
-.aya-sum{font-size:13px;margin:0 0 8px;line-height:1.5}
 .aya table{width:100%;max-width:100%;border-collapse:collapse;background:#fff;font-size:12px;table-layout:fixed}
 .aya th,.aya td{border:1px solid #bbb;padding:3px 4px;vertical-align:top;word-break:break-all}
 .aya th{background:#f4ecd9}
@@ -106,7 +88,6 @@
 .aya-side{margin-top:10px}
 .aya-act{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .aya-act button{width:auto!important;display:inline-block!important;padding:6px 10px!important;margin:0!important;min-height:36px;font-size:14px}
-.aya-note{font-size:12px;color:#555;margin:6px 0}
 @media (max-width:640px){.aya table{font-size:11px}.aya-h{font-size:14px}}
 </style>`;
   }
@@ -144,20 +125,15 @@
   function pageHtml(data, edit) {
     const canEdit = isYuka();
     edit = !!(edit && canEdit);
-    const saved = savedMins(data);
-    const used = usedMins(data);
-    const left = saved - used;
     return `<div class="aya">${css()}
       <div class="aya-top">
         <p class="aya-h">あや先生　3時間✕週4日＝週12時間</p>
         <p class="aya-base">基本が14時〜17時</p>
       </div>
-      <p class="aya-sum">貯めた時間 ${esc(labelOf(saved))}　使った時間 ${esc(labelOf(used))}　残り ${esc(labelOf(left))}</p>
-      <p class="aya-note">使った時間は、表に時間まで書いてある消化と、お盆休み、右の消化日だけです。時間の書いていない消化日は足していません。</p>
       ${canEdit ? `<div class="aya-act noprint">
         <button type="button" onclick="leoAyaEdit(${edit ? 'false' : 'true'})">${edit ? '見る' : '直す'}</button>
         ${edit ? '<button type="button" onclick="leoAyaAdd()">日を足す</button><button type="button" onclick="leoAyaSave()">この内容を残す</button>' : ''}
-      </div>` : '<p class="aya-note">見るだけです。</p>'}
+      </div>` : ''}
       ${tableHtml(data, edit)}
       ${sideHtml(data, edit)}
     </div>`;

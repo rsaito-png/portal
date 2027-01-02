@@ -236,8 +236,9 @@ table.mc-t td.mc-closed{background:#fafafa;color:#888}
   .mc{width:180mm;margin:0 auto}
   .mc-h{color:#000;font-size:20px;margin:0 0 8px}
   table.mc-t{font-size:14px}
-  table.mc-t th,table.mc-t td{border:1px solid #333;padding:6px 4px;height:22mm}
-  table.mc-t th{font-size:14px;background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  table.mc-t th,table.mc-t td{border:1px solid #333;padding:6px 4px}
+  table.mc-t td{height:22mm}
+  table.mc-t th{height:auto;padding:4px 2px;font-size:14px;background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact;vertical-align:middle}
   table.mc-t td b{font-size:14px}
   .mc-k,.mc-a{font-size:13px;line-height:1.35;color:#000;white-space:nowrap}
 }

@@ -111,8 +111,9 @@ const EXPECT = {
     ok(await other.evaluate(() => document.body.innerText.includes('中村友香だけ') && !document.querySelector('table.mc-t')), 'ほかの職員は食事人数の画面を開けない');
     await other.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村文')}#leo/aya`, { waitUntil: 'networkidle2' });
     await sleep(400);
-    const ayaView = await other.evaluate(() => ({ table: document.body.innerText.includes('6月25日'), edit: [...document.querySelectorAll('button')].some(b => b.textContent === '直す') }));
+    const ayaView = await other.evaluate(() => ({ table: document.body.innerText.includes('6月25日'), edit: [...document.querySelectorAll('button')].some(b => b.textContent === '直す'), note: document.body.innerText.includes('使った時間は') || document.body.innerText.includes('見るだけです') }));
     ok(ayaView.table && !ayaView.edit, 'あや先生は表を見られるが直せない');
+    ok(!ayaView.note, 'あや先生の表の上に説明文を出さない');
     const stranger = await (await br.createBrowserContext()).newPage();
     await stranger.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('齊藤連')}#leo/aya`, { waitUntil: 'networkidle2' });
     await sleep(400);
