@@ -108,25 +108,27 @@ h4{margin:14px 0 6px;font-size:25px}.kk.over{border-left:6px solid #d33}.kk.soon
 .leo-head-todo-panel .ht-t small{font-size:12px}
 @media (min-width:900px){.leo-head-tools{gap:8px}.leo-head-tools .pl-hero-leo,.leo-head-row.has-todo .leo-head-tools .pl-hero-leo{max-width:14em}.leo-head-row.has-todo .leo-head-left>h3{font-size:25px}.leo-todo-btn{max-width:none;min-width:6.5em;padding:8px 10px;font-size:13px}.leo-todo-n{font-size:12px;min-width:1.3em;height:1.3em}}
 @media (max-width:479px){.leo-head-row{flex-wrap:wrap}.leo-head-left,.leo-head-tools{flex-basis:100%}.leo-head-tools{max-width:100%;flex-direction:column;align-items:stretch}.leo-head-tools .pl-hero-leo,.leo-head-row.has-todo .leo-head-tools .pl-hero-leo{max-width:100%}.leo-todo-slot{width:100%}.leo-todo-btn{max-width:none;width:100%;font-size:13px;padding:7px 8px}.leo-head-row.has-todo .leo-head-left>h3{font-size:25px}}
-/* 中村友香のレオホーム：見出しの右（今の打刻・お知らせの位置）に4ボタン。520〜640pxは右枠が狭いので2×2。900px以上は右枠で横4つ */
+/* 中村友香のレオホーム：見出しの右（今の打刻・お知らせの位置）に4ボタンを横一列。520〜640pxは右枠を広げ、ボタンと字を小さくする */
 .leo-head-row.leo-head-top4{flex-wrap:nowrap;align-items:stretch}
-.leo-head-top4 .leo-head-left{flex:1 1 7.5em;min-width:0}
-.leo-head-top4 .leo-head-left>h3{font-size:20px}
-.leo-head-top4 .leo-head-tools{flex:1 1 16em;max-width:62%;min-width:0;display:flex;align-items:stretch}
-.leo-top4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;width:100%;height:100%;max-width:100%;min-width:0;box-sizing:border-box;align-items:stretch}
+.leo-head-top4 .leo-head-left{flex:0 1 8.6em;max-width:34%;min-width:0}
+.leo-head-top4 .leo-head-left>h3{font-size:16px;line-height:1.25}
+.leo-head-top4 .leo-head-left>.back{padding:6px 8px;font-size:12px}
+.leo-head-top4 .leo-head-tools{flex:1 1 0;max-width:none;min-width:0;display:flex;align-items:stretch}
+.leo-top4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:4px;width:100%;height:100%;max-width:100%;min-width:0;box-sizing:border-box;align-items:stretch}
 .leo-top4 .leo-todo-slot,.leo-top4 .leo-todo-slot[hidden]{display:flex!important;width:auto;min-width:0;flex:none;height:100%}
 .leo-top4 .leo-todo-btn.leo-top4-btn{height:100%}
-.leo-top4-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-width:0;min-height:88px;height:100%;margin:0;padding:6px 4px;box-sizing:border-box;border-radius:14px;border:2px solid #2e6b4f;background:#fff;color:#21302a;font-size:12px;font-weight:700;line-height:1.25;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;position:relative}
-.leo-top4-ico{display:block;font-size:16px;line-height:1}
+.leo-top4-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-width:0;min-height:76px;height:100%;margin:0;padding:4px 2px;box-sizing:border-box;border-radius:12px;border:2px solid #2e6b4f;background:#fff;color:#21302a;font-size:10px;font-weight:700;line-height:1.2;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;position:relative}
+.leo-top4-ico{display:block;font-size:14px;line-height:1}
 .leo-top4-btn:visited{color:#21302a}
-.leo-top4 .leo-todo-btn.leo-top4-btn{max-width:none;padding:6px 4px;font-size:12px;border-radius:14px;border:2px solid #2e6b4f;background:#fff;color:#21302a;box-shadow:none}
-.leo-top4 .leo-todo-n{top:3px;right:3px}
+.leo-top4 .leo-todo-btn.leo-top4-btn{max-width:none;padding:4px 2px;font-size:10px;border-radius:12px;border:2px solid #2e6b4f;background:#fff;color:#21302a;box-shadow:none}
+.leo-top4 .leo-todo-n{top:2px;right:2px}
 .leo-todo-n[hidden]{display:none!important}
-.leo-top4-punch .pl-clock{font-size:13px;line-height:1;font-weight:700}
-.leo-top4-go{display:block;width:100%;box-sizing:border-box;margin-top:1px;padding:4px 3px;border-radius:10px;background:#2e6b4f;color:#fff;font-size:10px;line-height:1.2;font-weight:700}
+.leo-top4-punch .pl-clock{font-size:11px;line-height:1;font-weight:700}
+.leo-top4-go{display:block;width:100%;box-sizing:border-box;margin-top:1px;padding:3px 1px;border-radius:8px;background:#2e6b4f;color:#fff;font-size:8px;line-height:1.15;font-weight:700;white-space:normal}
 .leo-top4-empty{margin:8px 0 0}
-@media (min-width:900px){.leo-head-top4 .leo-head-left>h3{font-size:25px}.leo-head-top4 .leo-head-tools{flex:1 1 28em;max-width:68%}.leo-top4{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:8px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:96px;font-size:15px;padding:8px 6px;border-radius:18px}.leo-top4-ico{font-size:20px}.leo-top4-punch .pl-clock{font-size:16px}.leo-top4-go{font-size:12px;padding:6px 4px;border-radius:12px}}
-@media (max-width:479px){.leo-head-row.leo-head-top4{flex-wrap:wrap}.leo-head-top4 .leo-head-left,.leo-head-top4 .leo-head-tools{flex-basis:100%;max-width:100%}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:52px;font-size:13px}}
+@media (min-width:641px){.leo-head-top4 .leo-head-left{flex-basis:10em;max-width:36%}.leo-head-top4 .leo-head-left>h3{font-size:18px}.leo-top4{gap:6px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:80px;font-size:11px;padding:5px 3px}.leo-top4-ico{font-size:15px}.leo-top4-punch .pl-clock{font-size:12px}.leo-top4-go{font-size:9px;padding:3px 2px}}
+@media (min-width:900px){.leo-head-top4 .leo-head-left{flex-basis:14em;max-width:32%}.leo-head-top4 .leo-head-left>h3{font-size:25px}.leo-head-top4 .leo-head-left>.back{padding:8px 14px;font-size:inherit}.leo-top4{gap:8px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:96px;font-size:15px;padding:8px 6px;border-radius:18px}.leo-top4-ico{font-size:20px}.leo-top4-punch .pl-clock{font-size:16px}.leo-top4-go{font-size:12px;padding:6px 4px;border-radius:12px}}
+@media (max-width:479px){.leo-head-row.leo-head-top4{flex-wrap:wrap}.leo-head-top4 .leo-head-left,.leo-head-top4 .leo-head-tools{flex-basis:100%;max-width:100%}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:64px;font-size:12px}}
 h3{font-size:25px;color:#555;margin:20px 0 8px}
 .tile span{display:block;font-size:44px}.tile small{display:block;color:#888;font-size:22px;margin-top:4px}
 #out{background:none;border:1px solid #fff;width:auto;padding:6px 10px;font-size:24px}
@@ -285,7 +287,7 @@ html.th-yamen body.portal button.nk-fold{background:transparent;color:inherit;bo
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap">
 <link rel="stylesheet" href="tokens.css?v=20261104all">
 <link rel="stylesheet" href="shell.css?v=20270102top4">
-<link rel="stylesheet" href="theme-planet.css?v=20270102top4b">
+<link rel="stylesheet" href="theme-planet.css?v=20270102top4c">
 <style>
 /* パスワードの表示／かくす（目のマーク）。テーマの主ボタン色を受けない */
 .pw-wrap{position:relative;width:100%;margin:6px 0}
@@ -497,7 +499,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20270102top4b';
+  var BUILD = '20270102top4c';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {

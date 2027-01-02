@@ -41,9 +41,12 @@ const server = http.createServer((req, res) => {
         const calR = cal && cal.getBoundingClientRect();
         const beside = !!(lr && tr && titleR && tr.left >= lr.right - 2 && Math.abs(tr.top - lr.top) < 24);
         const aboveCal = !!(tr && calR && tr.bottom <= calR.top + 2);
-        const twoByTwo = vw < 900
-          ? (Math.abs(boxes[0].y - boxes[1].y) <= 2 && Math.abs(boxes[2].y - boxes[3].y) <= 2 && boxes[2].y > boxes[0].y && boxes[0].x < boxes[1].x && boxes[2].x < boxes[3].x)
-          : boxes.every((b, i) => i === 0 || (b.x > boxes[i - 1].x && Math.abs(b.y - boxes[0].y) <= 2));
+        const oneRow = boxes.every((b, i) => i === 0 || (b.x > boxes[i - 1].x && Math.abs(b.y - boxes[0].y) <= 2));
+        const punchBits = {
+          clock: ((document.getElementById('pl_clock') || {}).textContent || '').trim(),
+          go: ((document.querySelector('.leo-top4-go') || {}).textContent || '').trim(),
+          goBox: (() => { const el = document.querySelector('.leo-top4-go'); if (!el) return null; const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), fs: getComputedStyle(el).fontSize }; })(),
+        };
         return {
           hash: location.hash,
           names,
@@ -51,7 +54,8 @@ const server = http.createServer((req, res) => {
           same,
           beside,
           aboveCal,
-          twoByTwo,
+          oneRow,
+          punchBits,
           punchGo: !!document.querySelector('.leo-top4-go'),
           over: document.documentElement.scrollWidth > innerWidth + 1,
           n: btns.length,
@@ -63,8 +67,8 @@ const server = http.createServer((req, res) => {
       ok(top.icons.join('|') === '📰|👑|⏰|📣', w + ' 元のアイコン ' + JSON.stringify(top.icons));
       ok(top.same, w + ' 4つ同じ大きさ ' + JSON.stringify(top.boxes));
       ok(top.beside && top.aboveCal, w + ' 見出しの右、カレンダーの上');
-      ok(top.twoByTwo, w + (w < 900 ? ' 右枠の中で2×2' : ' 右枠の中で横4つ') + ' ' + JSON.stringify(top.boxes));
-      ok(top.punchGo, w + ' ホームに出勤・退勤するが残る');
+      ok(top.oneRow, w + ' 右枠の中で横一列 ' + JSON.stringify(top.boxes));
+      ok(top.punchGo && top.punchBits.clock && top.punchBits.go === '出勤・退勤する', w + ' 時刻と出勤・退勤するを残す ' + JSON.stringify(top.punchBits));
       ok(!top.over, w + ' 横スクロールなし');
 
       await p.click('.leo-top4 a[href="#sknews"]');
