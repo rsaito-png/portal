@@ -65,16 +65,16 @@ assert.ok(!days.find(d => d.day === '2027-01-08').childNames.some(n => /おに�
 assert.ok(days.find(d => d.day === '2027-01-04').childNames.length === 1, '11:00開始の子を数える');
 assert.ok(!days.find(d => d.day === '2027-01-04').childNames.includes('児童C'), '休みとカレンダー削除は数えない');
 
-const html = M.leoMealMonthHtml('2027-01', pack, { sample: true });
+const html = M.leoMealMonthHtml('2027-01', pack, {});
 assert.ok(html.includes('2027年1月'));
+assert.ok(html.includes('食事人数'));
 assert.ok(html.includes('子ども 3'));
 assert.ok(html.includes('おとな 3'));
 assert.ok(html.includes('子ども 1'));
 assert.ok(html.includes('おとな 1'));
-assert.ok(html.includes('レオホームの月間カレンダーのすぐ下'));
-assert.ok(html.includes('中村友香担当'));
 assert.ok(html.includes('印刷'));
-assert.ok(html.includes('13:00ちょうどに来る子は数えません'));
+assert.ok(!html.includes('見本です。ホームのボタンはまだ置いていません'), '表の上の説明文は出さない');
+assert.ok(!html.includes('子どもは11:00〜13:00にいる利用の子です'), '表の下の説明文は出さない');
 assert.ok(!html.includes('児童F'), '人数表に児童名は出さない');
 
 const hiddenOnly = {

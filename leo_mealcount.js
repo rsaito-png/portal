@@ -188,7 +188,6 @@
       if (i % 7 === 6) rows += '</tr>';
       if (i % 7 === 6 && String(addDays(day, 1)).slice(0, 7) > ym) break;
     }
-    const sample = o.sample ? `<p class="mc-sample noprint">見本です。ホームのボタンはまだ置いていません。置き場所の候補は、レオホームの月間カレンダーのすぐ下、または「中村友香担当」です。ボタン名の候補は「食事人数」です。</p>` : '';
     const miss = o.missing ? `<p class="mc-miss">予定かシフトを一部読めません。読めた分だけで出しています。</p>` : '';
     return `<div class="mc">${mcCss()}
       <div class="mc-nav noprint">
@@ -199,9 +198,8 @@
         <button type="button" class="mc-print" onclick="print()">印刷</button>
       </div>
       <h3 class="mc-h">食事人数　${r.y}年${r.m}月</h3>
-      ${sample}${miss}
+      ${miss}
       <table class="mc-t">${rows}</table>
-      <p class="mc-foot">子どもは11:00〜13:00にいる利用の子です。11:00ちょうどは数え、13:00ちょうどに来る子は数えません。お弁当・おにぎり持参は外します。おとなはれん先生以外で、開所日はゆか先生を含みます。さち先生は月曜日は数えません。</p>
     </div>`;
   }
   function mcCss() {
@@ -211,7 +209,7 @@
 .mc-nav button{width:auto!important;display:inline-block!important;padding:6px 10px!important;margin:0!important;min-height:40px;font-size:15px}
 .mc-nav b{font-size:16px;margin:0 4px}
 .mc-h{margin:4px 0 8px;font-size:18px;color:#e8833a}
-.mc-sample,.mc-miss,.mc-foot{font-size:12px;line-height:1.5;color:#555;margin:6px 0}
+.mc-miss{font-size:12px;line-height:1.5;color:#555;margin:6px 0}
 .mc-miss{color:#a3281a}
 table.mc-t{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;font-size:12px}
 table.mc-t th,table.mc-t td{border:1px solid #ccc;padding:3px 2px;text-align:center;vertical-align:top;word-break:keep-all}
@@ -368,6 +366,6 @@ table.mc-t td.mc-closed{background:#fafafa;color:#888}
   LEO_VIEWS.mealcount = async function () {
     if (!MC_MONTH) MC_MONTH = wantedMonth();
     const pack = await loadPack(MC_MONTH);
-    return monthHtml(MC_MONTH, pack, { sample: true, missing: !!pack.missing });
+    return monthHtml(MC_MONTH, pack, { missing: !!pack.missing });
   };
 })(typeof window !== 'undefined' ? window : globalThis);
