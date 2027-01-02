@@ -108,6 +108,19 @@ h4{margin:14px 0 6px;font-size:25px}.kk.over{border-left:6px solid #d33}.kk.soon
 .leo-head-todo-panel .ht-t small{font-size:12px}
 @media (min-width:900px){.leo-head-tools{gap:8px}.leo-head-tools .pl-hero-leo,.leo-head-row.has-todo .leo-head-tools .pl-hero-leo{max-width:14em}.leo-head-row.has-todo .leo-head-left>h3{font-size:25px}.leo-todo-btn{max-width:none;min-width:6.5em;padding:8px 10px;font-size:13px}.leo-todo-n{font-size:12px;min-width:1.3em;height:1.3em}}
 @media (max-width:479px){.leo-head-row{flex-wrap:wrap}.leo-head-left,.leo-head-tools{flex-basis:100%}.leo-head-tools{max-width:100%;flex-direction:column;align-items:stretch}.leo-head-tools .pl-hero-leo,.leo-head-row.has-todo .leo-head-tools .pl-hero-leo{max-width:100%}.leo-todo-slot{width:100%}.leo-todo-btn{max-width:none;width:100%;font-size:13px;padding:7px 8px}.leo-head-row.has-todo .leo-head-left>h3{font-size:25px}}
+/* 中村友香のレオホーム上部：星心会ニュース・会長からひとこと・出退勤・私への依頼を同じ大きさで横4つ（520〜640pxでも横スクロールなし） */
+.leo-head-row.leo-head-top4{flex-direction:column;align-items:stretch;gap:8px}
+.leo-head-top4 .leo-head-left{flex:none;width:100%;max-width:100%}
+.leo-top4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+.leo-top4 .leo-todo-slot,.leo-top4 .leo-todo-slot[hidden]{display:flex!important;width:auto;min-width:0;flex:none}
+.leo-top4-btn{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:56px;height:100%;margin:0;padding:6px 4px;box-sizing:border-box;border-radius:14px;border:2px solid #2e6b4f;background:#fff;color:#21302a;font-size:12px;font-weight:700;line-height:1.25;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer;position:relative}
+.leo-top4-btn:visited{color:#21302a}
+.leo-top4 .leo-todo-btn.leo-top4-btn{max-width:none;padding:6px 4px;font-size:12px;border-radius:14px;border:2px solid #2e6b4f;background:#fff;color:#21302a;box-shadow:none}
+.leo-top4 .leo-todo-n{top:3px;right:3px}
+.leo-todo-n[hidden]{display:none!important}
+.leo-top4-empty{margin:8px 0 0}
+@media (min-width:900px){.leo-top4{gap:10px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:72px;font-size:16px;padding:10px 8px;border-radius:18px}}
+@media (max-width:479px){.leo-top4{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.leo-top4-btn,.leo-top4 .leo-todo-btn.leo-top4-btn{min-height:52px;font-size:13px}}
 h3{font-size:25px;color:#555;margin:20px 0 8px}
 .tile span{display:block;font-size:44px}.tile small{display:block;color:#888;font-size:22px;margin-top:4px}
 #out{background:none;border:1px solid #fff;width:auto;padding:6px 10px;font-size:24px}
@@ -265,8 +278,8 @@ html.th-yamen body.portal button.nk-fold{background:transparent;color:inherit;bo
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap">
 <link rel="stylesheet" href="tokens.css?v=20261104all">
-<link rel="stylesheet" href="shell.css?v=20261128todobtn">
-<link rel="stylesheet" href="theme-planet.css?v=20261128todoright">
+<link rel="stylesheet" href="shell.css?v=20270102top4">
+<link rel="stylesheet" href="theme-planet.css?v=20270102top4">
 <style>
 /* パスワードの表示／かくす（目のマーク）。テーマの主ボタン色を受けない */
 .pw-wrap{position:relative;width:100%;margin:6px 0}
@@ -389,7 +402,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 <script src="kin_jisseki.js?v=20261220kinend1"></script>
 <script src="kin_billing.js?v=20261204seikyu1"></script>
 <script src="todo_auto.js?v=20261204steps1"></script>
-<script src="report.js?v=20261208htfix"></script>
+<script src="report.js?v=20270102top4"></script>
 <script src="ht.js?v=20261231manual2"></script>
 <script src="sct_logic.js?v=20261026sq"></script>
 <script src="sct_cert.js?v=20261026"></script>
@@ -478,7 +491,7 @@ html body .note.jd-staff{font-size:min(14px,2.2vw) !important;line-height:1.5;ma
 
 // 古いキャッシュの index/JS を捨てて再読込（打刻は Supabase のみ）
 (function () {
-  var BUILD = '20270101dj1';
+  var BUILD = '20270102top4';
   try {
     var prev = localStorage.getItem('portalBuild');
     if (prev && prev !== BUILD) {
@@ -608,7 +621,42 @@ function leoHomePunchHtml() {
   return '<div class="pl-hero pl-hero-leo"><a class="pl-punch" href="#dakoku"><span class="pl-ph">⏰ 出退勤打刻</span><b class="pl-clock" id="pl_clock"></b><span class="pl-go">出勤・退勤する</span></a></div>';
 }
 function leoHomeNoticeBtnHtml() {
-  return '<div class="leo-todo-slot" hidden><button type="button" class="leo-todo-btn" id="leo_todo_btn" aria-expanded="false" aria-controls="home_todo" onclick="leoTodoToggle()"><span class="leo-todo-label"><span class="leo-todo-l1">📣 あなたへの</span><span class="leo-todo-l2">お知らせ</span></span><span class="leo-todo-n" id="leo_todo_n" hidden></span></button></div>';
+  return '<div class="leo-todo-slot"><button type="button" class="leo-todo-btn leo-top4-btn" id="leo_todo_btn" aria-expanded="false" aria-controls="home_todo" onclick="leoTodoToggle()">私への依頼<span class="leo-todo-n" id="leo_todo_n" hidden></span></button></div>';
+}
+function leoHomeTop4Html() {
+  return `<nav class="leo-top4" aria-label="レオの上部メニュー">
+    <a class="leo-top4-btn" href="#sknews">星心会<br>ニュース</a>
+    <a class="leo-top4-btn" href="#hitokoto">会長から<br>ひとこと</a>
+    <a class="leo-top4-btn" href="#dakoku">出退勤</a>
+    ${leoHomeNoticeBtnHtml()}
+  </nav>`;
+}
+function leoPortalBackHash() {
+  if (typeof isLeoDirectStaff === 'function' && isLeoDirectStaff()) return 'leo';
+  return typeof portalTopHash === 'function' ? portalTopHash() : '';
+}
+function leoNewsEmptyCheck(boxId, emptyId) {
+  const tick = () => {
+    const box = document.getElementById(boxId), empty = document.getElementById(emptyId);
+    if (!box || !empty) return;
+    empty.hidden = !box.hidden;
+  };
+  if (typeof loadSeishinkaiNews === 'function') loadSeishinkaiNews();
+  tick();
+  setTimeout(tick, 400);
+  setTimeout(tick, 1200);
+}
+function leoNewsBackHtml() {
+  const home = typeof isLeoDirectStaff === 'function' && isLeoDirectStaff();
+  return `<button class="back" onclick="location.hash='${leoPortalBackHash()}'">${home ? '← レオへ' : '← トップへ'}</button>`;
+}
+function renderSkNewsPage() {
+  $('view').innerHTML = leoNewsBackHtml() + '<h3>星心会ニュース</h3><section id="seishinkai_news" class="sk-news" hidden aria-label="星心会ニュース"></section><p id="sk_news_empty" class="note leo-top4-empty" hidden>いま表示できるニュースはありません。</p>';
+  leoNewsEmptyCheck('seishinkai_news', 'sk_news_empty');
+}
+function renderHitokotoPage() {
+  $('view').innerHTML = leoNewsBackHtml() + '<h3>会長からひとこと</h3><div id="chair_message" class="sk-chair-msg" hidden></div><p id="sk_chair_empty" class="note leo-top4-empty" hidden>いま表示できるひとことはありません。</p>';
+  leoNewsEmptyCheck('chair_message', 'sk_chair_empty');
 }
 function leoHomeNoticePanelHtml() {
   return '<section id="home_todo" class="ui-card home-todo leo-head-todo-panel" hidden><div id="home_todo_body"><p class="ht-sub">読み込み中…</p></div></section>';
@@ -627,8 +675,8 @@ function officeHeadHtml(o) {
   const title = `<h3 style="color:${o.color}">${o.name}${o.kind ? '（' + o.kind + '）' : ''}</h3>`;
   const punch = (o && o.id === 'leo') ? leoHomePunchHtml() : '';
   if (!punch) return back + title;
-  // 中村友香だけ、打刻の右横に「あなたへのお知らせ」の小さいボタン（押すと一覧が開く。2026-12-28 までのレオホーム）
-  return `<div class="leo-head-row"><div class="leo-head-left">${back}${title}</div><div class="leo-head-tools">${punch}${leoHomeNoticeBtnHtml()}</div>${leoHomeNoticePanelHtml()}</div>`;
+  // 中村友香だけ、見出しの下に同じ大きさの4ボタン（星心会ニュース・会長からひとこと・出退勤・私への依頼）
+  return `<div class="leo-head-row leo-head-top4"><div class="leo-head-left">${back}${title}</div>${leoHomeTop4Html()}${leoHomeNoticePanelHtml()}</div>`;
 }
 // レオホームの4フォルダ（業務のタイミング別：日次→月次→計画→新規・変更時。2026-12-29）。権限は既存タイル（visTiles）のまま。
 const LEO_MENU = [
@@ -825,6 +873,8 @@ async function render() {
   if (id === 'me' && typeof renderMe === 'function') return renderMe();
   if (id === 'dakoku' && sub === 'approve' && typeof renderDakokuApprove === 'function') return renderDakokuApprove();
   if (id === 'dakoku' && typeof renderDakoku === 'function') return renderDakoku();
+  if (id === 'sknews') return renderSkNewsPage();
+  if (id === 'hitokoto') return renderHitokotoPage();
   if (id === 'dakoku-settings' && typeof renderDakokuSettings === 'function') return renderDakokuSettings();
   if (id === 'rydeen' && sub && typeof renderRydeen === 'function') return renderRydeen(sub);
   if (id === 'ryozan' && sub === 'meal' && typeof renderRyozanMeal === 'function') return renderRyozanMeal();

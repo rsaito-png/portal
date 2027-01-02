@@ -32,9 +32,14 @@ assert.ok(html.includes('日次（毎日）') && html.includes('leo-folder'), '4
 
 const yuka = render('職員', '児発管', '中村友香');
 assert.strictEqual(yuka.direct, true);
-assert.ok(yuka.head.includes('class="leo-head-row"') && yuka.head.includes('class="pl-punch"'), '中村友香は見出し横に打刻');
-assert.ok(yuka.head.includes('id="leo_todo_btn"') && yuka.head.includes('📣 あなたへの') && yuka.head.includes('>お知らせ<'), '打刻の右横にあなたへのお知らせ');
-assert.ok(yuka.head.includes('id="home_todo"') && yuka.head.includes('leo-head-todo-panel'), 'お知らせ一覧は見出しの下');
+assert.ok(yuka.head.includes('class="leo-head-row leo-head-top4"') && yuka.head.includes('class="leo-top4"'), '中村友香は見出しの下に4ボタン');
+assert.ok(yuka.head.includes('href="#sknews"') && yuka.head.includes('星心会<br>ニュース'), '星心会ニュース');
+assert.ok(yuka.head.includes('href="#hitokoto"') && yuka.head.includes('会長から<br>ひとこと'), '会長からひとこと');
+assert.ok(yuka.head.includes('href="#dakoku"') && yuka.head.includes('>出退勤<'), '出退勤は打刻画面へ');
+assert.ok(yuka.head.includes('id="leo_todo_btn"') && yuka.head.includes('私への依頼'), '私への依頼');
+assert.ok(yuka.head.indexOf('星心会<br>ニュース') < yuka.head.indexOf('会長から<br>ひとこと') && yuka.head.indexOf('会長から<br>ひとこと') < yuka.head.indexOf('>出退勤<') && yuka.head.indexOf('>出退勤<') < yuka.head.indexOf('私への依頼'), '4ボタンは左から指定の順');
+assert.ok(yuka.head.includes('id="home_todo"') && yuka.head.includes('leo-head-todo-panel'), '依頼一覧はボタンを押すと見出しの下に開く');
+assert.ok(!yuka.head.includes('class="pl-punch"') && !yuka.head.includes('あなたへの'), '以前の打刻カードとあなたへのお知らせボタンは置かない');
 assert.ok(yuka.body.includes('毎日やる') && yuka.body.includes('class="grid leo3 leo6"'), '横に並ぶタイル（leo6）');
 assert.ok(yuka.body.includes('leo-folder') && yuka.body.includes('日次（毎日）') && yuka.body.includes('月次（毎月）') && yuka.body.includes('計画（半年ごと）') && yuka.body.includes('新規・変更時'), '中村友香の担当欄の下に4フォルダ');
 ['#leo/kids', '#leo/sougei', '#leo/hiyari', '#leo/line', '#leo/nikki', '#leo/shift', '#leo/g1'].forEach(h => {
@@ -69,7 +74,7 @@ assert.ok(yukaSpace.body.includes('毎日やる') && yukaSpace.body.includes('le
 
 const otherField = render('職員', '現場支援員', '中村文');
 assert.strictEqual(otherField.direct, false);
-assert.ok(!otherField.head.includes('pl-punch') && !otherField.head.includes('leo_todo_btn'), 'ほかの職員の見出しに打刻・お知らせボタンを置かない');
+assert.ok(!otherField.head.includes('pl-punch') && !otherField.head.includes('leo_todo_btn') && !otherField.head.includes('leo-top4'), 'ほかの職員の見出しに4ボタンを置かない');
 assert.ok(otherField.body.includes('leo-folder') && otherField.body.includes('日次（毎日）') && otherField.body.includes('月次（毎月）'), 'ほかの職員は4フォルダ');
 assert.ok(otherField.body.includes('計画（半年ごと）') && otherField.body.includes('新規・変更時'), '4フォルダの見出し');
 assert.ok(!otherField.body.includes('毎日やる') && !otherField.body.includes('中村友香担当') && !otherField.body.includes('leo6'), 'ほかの職員に以前のタイル画面を出さない');
@@ -86,9 +91,11 @@ const clerk = render('事務', '現場支援員', '宮本幸子');
 assert.ok(clerk.body.includes('leo-folder') && !clerk.body.includes('毎日やる'), '事務も4フォルダのまま');
 
 const chamuHead = render('職員', '現場支援員', '中村友香', chamu);
-assert.ok(!chamuHead.head.includes('pl-punch') && !chamuHead.head.includes('leo-folder') && chamuHead.head.includes('茶夢'), '茶夢の見出しは変えない');
+assert.ok(!chamuHead.head.includes('pl-punch') && !chamuHead.head.includes('leo-folder') && !chamuHead.head.includes('leo-top4') && chamuHead.head.includes('茶夢'), '茶夢の見出しは変えない');
 
 assert.ok(html.includes('あなたへのお知らせは総合トップページだけに出し、事業所ページには出さない'), 'ほかの職員向けの現行コメントは残す');
+assert.ok(html.includes("if (id === 'sknews') return renderSkNewsPage();") && html.includes("if (id === 'hitokoto') return renderHitokotoPage();"), 'ニュースとひとことの画面ルート');
+assert.ok(html.includes('id="seishinkai_news"') && html.includes('id="chair_message"'), '既存のニュース・ひとこと枠へつなぐ');
 assert.ok(html.includes('id="home_offices"') && html.includes('障害福祉事業'), '総合トップの事業所一覧は残す');
 
 console.log('leo_home_yuka_restore_test ok');

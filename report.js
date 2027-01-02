@@ -163,7 +163,7 @@ async function homeTodo() {
   const show = on => {
     const s = document.getElementById('home_todo'), j = document.getElementById('ht_jump');
     if (isLeoHead) {
-      slot.hidden = !on;
+      slot.hidden = false;
       const row = slot.closest && slot.closest('.leo-head-row');
       if (row) row.classList.toggle('has-todo', !!on);
       if (!on) { if (s) s.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('on'); }
@@ -175,13 +175,16 @@ async function homeTodo() {
   const setCount = n => { const b = document.getElementById('leo_todo_n'); if (!b) return; if (n > 0) { b.textContent = n; b.hidden = false; } else { b.textContent = ''; b.hidden = true; } };
   show(false);
   setCount(0);
-  if (DEMO || typeof sb !== 'function') return;
+  if (DEMO || typeof sb !== 'function') {
+    if (isLeoHead) el.innerHTML = '<p class="ht-sub">見本モードでは依頼を表示しません。</p>';
+    return;
+  }
   try {
     const t0 = await sb(`staff_todo?assignee=eq.${srMe()}&status=neq.done&order=due.asc.nullslast,created_at&select=id,title,link,due,status,office,note,created_at,source_key,assignee`);
     const au = typeof taAuto === 'function' ? await taAuto(t0) : { open: t0, done: [] }; // 終わりがデータで分かる依頼は自動で済（todo_auto.js）
     const t = await srSurveyWaitFilter(au.open);
     const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-    if (!t.length && !au.done.length) { el.innerHTML = ''; return; }
+    if (!t.length && !au.done.length) { el.innerHTML = isLeoHead ? '<p class="ht-sub">いまの依頼はありません。</p>' : ''; return; }
     show(true);
     setCount(t.length);
     HTODO.auto = au.done; HTODO.list = t; HTODO.open = null; HTODO.undo = null; HTODO.today = today; HTODO.setCount = setCount; HTODO.show = show;
