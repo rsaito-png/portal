@@ -2040,6 +2040,7 @@ async function renderLeoView(name) {
     $('view').innerHTML = `<button class="back" onclick="location.hash='leo'">← レオへ</button>` + await LEO_VIEWS[name]();
     if (name === 'shirushi') leoFocusShirushi();
     if (name === 'userinfo') await uiTnImgShow();
+    if (name === 'sougei_staff' && typeof sspShowPhotos === 'function') await sspShowPhotos();
     if (name === 'master' || name === 'kata') { fitMasterSheet(); if (document.fonts) { document.fonts.ready.then(fitMasterSheet); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', fitMasterSheet); } setTimeout(fitMasterSheet, 800); }
     if (planEdit && typeof trackEdit === 'function' && canManage()) {
       const det = document.querySelector('#plan_editor') && document.querySelector('details summary');

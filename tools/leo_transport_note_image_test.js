@@ -25,7 +25,7 @@ assert.ok(leo.includes('transport_note_image'), '画像パスを扱う');
 assert.ok(leo.includes('data-f="transport_note"'), 'メモ本文の欄は残す');
 assert.ok(leo.includes('uiTnImgHtml'), '送迎のメモの下に画像欄');
 assert.ok(leo.includes("if (name === 'userinfo') await uiTnImgShow()"), '表示のあと画像を読む');
-assert.ok(html.includes('leo.js?v=20270102tnimg'), 'キャッシュ更新');
+assert.ok(html.includes('leo.js?v=20270102ssp1'), 'キャッシュ更新');
 assert.ok(!kin.includes('leo-transport-notes') && !chamu.includes('leo-transport-notes'), '金斗雲・茶夢は変えない');
 assert.ok(!kin.includes('transport_note_image') && !chamu.includes('transport_note_image'), '他事業所の画面に画像列を出さない');
 

@@ -58,14 +58,14 @@ assert.ok(yuka.body.includes('id="leo_home_cal"'), 'カレンダーは残す');
   const jimuAt = yuka.body.indexOf('>事務<');
   assert.ok(dailyAt >= 0 && jimuAt > dailyAt && whoAt > jimuAt && folderAt > whoAt, '並びは毎日やる→事務→中村友香担当→4フォルダ');
   const before = yuka.body.slice(0, folderAt);
-  ['毎日やる', '今日の利用児童', '送迎', 'ヒヤリハット', 'LINE報告を書く', '日誌', '事務', 'シフト', '事務・計画', '中村友香担当', '来月の利用予定', '送迎<br>型表', '緊急連絡', '個別支援計画<br>（管理）', 'モニタリング<br>シート', '受給者証の入力（保護者から）', '月末チェック', 'サービス提供<br>実績記録', '利用料実費請求'].forEach(label => {
+  ['毎日やる', '今日の利用児童', '送迎', 'ヒヤリハット', 'LINE報告を書く', '日誌', '事務', 'シフト', '事務・計画', '中村友香担当', '来月の利用予定', '送迎<br>型表', '緊急連絡', '個別支援計画<br>（管理）', 'モニタリング<br>シート', '受給者証の入力（保護者から）', '月末チェック', 'サービス提供<br>実績記録', '利用料実費請求', '送迎用<br>職員の顔写真'].forEach(label => {
     assert.ok(before.includes(label), 'フォルダより前に残す: ' + label);
   });
   const who = before.slice(whoAt);
   const rows = [...who.matchAll(/<div class="grid leo3 leo6">([\s\S]*?)<\/div>/g)].map(m => m[1]);
   assert.strictEqual(rows.length, 2, '中村友香担当は2行のまま');
   assert.strictEqual((rows[0].match(/href="#leo\/[^"]+"/g) || []).join('|'), 'href="#leo/yotei"|href="#leo/master"|href="#leo/kinkyu"|href="#leo/plan"|href="#leo/monitoring"|href="#leo/jukyusha"', '1行目の並びは変えない');
-  assert.strictEqual((rows[1].match(/href="#leo\/[^"]+"/g) || []).join('|'), 'href="#leo/check"|href="#leo/jidobetsu"|href="#leo/jippi"', '2行目の並びは変えない');
+  assert.strictEqual((rows[1].match(/href="#leo\/[^"]+"/g) || []).join('|'), 'href="#leo/check"|href="#leo/jidobetsu"|href="#leo/jippi"|href="#leo/sougei_staff"', '2行目は既存の並びのあとに送迎用職員の顔写真');
   assert.ok(yuka.body.includes('leo-folder-cnt">5') && yuka.body.includes('leo-folder-cnt">8') && yuka.body.includes('leo-folder-cnt">3') && yuka.body.includes('leo-folder-cnt">6'), '児発管のフォルダ件数はほかの職員と同じ');
   assert.ok(yuka.body.includes('href="#leo/jidobetsu"') && yuka.body.includes('児童別の実績記録'), '月次フォルダから実績記録へ');
   assert.ok(yuka.body.includes('data-hs-kids="1"'), '担当画面のフォルダは今日の利用児童の件数枠を重ねない');
