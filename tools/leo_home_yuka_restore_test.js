@@ -32,12 +32,13 @@ assert.ok(html.includes('日次（毎日）') && html.includes('leo-folder'), '4
 
 const yuka = render('職員', '児発管', '中村友香');
 assert.strictEqual(yuka.direct, true);
-assert.ok(yuka.head.includes('class="leo-head-row leo-head-top4"') && yuka.head.includes('class="leo-top4"'), '中村友香は見出しの下に4ボタン');
-assert.ok(yuka.head.includes('href="#sknews"') && yuka.head.includes('星心会<br>ニュース'), '星心会ニュース');
-assert.ok(yuka.head.includes('href="#hitokoto"') && yuka.head.includes('会長から<br>ひとこと'), '会長からひとこと');
-assert.ok(yuka.head.includes('href="#dakoku"') && yuka.head.includes('>出退勤<'), '出退勤は打刻画面へ');
-assert.ok(yuka.head.includes('id="leo_todo_btn"') && yuka.head.includes('私への依頼'), '私への依頼');
-assert.ok(yuka.head.indexOf('星心会<br>ニュース') < yuka.head.indexOf('会長から<br>ひとこと') && yuka.head.indexOf('会長から<br>ひとこと') < yuka.head.indexOf('>出退勤<') && yuka.head.indexOf('>出退勤<') < yuka.head.indexOf('私への依頼'), '4ボタンは左から指定の順');
+assert.ok(yuka.head.includes('class="leo-head-row leo-head-top4"') && yuka.head.includes('class="leo-head-tools"') && yuka.head.includes('class="leo-top4"'), '中村友香は見出しの右に4ボタン');
+assert.ok(yuka.head.indexOf('leo-head-left') < yuka.head.indexOf('leo-head-tools') && yuka.head.indexOf('leo-head-tools') < yuka.head.indexOf('leo-top4'), '4ボタンは見出しの右の道具枠');
+assert.ok(yuka.head.includes('href="#sknews"') && yuka.head.includes('星心会<br>ニュース') && yuka.head.includes('📰'), '星心会ニュースと新聞アイコン');
+assert.ok(yuka.head.includes('href="#hitokoto"') && yuka.head.includes('会長から<br>ひとこと') && yuka.head.includes('👑'), '会長からひとことと王冠アイコン');
+assert.ok(yuka.head.includes('href="#dakoku"') && yuka.head.includes('出退勤') && yuka.head.includes('⏰') && yuka.head.includes('出勤・退勤する') && yuka.head.includes('id="pl_clock"'), '出退勤は打刻画面へ。時計アイコンと出勤・退勤するを残す');
+assert.ok(yuka.head.includes('id="leo_todo_btn"') && yuka.head.includes('私への依頼') && yuka.head.includes('📣'), '私への依頼とメガホンアイコン');
+assert.ok(yuka.head.indexOf('星心会<br>ニュース') < yuka.head.indexOf('会長から<br>ひとこと') && yuka.head.indexOf('会長から<br>ひとこと') < yuka.head.indexOf('data-top4="出退勤"') && yuka.head.indexOf('data-top4="出退勤"') < yuka.head.indexOf('私への依頼'), '4ボタンは左から指定の順');
 assert.ok(yuka.head.includes('id="home_todo"') && yuka.head.includes('leo-head-todo-panel'), '依頼一覧はボタンを押すと見出しの下に開く');
 assert.ok(!yuka.head.includes('class="pl-punch"') && !yuka.head.includes('あなたへの'), '以前の打刻カードとあなたへのお知らせボタンは置かない');
 assert.ok(yuka.body.includes('毎日やる') && yuka.body.includes('class="grid leo3 leo6"'), '横に並ぶタイル（leo6）');

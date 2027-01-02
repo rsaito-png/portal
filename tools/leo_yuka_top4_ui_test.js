@@ -25,25 +25,46 @@ const server = http.createServer((req, res) => {
       await p.setViewport({ width: w, height: 980 });
       await p.goto(`http://127.0.0.1:${PORT}/index.html?demo=1&name=${encodeURIComponent('中村友香')}&duty=${encodeURIComponent('児発管')}#leo`, { waitUntil: 'networkidle2' });
       await sleep(1600);
-      const top = await p.evaluate(() => {
+      const top = await p.evaluate((vw) => {
         const btns = [...document.querySelectorAll('.leo-top4 .leo-top4-btn')];
-        const boxes = btns.map(b => { const r = b.getBoundingClientRect(); return { t: (b.innerText || '').replace(/\s+/g, ''), w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left) }; });
-        const names = btns.map(b => (b.innerText || '').replace(/\s+/g, ''));
+        const boxes = btns.map(b => { const r = b.getBoundingClientRect(); return { t: b.getAttribute('data-top4') || '', w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) }; });
+        const names = btns.map(b => b.getAttribute('data-top4') || '');
+        const icons = btns.map(b => ((b.querySelector('.leo-top4-ico') || {}).textContent || '').trim());
         const same = boxes.length === 4 && boxes.every(b => Math.abs(b.w - boxes[0].w) <= 1 && Math.abs(b.h - boxes[0].h) <= 1);
-        const order = boxes.every((b, i) => i === 0 || b.x > boxes[i - 1].x);
+        const left = document.querySelector('.leo-head-left');
+        const tools = document.querySelector('.leo-head-tools');
+        const title = document.querySelector('.leo-head-left h3');
+        const cal = document.getElementById('leo_home_cal');
+        const lr = left && left.getBoundingClientRect();
+        const tr = tools && tools.getBoundingClientRect();
+        const titleR = title && title.getBoundingClientRect();
+        const calR = cal && cal.getBoundingClientRect();
+        const beside = !!(lr && tr && titleR && tr.left >= lr.right - 2 && Math.abs(tr.top - lr.top) < 24);
+        const aboveCal = !!(tr && calR && tr.bottom <= calR.top + 2);
+        const twoByTwo = vw < 900
+          ? (Math.abs(boxes[0].y - boxes[1].y) <= 2 && Math.abs(boxes[2].y - boxes[3].y) <= 2 && boxes[2].y > boxes[0].y && boxes[0].x < boxes[1].x && boxes[2].x < boxes[3].x)
+          : boxes.every((b, i) => i === 0 || (b.x > boxes[i - 1].x && Math.abs(b.y - boxes[0].y) <= 2));
         return {
           hash: location.hash,
           names,
+          icons,
           same,
-          order,
+          beside,
+          aboveCal,
+          twoByTwo,
+          punchGo: !!document.querySelector('.leo-top4-go'),
           over: document.documentElement.scrollWidth > innerWidth + 1,
           n: btns.length,
           boxes,
         };
-      });
+      }, w);
       ok(top.hash === '#leo' && top.n === 4, w + ' ゆか先生のレオホームに4ボタン ' + JSON.stringify(top.names));
       ok(top.names.join('|') === '星心会ニュース|会長からひとこと|出退勤|私への依頼', w + ' 左からの並び');
-      ok(top.same && top.order, w + ' 4つ同じ大きさで左から ' + JSON.stringify(top.boxes));
+      ok(top.icons.join('|') === '📰|👑|⏰|📣', w + ' 元のアイコン ' + JSON.stringify(top.icons));
+      ok(top.same, w + ' 4つ同じ大きさ ' + JSON.stringify(top.boxes));
+      ok(top.beside && top.aboveCal, w + ' 見出しの右、カレンダーの上');
+      ok(top.twoByTwo, w + (w < 900 ? ' 右枠の中で2×2' : ' 右枠の中で横4つ') + ' ' + JSON.stringify(top.boxes));
+      ok(top.punchGo, w + ' ホームに出勤・退勤するが残る');
       ok(!top.over, w + ' 横スクロールなし');
 
       await p.click('.leo-top4 a[href="#sknews"]');
